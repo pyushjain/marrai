@@ -1,34 +1,241 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const orgId = z.string().regex(/^org_[A-Za-z0-9]{1,100}$/);
-export const domain = z.hostname().max(253).refine(v => v.includes('.') && !/^\d+\.\d+\.\d+\.\d+$/.test(v));
-export const bootstrap = z.strictObject({ domain, competitors: z.array(domain).max(3) });
-export const origin = z.enum(['live','imported','synthetic']);
-export const category = z.enum(['business_context','constraint','experiment_outcome','decision','user_feedback','competitor_event','learned_insight']);
+export const domain = z
+  .hostname()
+  .max(253)
+  .refine((v) => v.includes(".") && !/^\d+\.\d+\.\d+\.\d+$/.test(v));
+export const bootstrap = z.strictObject({
+  domain,
+  competitors: z.array(domain).max(3),
+});
+export const origin = z.enum(["live", "imported", "synthetic"]);
+export const category = z.enum([
+  "business_context",
+  "constraint",
+  "experiment_outcome",
+  "decision",
+  "user_feedback",
+  "competitor_event",
+  "learned_insight",
+]);
 export const question = z.string().trim().min(3).max(1000);
-export const errorEnvelope = z.object({error:z.object({code:z.string(),message:z.string()})});
+export const errorEnvelope = z.object({
+  error: z.object({ code: z.string(), message: z.string() }),
+});
 export type Origin = z.infer<typeof origin>;
 export type Category = z.infer<typeof category>;
-export const profile = z.strictObject({brand:z.string().trim().min(1).max(100),industry:z.string().max(160),audience:z.string().max(500),goals:z.string().max(500),constraints:z.string().max(800),keywords:z.array(z.string().trim().min(1).max(120)).max(30)});
-export type Profile=z.infer<typeof profile>;
-export interface Project {id:string;org_id:string;domain:string;competitors:string[];profile:Partial<Profile>;demo:boolean}
-export interface Entry<B=Record<string,unknown>> {id:string;project_id:string;kind:string;title:string;body:B;status:string;origin:Origin;provider:string;observed_at:string;created_at:string}
-const line=z.string().trim().min(1).max(1600);
-export const proposal=z.strictObject({title:line,hypothesis:line,targetPage:line,change:line,baseline:line,direction:line,criteria:line,days:z.number().int().min(1).max(180)});
-export const recommendation=z.strictObject({action:line,rationale:line,observations:line,historicalLessons:line,evidenceIds:z.array(z.string()).max(24),effort:line,uncertainty:line,alternatives:line,measurement:line,experiment:proposal});
-export type Recommendation=z.infer<typeof recommendation>;
-export interface MemoryUnit {id:string;text:string;sourceId:string;category:string;at:string|null;origin:string;score?:number}
-export interface Evidence {id:string;kind:string;title:string;summary:string;at:string;origin:Origin}
-export interface StrategyResult {recommendation:Recommendation;memories:MemoryUnit[];evidence:Evidence[];provider:string;model:string;usage:{inputTokens?:number;outputTokens?:number};latencyMs:number;memory:boolean;task:string;steps:string[]}
-export const outcome=z.strictObject({classification:z.enum(['promising','unsuccessful','inconclusive']),observed:line,confounders:line,simulated:z.boolean()});
-export type Experiment=z.infer<typeof proposal>&{runId?:string;evidenceIds?:string[];startedAt?:string;outcome?:z.infer<typeof outcome>};
-export interface SyncEvent {id:string;source_id:string;status:string;payload:{text:string;category:string;origin:Origin;at:string};error:string|null;result:{documentId:string;confirmedAt:string}|null}
-export interface KeywordRow {query:string|null;date:string|null;clicks:number;impressions:number;position:number}
-export interface ImportSnapshot {rows:KeywordRow[];clicks:number;impressions:number;ctr:number|null;position:number|null;summary:string}
-export interface SourceUrl {url:string;original:string;domain:string}
-export interface Visibility {promptId:string;prompt:string;provider:string;model:string;at:string;text:string;counts:Record<string,number>;recommended:boolean|null;citations:SourceUrl[];summary:string}
-export interface Comparison {domain:string;mentions:number;share:number|null;citedResponses:number}
-export interface AuditSnapshot {provider:string;summary:string;sitemap:boolean|null;pages:{url:string;title:string;description:string;status:number;canonical:string|null;robots:string;headings:string[];words:number;internalLinks:number;jsonLd:number;invalidJsonLd:number;issues:string[]}[]}
-export interface MemoryView {bank:string;events:SyncEvent[];activity:Entry<{hypothesis?:string;units?:MemoryUnit[]}>[]}
-export interface Snapshot {project:Project;experiments:Entry<Experiment>[];runs:Entry<StrategyResult>[];memory:MemoryView;reports:SignalReport[];visibility:Entry<Visibility>[];prompts:Entry[];imports:Entry<ImportSnapshot>[];scans:Entry<AuditSnapshot>[];timeline:Pick<Entry,'id'|'title'|'kind'|'origin'|'observed_at'|'status'>[];capabilities:{provider:string;status:string}[]}
-export interface SignalReport {provider:string;model:string;origin:Origin;n:number;attempted:number;from:string;to:string;visibility:number|null;recommendation:number|null;eligibleRecommendations:number;competitors:Comparison[];citations:{source:SourceUrl;count:number;firstParty:boolean;recordIds:string[]}[];changes:{prompt:string;id:string;previousId:string;gained:string[];lost:string[]}[];trend:{at:string;mentions:number;responses:number}[]}
+export const profile = z.strictObject({
+  brand: z.string().trim().min(1).max(100),
+  industry: z.string().max(160),
+  audience: z.string().max(500),
+  goals: z.string().max(500),
+  constraints: z.string().max(800),
+  keywords: z.array(z.string().trim().min(1).max(120)).max(30),
+});
+export type Profile = z.infer<typeof profile>;
+export interface Project {
+  id: string;
+  org_id: string;
+  domain: string;
+  competitors: string[];
+  profile: Partial<Profile>;
+  demo: boolean;
+}
+export interface Entry<B = Record<string, unknown>> {
+  id: string;
+  project_id: string;
+  kind: string;
+  title: string;
+  body: B;
+  status: string;
+  origin: Origin;
+  provider: string;
+  observed_at: string;
+  created_at: string;
+}
+const line = z.string().trim().min(1).max(1600);
+export const proposal = z.strictObject({
+  title: line,
+  hypothesis: line,
+  targetPage: line,
+  change: line,
+  baseline: line,
+  direction: line,
+  criteria: line,
+  days: z.number().int().min(1).max(180),
+});
+export const recommendation = z.strictObject({
+  action: line,
+  rationale: line,
+  observations: line,
+  historicalLessons: line,
+  evidenceIds: z.array(z.string()).max(24),
+  effort: line,
+  uncertainty: line,
+  alternatives: line,
+  measurement: line,
+  experiment: proposal,
+});
+export type Recommendation = z.infer<typeof recommendation>;
+export interface MemoryUnit {
+  id: string;
+  text: string;
+  sourceId: string;
+  category: string;
+  at: string | null;
+  origin: string;
+  score?: number;
+}
+export interface Evidence {
+  id: string;
+  kind: string;
+  title: string;
+  summary: string;
+  at: string;
+  origin: Origin;
+}
+export interface StrategyResult {
+  recommendation: Recommendation;
+  memories: MemoryUnit[];
+  evidence: Evidence[];
+  provider: string;
+  model: string;
+  usage: { inputTokens?: number; outputTokens?: number };
+  latencyMs: number;
+  memory: boolean;
+  task: string;
+  steps: string[];
+}
+export const outcome = z.strictObject({
+  classification: z.enum(["promising", "unsuccessful", "inconclusive"]),
+  observed: line,
+  confounders: line,
+  simulated: z.boolean(),
+});
+export type Experiment = z.infer<typeof proposal> & {
+  runId?: string;
+  evidenceIds?: string[];
+  startedAt?: string;
+  outcome?: z.infer<typeof outcome>;
+};
+export interface SyncEvent {
+  id: string;
+  source_id: string;
+  status: string;
+  payload: { text: string; category: string; origin: Origin; at: string };
+  error: string | null;
+  result: { documentId: string; confirmedAt: string } | null;
+}
+export interface KeywordRow {
+  query: string | null;
+  date: string | null;
+  clicks: number;
+  impressions: number;
+  position: number;
+}
+export interface ImportSnapshot {
+  rows: KeywordRow[];
+  clicks: number;
+  impressions: number;
+  ctr: number | null;
+  position: number | null;
+  summary: string;
+}
+export interface SourceUrl {
+  url: string;
+  original: string;
+  domain: string;
+}
+export interface Visibility {
+  promptId: string;
+  prompt: string;
+  provider: string;
+  model: string;
+  at: string;
+  text: string;
+  counts: Record<string, number>;
+  recommended: boolean | null;
+  citations: SourceUrl[];
+  summary: string;
+}
+export interface Comparison {
+  domain: string;
+  mentions: number;
+  share: number | null;
+  citedResponses: number;
+}
+export interface AuditSnapshot {
+  provider: string;
+  summary: string;
+  sitemap: boolean | null;
+  pages: {
+    url: string;
+    title: string;
+    description: string;
+    status: number;
+    canonical: string | null;
+    robots: string;
+    headings: string[];
+    words: number;
+    internalLinks: number;
+    jsonLd: number;
+    invalidJsonLd: number;
+    issues: string[];
+  }[];
+}
+export interface MemoryView {
+  bank: string;
+  events: SyncEvent[];
+  activity: Entry<{ hypothesis?: string; units?: MemoryUnit[] }>[];
+}
+export interface Snapshot {
+  benchmarks: Entry<{
+    task: string;
+    off: StrategyResult;
+    on: StrategyResult;
+    offScore: Record<string, unknown>;
+    onScore: Record<string, unknown>;
+  }>[];
+  project: Project;
+  experiments: Entry<Experiment>[];
+  runs: Entry<StrategyResult>[];
+  memory: MemoryView;
+  reports: SignalReport[];
+  visibility: Entry<Visibility>[];
+  prompts: Entry[];
+  imports: Entry<ImportSnapshot>[];
+  scans: Entry<AuditSnapshot>[];
+  timeline: Pick<
+    Entry,
+    "id" | "title" | "kind" | "origin" | "observed_at" | "status"
+  >[];
+  capabilities: { provider: string; status: string }[];
+}
+export interface SignalReport {
+  provider: string;
+  model: string;
+  origin: Origin;
+  n: number;
+  attempted: number;
+  from: string;
+  to: string;
+  visibility: number | null;
+  recommendation: number | null;
+  eligibleRecommendations: number;
+  competitors: Comparison[];
+  citations: {
+    source: SourceUrl;
+    count: number;
+    firstParty: boolean;
+    recordIds: string[];
+  }[];
+  changes: {
+    prompt: string;
+    id: string;
+    previousId: string;
+    gained: string[];
+    lost: string[];
+  }[];
+  trend: { at: string; mentions: number; responses: number }[];
+}

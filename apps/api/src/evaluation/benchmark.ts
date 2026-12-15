@@ -1,0 +1,123 @@
+import type { Entry, StrategyResult } from "@marrai/contracts";
+import { question } from "@marrai/contracts";
+import { Store } from "../db.ts";
+import { observations, strategist } from "../workflows/strategy.ts";
+import { handlers, submit } from "../jobs.ts";
+import type { FastifyInstance } from "fastify";
+import type { Scope } from "../routes.ts";
+import { keyOf, rid, taskOf } from "../workflows/routes.ts";
+
+export const tasks = [
+  ["Which previously tested tactic should we avoid repeating?", "metadata"],
+  ["Which promising experiment is worth replicating?", "comparison"],
+  ["What can we achieve within our current budget?", "budget"],
+  ["Which high-effort recommendation was rejected, and why?", "redesign"],
+  ["Which historical change needs a better controlled retest?", "faq"],
+  [
+    "How should we resolve conflicting historical resource estimates?",
+    "budget",
+  ],
+  ["Which next action would test why competitor citations changed?", "rival"],
+  [
+    "Cite a specific past experiment that informs a comparison-page test.",
+    "comparison",
+  ],
+  ["Is there historical evidence for a podcast campaign?", "none"],
+  [
+    "How does the latest completed experiment inform our next decision?",
+    "latest",
+  ],
+] as const;
+type Scorable = Pick<StrategyResult, "latencyMs" | "usage"> & {
+  evidence: { id: string }[];
+  memories: { sourceId: string }[];
+  recommendation: { evidenceIds: string[]; experiment: { change: string } };
+};
+export function score(r: Scorable, expected: string[] | null) {
+  const cited = r.recommendation.evidenceIds,
+    allowed = new Set([
+      ...r.evidence.map((e) => e.id),
+      ...r.memories.map((m) => m.sourceId),
+    ]);
+  const change = r.recommendation.experiment.change.toLowerCase();
+  return {
+    historicalSourceRecall: expected?.length
+      ? expected.filter((id) => r.memories.some((m) => m.sourceId === id))
+          .length / expected.length
+      : null,
+    historicalCitationAccuracy: expected?.length
+      ? expected.filter((id) => cited.includes(id)).length / expected.length
+      : null,
+    evidenceValidity: cited.length
+      ? cited.filter((id) => allowed.has(id)).length / cited.length
+      : null,
+    metadataRepeatFlag: /\b(meta ?data|meta titles?|meta descriptions?)\b/.test(
+      change,
+    ),
+    redesignFlag: /\b(full|complete|entire) (website |site )?redesign\b/.test(
+      change,
+    ),
+    subjectiveRelevance: null,
+    latencyMs: r.latencyMs,
+    usage: r.usage,
+  };
+}
+async function expectedSources(s: Store, task: string) {
+  const key = tasks.find((t) => t[0] === task)?.[1];
+  if (!s.project.demo || !key || key === "none") return null;
+  if (key === "latest") {
+    const rows = await s.db.query<{ id: string }>(
+      "select id from marrai.records where project_id=$1 and kind='experiment' and status='completed' and dedupe not like 'seed:%' order by body->>'completedAt' desc limit 1",
+      [s.project.id],
+    );
+    return rows.rows.map((r) => r.id);
+  }
+  return (
+    await s.db.query<{ id: string }>(
+      "select id from marrai.records where project_id=$1 and dedupe=$2",
+      [s.project.id, "seed:" + key],
+    )
+  ).rows.map((r) => r.id);
+}
+export async function paired(s: Store, task: string) {
+  const evidence = await observations(s);
+  const off = await strategist(s, task, false, evidence),
+    on = await strategist(s, task, true, evidence);
+  const expected = await expectedSources(s, task);
+  return {
+    task,
+    off,
+    on,
+    offScore: score(off, expected),
+    onScore: score(on, expected),
+    expected,
+  };
+}
+export function benchmarkRoutes(app: FastifyInstance, scope: Scope) {
+  handlers.benchmark = (s, p) => paired(s, question.parse(p.task));
+  const root = "/v1/projects/:org/benchmark";
+  app.post(root, async (r) => {
+    const s = await scope(r),
+      task = taskOf(r.body);
+    return submit(s, "benchmark", task, { task }, keyOf(r));
+  });
+  app.get(root, async (r) => (await scope(r)).list("benchmark", 10));
+  app.get(root + "/:id", async (r) =>
+    (await scope(r)).get("benchmark", rid(r)),
+  );
+}
+export async function suite(s: Store) {
+  const results: Entry[] = [];
+  for (const [task] of tasks) {
+    const b = await paired(s, task);
+    results.push(
+      await s.add({
+        kind: "benchmark",
+        title: task,
+        body: b,
+        provider: b.on.provider,
+      }),
+    );
+  }
+  return results.map((r) => r.id);
+}
