@@ -1,0 +1,7 @@
+# Implementation ledger
+
+Base: `2e0a19d`, clean `main`. Next 16.5.1 App Router, React 19, root pnpm app, no backend, migrations, tests or product data beyond Clerk private metadata. The workspace already verifies organization membership; onboarding normalizes domains and reuses organizations. Preserve both. Read root agent instructions and installed Next server/client guide.
+
+Baseline: lint and production build passed. Typecheck raced with `next build` replacing generated `.next/types`; rerunning alone passed. Run those sequentially. Only Clerk configuration was detected; live database, Hindsight and model verification require operator credentials. No external deployment authorized.
+
+Order: API/contracts → tenant persistence → memory and reasoning → experiment/strategist loop → audits → search intelligence → six screens → paired evaluation/demo → release checks. Each milestone records what can actually be verified. The live submission gate is a new session citing an outcome retrieved from Hindsight Cloud.
