@@ -44,17 +44,15 @@ export async function buildApp(auth: Identity = identity) {
         ? Number(err.statusCode)
         : 500;
     req.log.warn({ status }, "Request failed");
-    return res
-      .code(status >= 400 && status < 600 ? status : 500)
-      .send({
-        error: {
-          code: "request_failed",
-          message:
-            status === 429
-              ? "Too many requests. Try again shortly."
-              : "Request failed. Check API configuration and try again.",
-        },
-      });
+    return res.code(status >= 400 && status < 600 ? status : 500).send({
+      error: {
+        code: "request_failed",
+        message:
+          status === 429
+            ? "Too many requests. Try again shortly."
+            : "Request failed. Check API configuration and try again.",
+      },
+    });
   });
   app.get("/health", async () => ({ status: "ok" }));
   app.get("/ready", async (_, res) => {

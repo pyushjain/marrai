@@ -41,21 +41,21 @@ const history: [string, string, Category, string, number][] = [
     "comparison",
     "experiment",
     "experiment_outcome",
-    "Comparison content: adding a sourced buying table coincided with more cited responses (1/5 to 3/5); promising, not causal.",
+    "Comparison content: adding a sourced buying table coincided with more cited responses (2/5 to 3/5); promising, not causal.",
     20,
   ],
   [
     "metadata",
     "experiment",
     "experiment_outcome",
-    "Metadata-only title rewrites showed no increase in cited responses (2/5 before and after). Unsuccessful; avoid repeating as the primary visibility tactic.",
+    "Metadata-only title rewrites showed no increase in cited responses (3/5 before and after). Unsuccessful; avoid repeating as the primary visibility tactic.",
     29,
   ],
   [
     "faq",
     "experiment",
     "experiment_outcome",
-    "FAQ expansion had mixed responses (2/5 to 1/4); prompt coverage changed. Inconclusive, not evidence of harm.",
+    "FAQ expansion overlapped the comparison-content trial. The panel still cited the site in 3/5 responses. The effect of the FAQ itself is inconclusive.",
     34,
   ],
   [
@@ -76,7 +76,7 @@ const history: [string, string, Category, string, number][] = [
     "rival",
     "competitor",
     "competitor_event",
-    "QueueFern published a synthetic comparison guide; the same prompt panel later cited QueueFern more often. The update does not establish causality.",
+    "QueueFern published a synthetic comparison guide; the next panel cited that new guide. The update does not establish causality.",
     38,
   ],
 ];
@@ -138,7 +138,7 @@ export async function seed(s: Store) {
           rival = fictional.competitors[i % 3],
           cited = mentioned && i < (week < 5 ? 3 : 1);
         const urls = [
-          `https://${rival}/guide`,
+          `https://${rival}/${week === 6 && rival === fictional.competitors[0] ? "compare" : "guide"}`,
           ...(cited ? ["https://relaynest.example/compare"] : []),
         ];
         const citations = urls.map((u) => normalizeCitation(u)!);
@@ -208,7 +208,7 @@ export async function seed(s: Store) {
           hypothesis: `The ${key} change may improve citations`,
           targetPage: "/compare",
           change: text.split(":")[0],
-          baseline: key === "comparison" ? "1/5 citations" : "2/5 citations",
+          baseline: key === "comparison" ? "2/5 citations" : "3/5 citations",
           direction: "More cited responses",
           criteria: "More first-party citations in the same five prompts",
           days: 14,

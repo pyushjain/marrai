@@ -1,6 +1,7 @@
 import https from "node:https";
 import http from "node:http";
 import { lookup } from "node:dns/promises";
+import { gunzipSync, inflateSync, brotliDecompressSync } from "node:zlib";
 import ipaddr from "ipaddr.js";
 import { load } from "cheerio";
 import { z } from "zod";
@@ -34,7 +35,24 @@ export function publicAddress(address: string) {
   );
 }
 async function resolve(url: URL) {
-  const addresses = await lookup(url.hostname, { all: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          new ApiError(
+            504,
+            "temporarily_unavailable",
+            "Website DNS lookup timed out.",
+          ),
+        ),
+      3000,
+    );
+  });
+  const addresses = await Promise.race([
+    lookup(url.hostname, { all: true }),
+    timeout,
+  ]).finally(() => clearTimeout(timer));
   if (!addresses.length || addresses.some((a) => !publicAddress(a.address)))
     throw blocked();
   return addresses.find((a) => a.family === 4) ?? addresses[0];
@@ -99,10 +117,19 @@ export class BoundedHttpCrawlerProvider implements CrawlProvider {
         }
         chunks.push(b);
       }
+      const body = Buffer.concat(chunks),
+        decoder = {
+          gzip: gunzipSync,
+          deflate: inflateSync,
+          br: brotliDecompressSync,
+        }[String(res.headers["content-encoding"])];
       return {
         url: u.href,
         status,
-        html: Buffer.concat(chunks).toString("utf8"),
+        html: (decoder
+          ? decoder(body, { maxOutputLength: limit })
+          : body
+        ).toString("utf8"),
         robots: String(res.headers["x-robots-tag"] ?? ""),
       };
     }

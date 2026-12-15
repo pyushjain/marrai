@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
-import type { Visibility } from "@marrai/contracts";
-import { reports } from "./signals.ts";
+import type { Visibility, ImportSnapshot } from "@marrai/contracts";
+import { reports, keywordChanges } from "./signals.ts";
+import { ApiError } from "../errors.ts";
 import { bank } from "../providers/memory.ts";
 import { statuses } from "../providers/status.ts";
 import type { Scope } from "../routes.ts";
@@ -19,6 +20,7 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       prompts,
       imports,
       scans,
+      rivals,
       timeline,
     ] = await Promise.all([
       s.list("strategy", 6),
@@ -31,8 +33,9 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       ),
       s.list<Visibility>("visibility", 200),
       s.list("prompt", 50),
-      s.list("keywords", 4),
+      s.list<ImportSnapshot>("keywords", 4),
       s.list("scan", 5),
+      s.list("rival_scan", 5),
       s.db.query(
         "select id,title,kind,origin,observed_at,status from marrai.records where project_id=$1 order by observed_at desc limit 30",
         [s.project.id],
@@ -45,6 +48,8 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       experiments,
       memory: { bank: bank(s.project), events: ledger.rows, activity },
       reports: reports(s.project, visibility),
+      rivals,
+      keywordChanges: keywordChanges(imports),
       visibility: visibility.slice(0, 25),
       prompts,
       imports,
@@ -61,7 +66,12 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
         [s.project.id, rid(req)],
       )
     ).rows[0];
-    if (!row) return s.get("unknown", rid(req));
+    if (!row)
+      throw new ApiError(
+        404,
+        "not_found",
+        "Source record not found in this workspace.",
+      );
     return row;
   });
 }

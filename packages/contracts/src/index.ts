@@ -190,6 +190,16 @@ export interface MemoryView {
   activity: Entry<{ hypothesis?: string; units?: MemoryUnit[] }>[];
 }
 export interface Snapshot {
+  rivals: Entry<AuditSnapshot>[];
+  keywordChanges: {
+    query: string;
+    previousDate: string;
+    date: string;
+    previousPosition: number;
+    position: number;
+    sourceId: string;
+    previousSourceId: string;
+  }[];
   benchmarks: Entry<{
     task: string;
     off: StrategyResult;
@@ -213,6 +223,7 @@ export interface Snapshot {
   capabilities: { provider: string; status: string }[];
 }
 export interface SignalReport {
+  gaps: { domain: string; prompt: string; recordId: string; url: string }[];
   provider: string;
   model: string;
   origin: Origin;

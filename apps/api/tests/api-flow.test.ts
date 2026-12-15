@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildApp } from "../src/app.ts";
+import { database, pool } from "../src/db.ts";
+import { ApiError } from "../src/errors.ts";
+import { workOne } from "../src/jobs.ts";
+
+test(
+  "REST: bootstrap, import, read snapshot, queue audit and isolate records across workspaces",
+  { skip: process.env.MARRAI_TEST_DB !== "1" },
+  async () => {
+    const org = "org_" + crypto.randomUUID().replaceAll("-", ""),
+      other = "org_" + crypto.randomUUID().replaceAll("-", "");
+    const app = await buildApp({
+      verify: async (h) => {
+        if (h !== "Bearer test")
+          throw new ApiError(401, "unauthorized", "Invalid");
+        return "u";
+      },
+      member: async (_, v) => {
+        if (![org, other].includes(v))
+          throw new ApiError(403, "forbidden", "Wrong org");
+      },
+      metadata: async () => ({ domain: "example.com", competitors: [] }),
+      organizations: async () => [org, other],
+    });
+    const root = "/v1/projects/" + org,
+      headers = { authorization: "Bearer test" };
+    try {
+      for (const v of [org, other])
+        assert.equal(
+          (
+            await app.inject({
+              method: "POST",
+              url: "/v1/projects",
+              headers,
+              payload: { organizationId: v },
+            })
+          ).statusCode,
+          200,
+        );
+      const imported = await app.inject({
+        method: "POST",
+        url: root + "/keywords/import",
+        headers,
+        payload: {
+          csv: "Query,Date,Clicks,Impressions,Position\ncomparison,2026-01-01,3,90,5\ncomparison,2026-01-02,5,100,4",
+        },
+      });
+      assert.equal(imported.statusCode, 200);
+      const snap = (
+        await app.inject({ url: root + "/workspace", headers })
+      ).json();
+      assert.equal(snap.imports[0].origin, "imported");
+      assert.equal(snap.keywordChanges[0].previousPosition, 5);
+      assert.equal(
+        (
+          await app.inject({
+            url: `/v1/projects/${other}/records/${imported.json().id}`,
+            headers,
+          })
+        ).statusCode,
+        404,
+      );
+      const scan = (
+        await app.inject({
+          method: "POST",
+          url: root + "/scans",
+          headers,
+          payload: {},
+        })
+      ).json();
+      await workOne({
+        scan: async () => ({
+          summary: "Fixture audit",
+          pages: [],
+          provider: "fixture",
+        }),
+      });
+      assert.equal(
+        (await app.inject({ url: root + "/scans/" + scan.id, headers })).json()
+          .status,
+        "completed",
+      );
+    } finally {
+      await app.close();
+      await database().query(
+        "delete from marrai.projects where org_id=any($1)",
+        [[org, other]],
+      );
+      await pool.end();
+    }
+  },
+);

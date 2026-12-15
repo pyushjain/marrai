@@ -34,6 +34,20 @@ export async function submit(
   key?: string,
 ) {
   return s.atomic(async (tx) => {
+    // Serialize submissions per tenant so concurrent requests cannot exceed the queue budget.
+    await tx.db.query("select id from marrai.projects where id=$1 for update", [
+      s.project.id,
+    ]);
+    const count = await tx.db.query(
+      "select count(*)::int as n from marrai.jobs where project_id=$1 and kind!='retain' and created_at>now()-interval '1 hour'",
+      [s.project.id],
+    );
+    if (count.rows[0].n >= 30)
+      throw new ApiError(
+        429,
+        "workspace_budget",
+        "Workspace budget reached (30 submitted workflows per hour).",
+      );
     const r = await tx.add({
       kind,
       title,
@@ -108,12 +122,13 @@ export async function workOne(table = handlers) {
     );
     if (updated.rowCount && job.kind !== "retain")
       await c.query(
-        "update marrai.records set status=$3,body=$4 where project_id=$1 and id=$2",
+        "update marrai.records set status=$3,body=$4,provider=coalesce($5,provider),observed_at=now() where project_id=$1 and id=$2",
         [
           job.project_id,
           job.source_id,
           status,
           error ? { ...job.payload, error } : result,
+          !error && "provider" in result ? result.provider : null,
         ],
       );
   });

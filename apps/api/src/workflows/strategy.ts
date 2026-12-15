@@ -13,7 +13,7 @@ import { reasoning, type ReasoningProvider } from "../providers/reasoning.ts";
 // This allowlist deliberately excludes all historical experiences, even profile constraints.
 export async function observations(s: Store): Promise<Evidence[]> {
   const groups = await Promise.all(
-    ["scan", "keywords", "visibility"].map((k) => s.list(k, 12)),
+    ["scan", "rival_scan", "keywords", "visibility"].map((k) => s.list(k, 12)),
   );
   return groups
     .flat()

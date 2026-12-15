@@ -22,6 +22,7 @@ export const identity: Identity = {
     try {
       const claims = await verifyToken(token, {
         secretKey: config.CLERK_SECRET_KEY,
+        jwtKey: config.CLERK_JWT_KEY,
         authorizedParties: config.FRONTEND_ORIGINS,
         audience: config.CLERK_AUDIENCE,
       });
@@ -29,6 +30,7 @@ export const identity: Identity = {
         claims.iss !== config.CLERK_ISSUER ||
         !claims.sub ||
         !claims.sid ||
+        !Number.isFinite(claims.exp) ||
         claims.sts === "pending" ||
         !claims.azp ||
         !config.FRONTEND_ORIGINS.includes(claims.azp)

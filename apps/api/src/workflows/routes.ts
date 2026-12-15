@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { question } from "@marrai/contracts";
+import { question, type AuditSnapshot } from "@marrai/contracts";
+import { suggestProfile } from "../providers/reasoning.ts";
 import { z } from "zod";
 import type { Scope } from "../routes.ts";
 import { bank, memory } from "../providers/memory.ts";
@@ -12,6 +13,7 @@ import {
   remember,
 } from "./learning.ts";
 import { groundedRecall } from "./strategy.ts";
+import { ApiError } from "../errors.ts";
 const root = "/v1/projects/:org";
 export const rid = (r: FastifyRequest) =>
   z.object({ id: z.uuid() }).parse(r.params).id;
@@ -21,6 +23,22 @@ export const keyOf = (r: FastifyRequest) =>
   z.uuid().optional().parse(r.headers["idempotency-key"]);
 export function learningRoutes(app: FastifyInstance, scope: Scope) {
   app.patch(root, async (r) => confirmProfile(await scope(r), r.body));
+  app.post(root + "/profile/suggest", async (r) => {
+    const s = await scope(r),
+      scan = (await s.list<AuditSnapshot>("scan", 10)).find(
+        (r) => r.status === "completed",
+      );
+    if (!scan)
+      throw new ApiError(
+        409,
+        "audit_needed",
+        "Run a website audit in Visibility first.",
+      );
+    return {
+      ...(await suggestProfile(s.project.domain, scan.body.pages)),
+      sourceId: scan.id,
+    };
+  });
   app.post(root + "/strategist/runs", async (r) => {
     const s = await scope(r),
       task = taskOf(r.body);
@@ -35,6 +53,12 @@ export function learningRoutes(app: FastifyInstance, scope: Scope) {
   app.post(root + "/strategist/runs/:id/feedback", async (r) => {
     const s = await scope(r),
       run = await s.get("strategy", rid(r));
+    if (run.status !== "completed")
+      throw new ApiError(
+        409,
+        "not_ready",
+        "Complete the strategy run before giving feedback.",
+      );
     const f = z
       .strictObject({
         decision: z.enum(["approved", "rejected"]),

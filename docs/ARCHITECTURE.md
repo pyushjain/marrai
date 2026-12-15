@@ -5,3 +5,26 @@ The root Next app owns identity UX and presentation. The browser sends a short-l
 One backend runs bounded workflows. Observations are timestamped records. A recommendation stores the exact evidence and retrieved units used in that independent session. Human approval precedes an experiment; completing it writes an outcome and memory event together. A worker delivers events to deterministic project banks using stable document IDs. Hindsight is the only retrieval/learning store. A benchmark freezes current evidence before two fresh model calls, enabling retrieval in one arm only.
 
 Demo projects use a dedicated namespace and explicit synthetic provenance. Missing keys are capability failures, never an instruction to switch to fixtures.
+
+## Runtime boundaries
+
+```text
+Clerk organization + session ──► Next workspace ──Bearer JWT──► Fastify
+                                                             │
+                   Clerk verifyToken + membership ◄───────────┤
+                                                             ├─ scoped Pg Store → private Supabase schema
+                                                             ├─ leased jobs → crawl / import / search
+                                                             └─ strategist → Hindsight recall + AI SDK
+                                                                              │
+                human outcome → experiment + outbox → Hindsight retain ◄───────┘
+```
+
+`projects` holds a canonical profile and unique Clerk org ID. `records` is a typed-by-kind evidence ledger: immutable observation snapshots, experiments, feedback, strategy runs and benchmarks share an addressable UUID and common provenance. Mutable lifecycle state belongs to experiments/jobs; decisions and outcomes have separate timeline entries. `jobs` references `(project_id,source_id)` with a composite foreign key; it doubles as the memory outbox. This consolidation avoids two dozen mostly empty tables and permits atomic outcome delivery. An owner connection bypasses RLS, so every request-scoped repository method binds its authorized project ID. Provider adapters never receive SQL access or caller-supplied bank IDs.
+
+Scout = `providers/crawl.ts` and `rankings.ts`; Signal = `providers/visibility.ts`; Rival/Analyst = `workflows/signals.ts`, `scans.ts`, `learning.ts`; Strategist = `workflows/strategy.ts`. These are bounded functions, not independently deployed agents. All fetched text is treated as data. Only the visibility adapter can request a single provider-hosted search step. Human feedback/approval is explicit; no tool modifies external websites.
+
+## API conventions
+
+Paths use `/v1/projects/<Clerk org ID>` as the workspace locator. The backend resolves an internal UUID after membership verification. `POST /v1/projects` idempotently opens the organization rather than creating another Clerk org. `GET .../workspace` batches bounded dashboard reads; `GET .../records/<UUID>` resolves a source within that tenant. Other route groups are `scans`, `keywords/import`, `prompts`, `visibility/run`, `citations`, `competitors`, `experiments`, `strategist/runs`, `memory/{recall,reflect}`, `benchmark` and `timeline?offset=N`. `PATCH` to the project confirms the business profile; `POST .../profile/suggest` only returns an unconfirmed draft. Use `Authorization: Bearer <session JWT>`, JSON bodies and an optional UUID `Idempotency-Key` for workflow submissions.
+
+Queued workflows return their source record; poll its route or the snapshot until `completed` or `failed`. Recent views have bounded windows; the latest 30 timeline items appear in the shell and older timeline pages are accessible via the API. Errors have `{error:{code,message}}`; unavailable credentials yield actionable `503` responses or a failed queued job. Public liveness/readiness never return secrets. CORS, request caps and per-workspace job budgets protect this small deployment.

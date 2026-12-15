@@ -27,6 +27,8 @@ export function statuses() {
   }));
 }
 export function classify(e: unknown) {
+  if (e && typeof e === "object" && "lastError" in e && e.lastError !== e)
+    return classify(e.lastError);
   const status =
     typeof e === "object" && e && "statusCode" in e ? Number(e.statusCode) : 0;
   return [401, 403].includes(status)
@@ -41,7 +43,17 @@ export async function call<T>(
   name: Capability,
   fn: () => Promise<T>,
 ): Promise<T> {
-  if (!configured[name]) missing(name);
+  if (!configured[name])
+    missing(
+      {
+        hindsight: "HINDSIGHT_API_URL and HINDSIGHT_API_KEY",
+        azure:
+          "AZURE_OPENAI_API_KEY, resource/base URL and AZURE_PRIMARY_DEPLOYMENT",
+        azure_search: "Azure credentials and AZURE_SEARCH_DEPLOYMENT",
+        groq: "GROQ_API_KEY and GROQ_MODEL",
+        firecrawl: "FIRECRAWL_API_KEY",
+      }[name],
+    );
   try {
     const r = await fn();
     checks.set(name, { status: "operational", at: new Date().toISOString() });

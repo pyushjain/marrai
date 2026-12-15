@@ -2,7 +2,7 @@
 import { useAuth } from "@clerk/nextjs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { Entry, Snapshot } from "@marrai/contracts";
+import type { Entry, Snapshot, Profile } from "@marrai/contracts";
 import { apiClient } from "./client";
 import { Strategy, Memory, Experiments, panel, small } from "./learning";
 import { Overview, VisibilityScreen, Competitors } from "./intelligence";
@@ -16,7 +16,8 @@ export function Workspace({ org, domain }: { org: string; domain: string }) {
     [tab, setTab] = useState("Overview"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [record, setRecord] = useState<Entry>();
+    [record, setRecord] = useState<Entry>(),
+    [draft, setDraft] = useState<Profile>();
   const load = useCallback(async () => {
     set(await api<Snapshot>(root + "/workspace"));
   }, [api, root]);
@@ -38,6 +39,7 @@ export function Workspace({ org, domain }: { org: string; domain: string }) {
       ...s.runs,
       ...s.benchmarks,
       ...s.scans,
+      ...s.rivals,
       ...s.visibility,
       ...s.memory.events,
     ].some((r) => ["queued", "running"].includes(r.status));
@@ -53,7 +55,13 @@ export function Workspace({ org, domain }: { org: string; domain: string }) {
     setBusy(true);
     setError("");
     try {
+      if (path === "/profile/suggest") {
+        const r = await api<{ draft: Profile }>(root + path, method, payload);
+        setDraft(r.draft);
+        return;
+      }
       await api(root + path, method, payload);
+      if (path === "" && method === "PATCH") setDraft(undefined);
       if (path === "/experiments") setTab("Experiments");
       await load();
     } catch (e) {
@@ -122,7 +130,7 @@ export function Workspace({ org, domain }: { org: string; domain: string }) {
           <fieldset disabled={busy} className="min-w-0 space-y-4">
             {busy && <p role="status">Submitting request…</p>}
             {tab === "Overview" && (
-              <Overview s={s} act={act} inspect={inspect} />
+              <Overview s={s} act={act} inspect={inspect} draft={draft} />
             )}
             {record && (
               <aside className={panel} aria-label="Source record">
@@ -139,13 +147,14 @@ export function Workspace({ org, domain }: { org: string; domain: string }) {
               </aside>
             )}
             {tab === "Visibility" && <VisibilityScreen s={s} act={act} />}
-            {tab === "Competitors" && <Competitors s={s} />}
+            {tab === "Competitors" && <Competitors s={s} act={act} />}
             {tab === "Strategist" && (
               <Strategy runs={s.runs} benchmarks={s.benchmarks} act={act} />
             )}
             {tab === "Experiments" && (
               <Experiments
                 rows={s.experiments}
+                events={s.memory.events}
                 demo={s.project.demo}
                 act={act}
               />

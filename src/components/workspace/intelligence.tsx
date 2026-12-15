@@ -8,7 +8,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import type { Snapshot } from "@marrai/contracts";
+import type { Snapshot, Profile } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import {
   ProfileForm,
@@ -31,7 +31,8 @@ export function Overview({
   s,
   act,
   inspect,
-}: { inspect: (id: string) => void } & Props) {
+  draft,
+}: { inspect: (id: string) => void; draft?: Profile } & Props) {
   const latest = s.imports[0]?.body;
   const strategy = s.runs.find((r) => r.status === "completed");
   return (
@@ -120,7 +121,23 @@ export function Overview({
             "Use Reflect in Memory to synthesize lessons."}
         </p>
       </div>
-      <ProfileForm p={s.project} act={act} />
+      <div className="space-y-3">
+        <Button variant="outline" onClick={() => act("/profile/suggest", {})}>
+          Suggest profile from latest audit
+        </Button>
+        {draft && (
+          <p className={small}>
+            Unconfirmed draft from website evidence. Review and edit before
+            retaining.
+          </p>
+        )}
+        <ProfileForm
+          key={JSON.stringify(draft ?? s.project.profile)}
+          draft={!!draft}
+          p={draft ? { ...s.project, profile: draft } : s.project}
+          act={act}
+        />
+      </div>
       <section className={panel}>
         <h3 className="font-semibold">Decision timeline</h3>
         {!s.timeline.length && (
@@ -209,6 +226,14 @@ export function VisibilityScreen({ s, act }: Props) {
       </section>
       <section className={panel}>
         <h3 className="font-semibold">Search Console imports</h3>
+        {s.keywordChanges.map((v) => (
+          <p key={v.query}>
+            {v.query}: avg. position {v.previousPosition} → {v.position}{" "}
+            <span className={small}>
+              ({v.previousDate} → {v.date})
+            </span>
+          </p>
+        ))}
         <label className="block">
           Import a query or date CSV
           <input
@@ -375,13 +400,48 @@ export function VisibilityScreen({ s, act }: Props) {
     </>
   );
 }
-export function Competitors({ s }: { s: Snapshot }) {
+export function Competitors({ s, act }: Props) {
   return (
     <>
       <p className={small}>
         Tracked domains:{" "}
         {[s.project.domain, ...s.project.competitors].join(" · ")}
       </p>
+      <section className={panel}>
+        <h3 className="font-semibold">Public content observations</h3>
+        {s.project.competitors.map((d) => (
+          <Button
+            key={d}
+            variant="outline"
+            onClick={() => act("/competitors/scan", { domain: d })}
+          >
+            Audit {d}
+          </Button>
+        ))}
+        {s.rivals.map((r) => (
+          <div key={r.id}>
+            <strong>
+              {r.title} · {r.status}
+            </strong>
+            {r.status === "completed" ? (
+              r.body.pages.map((p) => (
+                <p key={p.url}>
+                  {p.title} · {p.words} words · {p.url}
+                </p>
+              ))
+            ) : (
+              <JobState row={r} />
+            )}
+          </div>
+        ))}
+        {s.scans
+          .find((r) => r.status === "completed")
+          ?.body.pages.map((p) => (
+            <p className={small} key={p.url}>
+              Your site: {p.title} · {p.words} words · {p.url}
+            </p>
+          ))}
+      </section>
       {s.reports.length === 0 && (
         <p className={panel}>
           Run a tracked prompt to compare observed mentions and cited domains.
@@ -424,6 +484,26 @@ export function Competitors({ s }: { s: Snapshot }) {
             and its competitors in these samples. A mention does not establish a
             citation.
           </p>
+          <details>
+            <summary>
+              Responses citing competitors without a first-party citation (
+              {g.gaps.length} recent sources)
+            </summary>
+            {g.gaps.map((v) => (
+              <p key={v.recordId + v.url}>
+                {v.prompt}:{" "}
+                <a
+                  className="underline"
+                  href={v.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {v.domain}
+                </a>{" "}
+                · {v.recordId}
+              </p>
+            ))}
+          </details>
         </section>
       ))}
     </>

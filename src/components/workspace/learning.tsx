@@ -17,9 +17,17 @@ export const panel =
 export const input =
   "block w-full rounded-md border border-border bg-background px-3 py-2 text-sm";
 export const small = "text-sm text-muted-foreground";
-export function ProfileForm({ p, act }: { p: Project; act: Act }) {
+export function ProfileForm({
+  p,
+  act,
+  draft,
+}: {
+  p: Project;
+  act: Act;
+  draft: boolean;
+}) {
   return (
-    <details className={panel}>
+    <details open={draft || undefined} className={panel}>
       <summary className="cursor-pointer font-semibold">
         Confirm business context
       </summary>
@@ -256,10 +264,12 @@ export function JobState({ row }: { row: Entry<unknown> }) {
 }
 export function Experiments({
   rows,
+  events,
   act,
   demo,
 }: {
   rows: Entry<Experiment>[];
+  events: SyncEvent[];
   act: Act;
   demo: boolean;
 }) {
@@ -298,6 +308,11 @@ export function Experiments({
               <strong>{r.body.outcome.classification}:</strong>{" "}
               {r.body.outcome.observed} · Confounders:{" "}
               {r.body.outcome.confounders}
+              <span className={"block " + small}>
+                Hindsight outcome sync:{" "}
+                {events.find((e) => e.source_id === r.id)?.status ??
+                  "No event in recent ledger"}
+              </span>
             </p>
           )}
           {(

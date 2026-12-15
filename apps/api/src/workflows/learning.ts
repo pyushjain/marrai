@@ -138,6 +138,13 @@ export async function complete(s: Store, id: string, input: unknown) {
       outcome: o,
       completedAt: new Date().toISOString(),
     });
+    await tx.add({
+      kind: "evaluation",
+      title: `${o.classification}: ${r.title}`,
+      body: { experimentId: id, ...o },
+      origin: r.origin,
+      key: id,
+    });
     await remember(
       tx,
       { ...result, observed_at: new Date().toISOString() },

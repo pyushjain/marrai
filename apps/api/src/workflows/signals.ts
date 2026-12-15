@@ -15,6 +15,42 @@ import { SearchConsoleCsvProvider } from "../providers/rankings.ts";
 import { AzureSearchVisibilityProvider } from "../providers/visibility.ts";
 import { keyOf, rid } from "./routes.ts";
 import { hash } from "./learning.ts";
+import type { ImportSnapshot } from "@marrai/contracts";
+
+// Only compare the same query on two explicitly dated observations. Undated exports have unknown windows.
+export function keywordChanges(imports: Entry<ImportSnapshot>[]) {
+  const byQuery = new Map<
+    string,
+    Map<string, { position: number; id: string }>
+  >();
+  for (const r of imports) {
+    for (const v of r.body.rows) {
+      if (!v.date || !v.query || !v.impressions) continue;
+      const dates = byQuery.get(v.query) ?? new Map();
+      if (!dates.has(v.date))
+        dates.set(v.date, { position: v.position, id: r.id });
+      byQuery.set(v.query, dates);
+    }
+  }
+  return [...byQuery]
+    .flatMap(([query, map]) => {
+      const [a, b] = [...map.keys()].sort().reverse();
+      return b
+        ? [
+            {
+              query,
+              date: a,
+              previousDate: b,
+              position: map.get(a)!.position,
+              previousPosition: map.get(b)!.position,
+              sourceId: map.get(a)!.id,
+              previousSourceId: map.get(b)!.id,
+            },
+          ]
+        : [];
+    })
+    .slice(0, 100);
+}
 
 const owns = (host: string, d: string) => host === d || host.endsWith("." + d);
 export function reports(
@@ -97,6 +133,22 @@ export function reports(
           ? rec.filter((r) => r.body.recommended).length / rec.length
           : null,
         eligibleRecommendations: rec.length,
+        gaps: samples
+          .filter(
+            (r) => !r.body.citations.some((c) => owns(c.domain, p.domain)),
+          )
+          .flatMap((r) =>
+            r.body.citations
+              .filter((c) => p.competitors.some((d) => owns(c.domain, d)))
+              .map((c) => ({
+                domain: c.domain,
+                prompt: r.body.prompt,
+                recordId: r.id,
+                url: c.original,
+              })),
+          )
+          .slice(-25)
+          .reverse(),
         competitors: [p.domain, ...p.competitors].map((domain) => {
           const mentions = samples.reduce(
             (a, r) => a + (r.body.counts[domain] ?? 0),
@@ -151,8 +203,12 @@ export function signalRoutes(app: FastifyInstance, scope: Scope) {
         [s.project.id],
       );
       if (
-        (await tx.list("prompt", 50)).filter((p) => p.status === "active")
-          .length >= 5
+        (
+          await tx.db.query(
+            "select count(*)::int as n from marrai.records where project_id=$1 and kind='prompt' and status='active'",
+            [s.project.id],
+          )
+        ).rows[0].n >= 5
       )
         throw new ApiError(
           400,

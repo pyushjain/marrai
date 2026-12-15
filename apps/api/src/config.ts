@@ -9,6 +9,7 @@ const schema = z.object({
   DATABASE_URL: z.url().optional(),
   CLERK_SECRET_KEY: z.string().optional(),
   CLERK_ISSUER: z.url().optional(),
+  CLERK_JWT_KEY: z.string().optional(),
   CLERK_AUDIENCE: z.string().optional(),
   AI_PROVIDER: z.enum(["azure", "groq"]).default("azure"),
   AZURE_RESOURCE_NAME: z.string().optional(),

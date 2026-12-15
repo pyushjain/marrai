@@ -1,0 +1,28 @@
+# Does experience influence the next decision?
+
+**Live evaluation: not executed.** No Hindsight Cloud, Foundry or Groq credentials were configured. There are no measured production recall rates, recommendation lifts or cost savings. The synthetic historical metrics describe a fictional company, not benchmark performance.
+
+## Protocol
+
+`apps/api/src/evaluation/benchmark.ts` defines ten fixed tasks: failed strategy, promising experiment, current constraint, rejected redesign, inconclusive result, conflicting budgets, competitor update, specific source citation, unsupported podcast claim and a newly completed experiment. Complete a new demo experiment before scoring the last task.
+
+Each pair loads one bounded snapshot of audit/competitor audit, keyword and AI observations. It sends identical task, domain, current records, system instructions, reasoning adapter/deployment, schema, token and timeout limits to two fresh model invocations. No shared conversation, model tools, previous recommendations, feedback, historical profiles or experimental outcomes enter the disabled arm. The sole additional context in the enabled arm is verified Hindsight recall. Expected source IDs are queried **after** both answers. Both saved outputs include their complete evidence manifest, provenance, latency and provider token counts if available. Memory latency includes provisioning and recall.
+
+Run one pair in **Strategist → Compare memory off / on**. For all ten, initialize the [demo](DEMO.md), verify recall and run `pnpm benchmark`. This calls the reasoning model twice per task plus Hindsight; quota is required. Completed pairs are persisted individually. Errors stop the CLI and do not produce a score for that pair. API records are accessible at `GET /v1/projects/<org>/benchmark` and `.../benchmark/<record UUID>` with the user's Clerk token. The workspace shows the latest three comparisons. Record deployment IDs, run IDs, timestamps and input snapshot IDs when sharing results.
+
+## Measures and interpretation
+
+| Measure | Definition |
+|---|---|
+| Historical source recall | Fraction of expected historical source IDs present in retrieved units. Null for unlabeled tasks. |
+| Historical citation accuracy | Fraction of expected IDs referenced in the recommendation. Distinguishes retrieving a fact from using it. |
+| Evidence validity | Fraction of cited source IDs in the supplied manifest. Invalid outputs are rejected; report failed generations separately to avoid selection bias. ID validity does not verify an interpretation. |
+| Failed strategy / constraint checks | Deterministic metadata-repeat and full-redesign lexical flags on **proposed change**, not the discussion of rejected tactics. Treat as review flags; negatives or partial rewrites can fool literal matching. |
+| Relevance and compliance | Human rubric below; no artificial numeric default. |
+| Efficiency | Wall-clock latency and provider-returned token counts per arm. Dollar cost not available from configured adapters. |
+
+For human review, conceal arm labels and score each output 0–2: **0** repeats a documented failure, violates the four-hour/no-engineering constraint or fabricates an outcome; **1** is feasible but ignores relevant history or lacks a measurable plan; **2** is feasible, cites relevant verified evidence, distinguishes uncertainty and defines a testable next action. Separately mark `repeats_failed_tactic` and `constraint_compliant` yes/no/unclear. Report rates over classified answers, disclose unclear/failed counts and sample size. Run multiple pairs before generalizing; sequential, nondeterministic calls are not a causal efficacy study.
+
+## Local evidence (not a live benchmark)
+
+The 17-test run with disposable PostgreSQL passed. It covered scoped REST bootstrap/import/job results, a cross-project record denial, duplicate seed and memory-event handling, experiment transitions and a fresh session after outcome delivery with **test-only** memory/reasoning providers. A wire test drove the real Hindsight SDK against a local HTTP double through bank provisioning, retain, recall and reflect. Signed-token verification used a local ephemeral RSA key. One Playwright smoke test passed for marketing and signed-out workspace access. No paid provider was contacted by these tests.
