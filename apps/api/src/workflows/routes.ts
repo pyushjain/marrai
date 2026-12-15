@@ -1,0 +1,27 @@
+import type {FastifyInstance,FastifyRequest} from 'fastify';
+import {question} from '@marrai/contracts';
+import {z} from 'zod';
+import type {Scope} from '../routes.ts';
+import {bank,memory} from '../providers/memory.ts';
+import {submit} from '../jobs.ts';
+import {advance,complete,confirmProfile,propose,remember} from './learning.ts';
+import {groundedRecall} from './strategy.ts';
+const root='/v1/projects/:org';
+export const rid=(r:FastifyRequest)=>z.object({id:z.uuid()}).parse(r.params).id;
+export const taskOf=(v:unknown)=>z.strictObject({task:question}).parse(v).task;
+export const keyOf=(r:FastifyRequest)=>z.uuid().optional().parse(r.headers['idempotency-key']);
+export function learningRoutes(app:FastifyInstance,scope:Scope){
+  app.patch(root,async r=>confirmProfile(await scope(r),r.body));
+  app.post(root+'/strategist/runs',async r=>{const s=await scope(r),task=taskOf(r.body);return submit(s,'strategy',task,{task},keyOf(r));});
+  app.get(root+'/strategist/runs',async r=>(await scope(r)).list('strategy',10));
+  app.get(root+'/strategist/runs/:id',async r=>(await scope(r)).get('strategy',rid(r)));
+  app.post(root+'/strategist/runs/:id/feedback',async r=>{const s=await scope(r),run=await s.get('strategy',rid(r));const f=z.strictObject({decision:z.enum(['approved','rejected']),reason:z.string().trim().min(1).max(600)}).parse(r.body);return s.atomic(async tx=>{const e=await tx.add({kind:'feedback',title:`Recommendation ${f.decision}`,body:{...f,runId:run.id},key:keyOf(r)});await remember(tx,e,'user_feedback',`Recommendation ${JSON.stringify(run.body.recommendation).slice(0,1200)} ${f.decision}: ${f.reason}. Run ${run.id}.`);return e;});});
+  app.get(root+'/experiments',async r=>(await scope(r)).list('experiment'));
+  app.post(root+'/experiments',async r=>propose(await scope(r),r.body));
+  app.patch(root+'/experiments/:id',async r=>advance(await scope(r),rid(r),z.strictObject({status:z.enum(['approved','running','evaluating','cancelled'])}).parse(r.body).status));
+  app.post(root+'/experiments/:id/outcome',async r=>complete(await scope(r),rid(r),r.body));
+  app.get(root+'/memory',async r=>{const s=await scope(r);return {bank:bank(s.project),events:(await s.db.query("select id,source_id,status,payload,error,result from marrai.jobs where project_id=$1 and kind='retain' order by created_at desc limit 60",[s.project.id])).rows,activity:await s.list('memory_activity',10)};});
+  app.post(root+'/memory/recall',async r=>{const s=await scope(r),task=taskOf(r.body);return s.add({kind:'memory_activity',title:task,provider:'hindsight',body:{units:await groundedRecall(s,task)}});});
+  app.post(root+'/memory/reflect',async r=>{const s=await scope(r),task=taskOf(r.body);await memory.provision(s.project);return s.add({kind:'memory_activity',title:task,provider:'hindsight',body:{hypothesis:(await memory.reflect(s.project,task)).text}});});
+  app.post(root+'/memory/:id/retry',async r=>{const s=await scope(r);return {updated:(await s.db.query("update marrai.jobs set status='queued',attempts=0,available_at=now(),error=null where project_id=$1 and id=$2 and kind='retain' and status='failed'",[s.project.id,rid(r)])).rowCount};});
+}

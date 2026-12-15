@@ -2,7 +2,7 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { WorkspaceOverview } from "@/components/onboarding/workspace-overview";
+import { Workspace } from "@/components/workspace/workspace";
 import { isClerkConfigured } from "@/lib/clerk-config";
 import { readProject } from "@/lib/project";
 
@@ -43,5 +43,5 @@ export default async function WorkspacePage({
     notFound();
   }
 
-  return <WorkspaceOverview project={project} />;
+  return <Workspace org={organizationId} domain={project.domain} />;
 }

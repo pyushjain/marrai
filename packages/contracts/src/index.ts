@@ -20,3 +20,6 @@ export type Recommendation=z.infer<typeof recommendation>;
 export interface MemoryUnit {id:string;text:string;sourceId:string;category:string;at:string|null;origin:string;score?:number}
 export interface Evidence {id:string;kind:string;title:string;summary:string;at:string;origin:Origin}
 export interface StrategyResult {recommendation:Recommendation;memories:MemoryUnit[];evidence:Evidence[];provider:string;model:string;usage:{inputTokens?:number;outputTokens?:number};latencyMs:number;memory:boolean;task:string;steps:string[]}
+export const outcome=z.strictObject({classification:z.enum(['promising','unsuccessful','inconclusive']),observed:line,confounders:line,simulated:z.boolean()});
+export type Experiment=z.infer<typeof proposal>&{runId?:string;evidenceIds?:string[];startedAt?:string;outcome?:z.infer<typeof outcome>};
+export interface SyncEvent {id:string;source_id:string;status:string;payload:{text:string;category:string;origin:Origin;at:string};error:string|null;result:{documentId:string;confirmedAt:string}|null}
