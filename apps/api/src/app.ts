@@ -7,6 +7,7 @@ import {ApiError} from './errors.ts';
 import {identity,type Identity} from './auth.ts';
 import {database} from './db.ts';
 import {projectRoutes} from './routes.ts';
+import {statuses} from './providers/status.ts';
 
 export async function buildApp(auth:Identity=identity) {
   const app=Fastify({bodyLimit:512*1024,logger:{redact:['req.headers.authorization','req.headers.cookie'],level:process.env.NODE_ENV==='test'?'silent':'info'}});
@@ -22,5 +23,6 @@ export async function buildApp(auth:Identity=identity) {
   app.get('/health',async()=>({status:'ok'}));
   app.get('/ready',async(_,res)=>{try{await database().query('select id from marrai.projects limit 0');return {status:'ready'};}catch{return res.code(503).send({status:'database_unavailable'});}});
   projectRoutes(app,auth);
+  app.get('/v1/providers/status',async()=>statuses());
   return app;
 }

@@ -8,3 +8,4 @@ Order: API/contracts → tenant persistence → memory and reasoning → experim
 
 1. Added independently runnable Fastify package, shared Zod contracts, configuration, health check, restrictive CORS, bounded requests and root-context API Dockerfile.
 2. Added signed Clerk session verification and current membership lookups, idempotent metadata bootstrap, private-schema Supabase migration, scoped SQL repository, transactional jobs and readiness probe. Using PostgreSQL session pooling rather than exposing the Supabase REST API.
+3. Checked official Hindsight SDK 1.3.2 types/source and Azure AI SDK docs. Implemented synchronous retain with stable document ID and confirmed response, grounded recall with source IDs, reflection, configurable Azure/Groq structured generation, capability status and CLI probes. Live calls require credentials.

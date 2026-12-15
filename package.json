@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:web": "next dev",
+    "providers:check": "pnpm --filter @marrai/api exec node --env-file-if-exists=.env src/check.ts",
     "dev:api": "pnpm --filter @marrai/api dev",
     "build": "pnpm --filter @marrai/api build && next build",
     "typecheck": "pnpm --filter @marrai/api typecheck && tsc --noEmit",

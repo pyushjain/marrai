@@ -13,3 +13,10 @@ export const profile = z.strictObject({brand:z.string().trim().min(1).max(100),i
 export type Profile=z.infer<typeof profile>;
 export interface Project {id:string;org_id:string;domain:string;competitors:string[];profile:Partial<Profile>;demo:boolean}
 export interface Entry<B=Record<string,unknown>> {id:string;project_id:string;kind:string;title:string;body:B;status:string;origin:Origin;provider:string;observed_at:string;created_at:string}
+const line=z.string().trim().min(1).max(1600);
+export const proposal=z.strictObject({title:line,hypothesis:line,targetPage:line,change:line,baseline:line,direction:line,criteria:line,days:z.number().int().min(1).max(180)});
+export const recommendation=z.strictObject({action:line,rationale:line,observations:line,historicalLessons:line,evidenceIds:z.array(z.string()).max(24),effort:line,uncertainty:line,alternatives:line,measurement:line,experiment:proposal});
+export type Recommendation=z.infer<typeof recommendation>;
+export interface MemoryUnit {id:string;text:string;sourceId:string;category:string;at:string|null;origin:string;score?:number}
+export interface Evidence {id:string;kind:string;title:string;summary:string;at:string;origin:Origin}
+export interface StrategyResult {recommendation:Recommendation;memories:MemoryUnit[];evidence:Evidence[];provider:string;model:string;usage:{inputTokens?:number;outputTokens?:number};latencyMs:number;memory:boolean;task:string;steps:string[]}
