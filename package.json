@@ -2,14 +2,19 @@
   "name": "marrai-web",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "typecheck": "tsc --noEmit",
+    "dev:web": "next dev",
+    "dev:api": "pnpm --filter @marrai/api dev",
+    "build": "pnpm --filter @marrai/api build && next build",
+    "typecheck": "pnpm --filter @marrai/api typecheck && tsc --noEmit",
+    "test": "pnpm --filter @marrai/api test",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
+    "@marrai/contracts": "workspace:*",
     "@clerk/nextjs": "^7.15.0",
     "@clerk/ui": "^1.47.5",
     "class-variance-authority": "^0.7.1",

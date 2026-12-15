@@ -5,3 +5,5 @@ Base: `2e0a19d`, clean `main`. Next 16.5.1 App Router, React 19, root pnpm app, 
 Baseline: lint and production build passed. Typecheck raced with `next build` replacing generated `.next/types`; rerunning alone passed. Run those sequentially. Only Clerk configuration was detected; live database, Hindsight and model verification require operator credentials. No external deployment authorized.
 
 Order: API/contracts → tenant persistence → memory and reasoning → experiment/strategist loop → audits → search intelligence → six screens → paired evaluation/demo → release checks. Each milestone records what can actually be verified. The live submission gate is a new session citing an outcome retrieved from Hindsight Cloud.
+
+1. Added independently runnable Fastify package, shared Zod contracts, configuration, health check, restrictive CORS, bounded requests and root-context API Dockerfile.

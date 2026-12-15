@@ -1,6 +1,10 @@
 allowBuilds:
+  core-js: false
   sharp: true
   unrs-resolver: true
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+packages:
+  - apps/*
+  - packages/*
