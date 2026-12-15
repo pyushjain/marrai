@@ -23,3 +23,9 @@ export interface StrategyResult {recommendation:Recommendation;memories:MemoryUn
 export const outcome=z.strictObject({classification:z.enum(['promising','unsuccessful','inconclusive']),observed:line,confounders:line,simulated:z.boolean()});
 export type Experiment=z.infer<typeof proposal>&{runId?:string;evidenceIds?:string[];startedAt?:string;outcome?:z.infer<typeof outcome>};
 export interface SyncEvent {id:string;source_id:string;status:string;payload:{text:string;category:string;origin:Origin;at:string};error:string|null;result:{documentId:string;confirmedAt:string}|null}
+export interface KeywordRow {query:string|null;date:string|null;clicks:number;impressions:number;position:number}
+export interface ImportSnapshot {rows:KeywordRow[];clicks:number;impressions:number;ctr:number|null;position:number|null;summary:string}
+export interface SourceUrl {url:string;original:string;domain:string}
+export interface Visibility {promptId:string;prompt:string;provider:string;model:string;at:string;text:string;counts:Record<string,number>;recommended:boolean|null;citations:SourceUrl[];summary:string}
+export interface Comparison {domain:string;mentions:number;share:number|null;citedResponses:number}
+export interface SignalReport {provider:string;model:string;origin:Origin;n:number;attempted:number;from:string;to:string;visibility:number|null;recommendation:number|null;eligibleRecommendations:number;competitors:Comparison[];citations:{source:SourceUrl;count:number;firstParty:boolean;recordIds:string[]}[];changes:{prompt:string;id:string;previousId:string;gained:string[];lost:string[]}[];trend:{at:string;mentions:number;responses:number}[]}

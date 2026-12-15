@@ -10,6 +10,7 @@ import {projectRoutes} from './routes.ts';
 import {statuses} from './providers/status.ts';
 import {learningRoutes} from './workflows/routes.ts';
 import {scanRoutes} from './workflows/scans.ts';
+import {signalRoutes} from './workflows/signals.ts';
 
 export async function buildApp(auth:Identity=identity) {
   const app=Fastify({bodyLimit:512*1024,logger:{redact:['req.headers.authorization','req.headers.cookie'],level:process.env.NODE_ENV==='test'?'silent':'info'}});
@@ -27,6 +28,7 @@ export async function buildApp(auth:Identity=identity) {
   const scope=projectRoutes(app,auth);
   learningRoutes(app,scope);
   scanRoutes(app,scope);
+  signalRoutes(app,scope);
   app.get('/v1/providers/status',async()=>statuses());
   return app;
 }
