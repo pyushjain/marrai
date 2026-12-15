@@ -9,3 +9,7 @@ export const question = z.string().trim().min(3).max(1000);
 export const errorEnvelope = z.object({error:z.object({code:z.string(),message:z.string()})});
 export type Origin = z.infer<typeof origin>;
 export type Category = z.infer<typeof category>;
+export const profile = z.strictObject({brand:z.string().trim().min(1).max(100),industry:z.string().max(160),audience:z.string().max(500),goals:z.string().max(500),constraints:z.string().max(800),keywords:z.array(z.string().trim().min(1).max(120)).max(30)});
+export type Profile=z.infer<typeof profile>;
+export interface Project {id:string;org_id:string;domain:string;competitors:string[];profile:Partial<Profile>;demo:boolean}
+export interface Entry<B=Record<string,unknown>> {id:string;project_id:string;kind:string;title:string;body:B;status:string;origin:Origin;provider:string;observed_at:string;created_at:string}

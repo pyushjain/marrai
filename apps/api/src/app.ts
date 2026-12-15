@@ -4,8 +4,11 @@ import rateLimit from '@fastify/rate-limit';
 import {ZodError} from 'zod';
 import {config} from './config.ts';
 import {ApiError} from './errors.ts';
+import {identity,type Identity} from './auth.ts';
+import {database} from './db.ts';
+import {projectRoutes} from './routes.ts';
 
-export async function buildApp() {
+export async function buildApp(auth:Identity=identity) {
   const app=Fastify({bodyLimit:512*1024,logger:{redact:['req.headers.authorization','req.headers.cookie'],level:process.env.NODE_ENV==='test'?'silent':'info'}});
   await app.register(cors,{origin:config.FRONTEND_ORIGINS});
   await app.register(rateLimit,{max:100,timeWindow:'1 minute'});
@@ -17,6 +20,7 @@ export async function buildApp() {
     return res.code(status>=400&&status<600?status:500).send({error:{code:'request_failed',message:status===429?'Too many requests. Try again shortly.':'Request failed. Check API configuration and try again.'}});
   });
   app.get('/health',async()=>({status:'ok'}));
-  app.get('/ready',async(_,res)=>config.DATABASE_URL?{status:'configured'}:res.code(503).send({status:'database_not_configured'}));
+  app.get('/ready',async(_,res)=>{try{await database().query('select id from marrai.projects limit 0');return {status:'ready'};}catch{return res.code(503).send({status:'database_unavailable'});}});
+  projectRoutes(app,auth);
   return app;
 }

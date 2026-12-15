@@ -7,3 +7,4 @@ Baseline: lint and production build passed. Typecheck raced with `next build` re
 Order: API/contracts → tenant persistence → memory and reasoning → experiment/strategist loop → audits → search intelligence → six screens → paired evaluation/demo → release checks. Each milestone records what can actually be verified. The live submission gate is a new session citing an outcome retrieved from Hindsight Cloud.
 
 1. Added independently runnable Fastify package, shared Zod contracts, configuration, health check, restrictive CORS, bounded requests and root-context API Dockerfile.
+2. Added signed Clerk session verification and current membership lookups, idempotent metadata bootstrap, private-schema Supabase migration, scoped SQL repository, transactional jobs and readiness probe. Using PostgreSQL session pooling rather than exposing the Supabase REST API.
