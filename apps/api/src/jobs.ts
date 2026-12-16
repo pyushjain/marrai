@@ -66,7 +66,7 @@ export async function submit(
       key,
       provider:
         kind === "strategy" || kind === "benchmark" || kind === "investigation"
-          ? config.AI_PROVIDER
+          ? "groq"
           : "workflow",
     });
     await tx.enqueue(r.id, kind, payload);

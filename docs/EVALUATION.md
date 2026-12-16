@@ -1,6 +1,6 @@
 # Does experience influence the next decision?
 
-**Live paired evaluation pending.** The Hindsight Cloud and Azure GPT-5 Nano live provider checks passed independently. The synthetic historical metrics describe a fictional company. There are no measured production recall rates, recommendation lifts or cost savings from the paired evaluation.
+**Live paired evaluation pending.** The Hindsight Cloud live provider check passed independently. The synthetic historical metrics describe a fictional company. There are no measured production recall rates, recommendation lifts or cost savings from the paired evaluation.
 
 ## Protocol
 

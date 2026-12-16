@@ -15,7 +15,6 @@
     "test": "node --test --test-concurrency=1 tests/*.test.ts"
   },
   "dependencies": {
-    "@ai-sdk/azure": "^4.0.142",
     "@ai-sdk/groq": "^4.0.95",
     "@clerk/backend": "^3.39.0",
     "@fastify/cors": "^11.0.0",

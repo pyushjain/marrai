@@ -3,11 +3,6 @@ import { ApiError, missing } from "../errors.ts";
 import { currentLogger } from "../logger.ts";
 export const configured = {
   hindsight: !!(c.HINDSIGHT_API_URL && c.HINDSIGHT_API_KEY),
-  azure: !!(
-    c.AZURE_OPENAI_API_KEY &&
-    (c.AZURE_RESOURCE_NAME || c.AZURE_OPENAI_BASE_URL) &&
-    c.AZURE_PRIMARY_DEPLOYMENT
-  ),
   groq: !!(c.GROQ_API_KEY && c.GROQ_MODEL),
   firecrawl: !!c.FIRECRAWL_API_KEY,
   brightdata: !!c.BRIGHTDATA_API_TOKEN,
@@ -52,8 +47,6 @@ export async function call<T>(
     missing(
       {
         hindsight: "HINDSIGHT_API_URL and HINDSIGHT_API_KEY",
-        azure:
-          "AZURE_OPENAI_API_KEY, resource/base URL and AZURE_PRIMARY_DEPLOYMENT",
         groq: "GROQ_API_KEY and GROQ_MODEL",
         firecrawl: "FIRECRAWL_API_KEY",
         brightdata: "BRIGHTDATA_API_TOKEN",

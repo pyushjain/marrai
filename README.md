@@ -24,7 +24,7 @@ With the frontend running, open [the read-only workspace preview](http://localho
 
 ## Run locally
 
-Use Node 24 LTS (or newer), pnpm 12.28.0 and PostgreSQL 15+. The API can start without provider credentials. To use protected routes, enable **Organizations** in a Clerk application. To complete the live loop, configure Hindsight Cloud and either Foundry or Groq.
+Use Node 24 LTS (or newer), pnpm 12.28.0 and PostgreSQL 15+. The API can start without provider credentials. To use protected routes, enable **Organizations** in a Clerk application. To complete the live loop, configure Hindsight Cloud and Groq.
 
 ```sh
 pnpm install --frozen-lockfile

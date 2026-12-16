@@ -1,8 +1,5 @@
 import { probeMemory } from "./providers/memory.ts";
-import {
-  AzureReasoningProvider,
-  GroqReasoningProvider,
-} from "./providers/reasoning.ts";
+import { GroqReasoningProvider } from "./providers/reasoning.ts";
 import { statuses } from "./providers/status.ts";
 import { FirecrawlProvider } from "./providers/crawl.ts";
 import { configured } from "./providers/status.ts";
@@ -14,7 +11,6 @@ const input = {
 };
 await Promise.allSettled([
   probeMemory(),
-  new AzureReasoningProvider().generate(input),
   new GroqReasoningProvider().generate(input),
   ...(configured.firecrawl
     ? [
