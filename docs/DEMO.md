@@ -16,7 +16,7 @@ For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:30
    ```
 
    Seeding requires the configured organization and reserved fictional domain. Only an empty matching project can be initialized as a demo. Its namespace is separate from all customer banks. Reload the workspace. Expect seven weekly panels, 35 responses, five prompts, three competitors, three content observations, a rejection, prior/current budget constraints, and a competitor event.
-4. In **Knowledge**, confirm that the seeded observations appear under **Saved observations and decisions**. `pnpm hindsight:verify` exercises retain, recall and reflect with the actual provider and requires a real retrieved source ID.
+4. Run `pnpm hindsight:verify` to exercise retain, recall and reflect with the actual provider and check for a real retrieved source ID.
 
 ## First 60 seconds
 
@@ -24,14 +24,14 @@ For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:30
 |---|---|---|
 | 0–10s | Overview → select the last date on the seven-week panel → **Investigate** | Visibility declined in the prompt panel. This is an observation, not an explanation. |
 | 10–30s | Axiom → review the question with the two sample counts → **Compare memory off / on** | Identical current observations and model. The enabled arm retrieves past experience. Pre-run one real pair before judging if model latency is high. |
-| 30–45s | Open a source from Retrieved memories and check the supporting IDs | Find the metadata result, promising comparison content or four-hour constraint. Compare against the source records in Knowledge. |
+| 30–45s | Open a source from Retrieved memories and check the supporting IDs | Compare the retrieved metadata result, comparison-content observation or four-hour constraint with its source record. |
 | 45–60s | Show the proposed change, uncertainty and success criteria | The recommendation is actionable and testable; the site is never changed automatically. |
 
 ## Close the learning loop
 
 1. In **Axiom**, ask “Which comparison-page update fits our current budget?” Inspect the recommendation and its sources.
 2. Give feedback on the recommendation with a concrete reason, such as “Prioritize the existing comparison page; we have four writer hours this week.”
-3. In **Knowledge**, check the ingestion status and use **Find past evidence** to look for that feedback. In a fresh Axiom investigation, ask how the team's feedback should affect the next action and inspect the cited source.
+3. In a fresh Axiom investigation, ask how the team's feedback should affect the next action and inspect the cited source.
 4. `pnpm benchmark` runs all ten pairs and stores the answers and measurements. See [evaluation methodology](EVALUATION.md).
 
 ## Submission checklist · human verification required

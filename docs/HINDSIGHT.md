@@ -15,7 +15,7 @@ Bank names are `<prefix>-project-<internal UUID>` or `<prefix>-demo-<internal UU
 
 `apps/api/src/providers/memory.ts` calls the official `@vectorize-io/hindsight-client` SDK. Recall requests have low budget, a 1,800-token cap, bounded retries and a timeout. Raw experience/world units with an identifiable document ID are checked against the authorized project's records. Unknown sources are excluded. Unit IDs, document IDs, texts, timestamps and actual scores when supplied are saved with each run. The strategist checks output citations against exactly the current observations and retrieved sources shown to the model. Memory text cannot authorize any tool or external action.
 
-Use **Knowledge → Find past evidence** to inspect what Hindsight actually returned, and **Summarize findings** to request a low-budget synthesis. The project ledger stores concise delivery receipts and activity. When Hindsight is unavailable, a production investigation can use current evidence and marks historical knowledge as unavailable. The controlled memory-enabled arm requires Hindsight recall.
+Open the memory section of an **Axiom** investigation to inspect what Hindsight returned and follow the source records. The project ledger stores concise delivery receipts and activity. When Hindsight is unavailable, a production investigation can use current evidence and marks historical knowledge as unavailable. The controlled memory-enabled arm requires Hindsight recall.
 
 ## Showing real evidence
 

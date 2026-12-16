@@ -22,13 +22,12 @@ import type { Entry, Snapshot, Profile } from "@marrai/contracts";
 import { apiClient, type RequestApi } from "./client";
 import { recordDetails, recordLabel } from "./record-details";
 import {
-  Knowledge,
   ProfileForm,
   panel,
   small,
   type Act,
 } from "./learning";
-import { Competitors, Integrations } from "./intelligence";
+import { Competitors } from "./intelligence";
 import { VisibilityScreen } from "./visibility";
 import type { LoadAnalytics } from "./analytics";
 import { Audit } from "./audit";
@@ -456,17 +455,6 @@ export function Dashboard({
                   request={axiomRequest}
                   fetchRecord={fetchRecord}
                 />
-              )}
-              {tab === "Knowledge" && (
-                <Knowledge
-                  data={s.memory}
-                  act={act}
-                  inspect={openRecord}
-                  profile={s.project.profile}
-                />
-              )}
-              {tab === "Integrations" && (
-                <Integrations s={s} act={act} go={go} preview={preview} />
               )}
               {tab === "Activity" && (
                 <div className="analytics space-y-5">

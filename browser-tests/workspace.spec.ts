@@ -133,8 +133,6 @@ test("workspace navigation fits a narrow screen and filters responses", async ({
     "Competitors",
     "Site Audit",
     "Axiom",
-    "Knowledge",
-    "Integrations",
     "Activity",
     "Settings",
     "AI Visibility",
@@ -206,8 +204,11 @@ test("workspace tabs survive reload and follow browser history", async ({
   await expect(page.getByText("Read-only investigation", { exact:true })).toBeVisible();
   await page.goto("/demo?tab=strategist");
   await expect(heading("Axiom")).toBeVisible();
-  await page.goto("/demo?tab=memory");
-  await expect(heading("Knowledge")).toBeVisible();
+  for (const retired of ["knowledge", "memory", "integrations"]) {
+    await page.goto(`/demo?tab=${retired}`);
+    await expect(heading("Overview")).toBeVisible();
+  }
+  await expect(nav.getByRole("button", { name: /^(Knowledge|Integrations)$/ })).toHaveCount(0);
 });
 
 test("onboarding validates competitors, preserves edits and previews a first prompt", async ({

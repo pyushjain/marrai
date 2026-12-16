@@ -20,9 +20,7 @@ With the frontend running, open [the read-only workspace preview](http://localho
 | Activity | Open the source record for a recent observation or decision. |
 | Settings | Review a draft from an audit or confirm a business profile. |
 | Competitors | Compare observed mentions, cited responses, citation gaps and public page audits for up to three competitors. |
-| Knowledge | Review business context and saved decisions, find past evidence, and summarize findings. |
 | Axiom | Start an evidence-backed investigation, give feedback, or compare two independently generated recommendations using one current-evidence snapshot. |
-| Integrations | Review Bright Data and crawl status and import your own Google Search Console CSV. |
 
 ## Run locally
 

@@ -1,12 +1,11 @@
 "use client";
 import { useState } from "react";
-import { ScanSearch, UsersRound, Globe2 } from "lucide-react";
+import { ScanSearch, UsersRound } from "lucide-react";
 import { type Snapshot } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { CompetitorDashboard, type LoadAnalytics } from "./analytics";
 import { JobState, input, small, type Act } from "./learning";
-import { Card, CardHead, StatStrip } from "./cards";
-import type { Navigate } from "./navigation";
+import { Card, CardHead } from "./cards";
 const date = (v: string) =>
   new Date(v).toLocaleDateString("en-US", {
     timeZone: "UTC",
@@ -157,110 +156,6 @@ export function Competitors({
         investigate={investigate}
       />
       <CompetitorAudits s={s} act={act} />
-    </div>
-  );
-}
-
-export function Integrations({
-  s,
-  act,
-  go,
-  preview,
-}: Props & { go: Navigate; preview: boolean }) {
-  const captureStatus = s.capabilities.find(
-    (p) => p.provider === "brightdata",
-  )?.status;
-  return (
-    <div className="analytics space-y-5">
-      <StatStrip
-        items={[
-          {
-            label: "Connected sources",
-            value: 2,
-            hint: "Bright Data and website crawler",
-            icon: <Globe2 size={14} />,
-          },
-          {
-            label: "Search Console snapshots",
-            value: s.imports.length,
-            hint: "Ranking history",
-            icon: <ScanSearch size={14} />,
-          },
-          {
-            label: "Tracked queries",
-            value: s.keywordChanges.length,
-            hint: "Position changes detected",
-            icon: <ScanSearch size={14} />,
-          },
-          {
-            label: "Completed audits",
-            value: s.scans.filter((scan) => scan.status === "completed").length,
-            hint: "Crawler runs on your site",
-            icon: <Globe2 size={14} />,
-          },
-        ]}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHead
-            title={
-              <span className="flex items-center gap-2">
-                <Globe2 size={15} /> Bright Data
-              </span>
-            }
-            description="Capture responses from ChatGPT, Gemini, and Google AI Mode."
-            aside={
-              <span className="analytics-count">
-                {(preview
-                  ? "preview"
-                  : captureStatus?.replaceAll(" ", "_")
-                )?.replaceAll("_", " ") ?? "unavailable"}
-              </span>
-            }
-          />
-          <div className="analytics-card-body">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => go("AI Visibility")}
-            >
-              Open AI Visibility
-            </Button>
-          </div>
-        </Card>
-        <Card>
-          <CardHead
-            title={
-              <span className="flex items-center gap-2">
-                <ScanSearch size={15} /> Website crawler
-              </span>
-            }
-            description="Inspect reachable public pages, crawl coverage, and discovery files."
-            aside={
-              <span className="analytics-count">
-                {s.scans.some((scan) => scan.status === "completed")
-                  ? "audit ready"
-                  : "ready"}
-              </span>
-            }
-          />
-          <div className="analytics-card-body">
-            <Button variant="outline" size="sm" onClick={() => go("Site Audit")}>
-              Open Site Audit
-            </Button>
-          </div>
-        </Card>
-      </div>
-      {preview ? (
-        <Card>
-          <CardHead
-            title="Google Search Console"
-            description="Compare clicks, impressions and average position in your workspace."
-          />
-        </Card>
-      ) : (
-        <SearchConsoleImports s={s} act={act} />
-      )}
     </div>
   );
 }

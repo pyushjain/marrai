@@ -1,13 +1,11 @@
 import {
   Activity,
-  BrainCircuit,
   ChartNoAxesCombined,
   ChevronRight,
   Globe,
   LayoutGrid,
   Menu,
   PanelLeftClose,
-  Plug,
   ScanSearch,
   Settings2,
   Radar,
@@ -35,13 +33,11 @@ const groups = [
     "Intelligence",
     [
       ["Axiom", Radar],
-      ["Knowledge", BrainCircuit],
     ],
   ],
   [
     "Organization",
     [
-      ["Integrations", Plug],
       ["Activity", Activity],
       ["Settings", Settings2],
     ],
@@ -55,7 +51,6 @@ export const tabSlug = (tab: Tab) => tab.toLowerCase().replaceAll(" ", "-");
 const legacyTabs = new Map<string, Tab>([
   ["visibility", "AI Visibility"],
   ["strategist", "Axiom"],
-  ["memory", "Knowledge"],
 ]);
 export const tabFromSlug = (slug?: string | null): Tab =>
   tabs.find((name) => tabSlug(name) === slug) ??
