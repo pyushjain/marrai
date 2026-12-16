@@ -390,6 +390,7 @@ const cardBase = {
   title: line,
   evidenceIds: z.array(z.string()).max(24),
 };
+const measurementPeriod = z.strictObject({ from: z.iso.date(), to: z.iso.date(), origin: z.string() }).optional();
 export const investigationCard = z.discriminatedUnion("kind", [
   z.strictObject({
     ...cardBase,
@@ -400,6 +401,7 @@ export const investigationCard = z.discriminatedUnion("kind", [
   z.strictObject({
     ...cardBase,
     kind: z.literal("metrics"),
+    period: measurementPeriod,
     items: z
       .array(
         z.strictObject({
@@ -413,6 +415,7 @@ export const investigationCard = z.discriminatedUnion("kind", [
   z.strictObject({
     ...cardBase,
     kind: z.literal("trend"),
+    period: measurementPeriod,
     brands: z.array(z.strictObject({ id: z.string(), name: line })).max(6),
     points: z
       .array(
@@ -427,6 +430,7 @@ export const investigationCard = z.discriminatedUnion("kind", [
   z.strictObject({
     ...cardBase,
     kind: z.literal("breakdown"),
+    period: measurementPeriod,
     rows: z
       .array(
         z.strictObject({
@@ -441,6 +445,7 @@ export const investigationCard = z.discriminatedUnion("kind", [
   z.strictObject({
     ...cardBase,
     kind: z.literal("comparison"),
+    period: measurementPeriod,
     rows: z
       .array(
         z.strictObject({
@@ -554,6 +559,7 @@ export const investigationResult = z.strictObject({
   latencyMs: z.number().nonnegative(),
   modelCalls: z.number().int().nonnegative(),
   memoryUsed: z.boolean(),
+  memoryRecall: z.enum(["retrieved", "no_matches", "unavailable", "not_requested"]).optional(),
   saved: z.boolean().optional(),
 });
 export type InvestigationResult = z.infer<typeof investigationResult>;

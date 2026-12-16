@@ -2,7 +2,7 @@
 
 **Opening line:** “A citation decline is easy to spot. The harder decision is whether to repeat a metadata rewrite that already failed. Watch Marrai retrieve the actual outcome before it proposes the next experiment.”
 
-For a quick UI rehearsal, open [the read-only preview](http://localhost:3000/demo). Its separate 14-day illustration uses scripted answers and no Hindsight calls. Use the authenticated seven-week project below for the live demonstration.
+For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:3000/demo?tab=axiom). It uses fictional workspace observations, decisions and outcomes and makes no provider calls or sign-in requests. Use the authenticated seven-week project below for the live demonstration.
 
 ## Prepare once
 

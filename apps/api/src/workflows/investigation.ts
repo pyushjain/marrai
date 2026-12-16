@@ -169,6 +169,7 @@ export async function investigateTask(
     planned = { ...planned, plan };
   }
   let memoryUsed = false;
+  let memoryRecall: InvestigationResult["memoryRecall"] = "not_requested";
   const ctx: ToolContext = {
     s,
     now: new Date(),
@@ -260,13 +261,21 @@ export async function investigateTask(
           }
         memoryUsed = true;
       }
-      event("tool", friendly[name], step.purpose ?? output.summary.slice(0, 240));
+      if (name === "recall_business_experience") {
+        if (output.memories?.length) memoryRecall = "retrieved";
+        else if (memoryRecall !== "retrieved") {
+          if (output.data.available === true) memoryRecall = "no_matches";
+          else if (memoryRecall !== "no_matches") memoryRecall = "unavailable";
+        }
+      }
+      event("tool", name === "recall_business_experience" ? "Checked for relevant past experience" : friendly[name], output.summary.slice(0, 600));
       for (const card of output.cards ?? []) {
         if (cards.some((c) => c.id === card.id)) {
           cards.push({ ...card, id: `${card.id}-${index}` });
         } else cards.push(card);
       }
     } catch (error) {
+      if (name === "recall_business_experience" && memoryRecall === "not_requested") memoryRecall = "unavailable";
       events.push({
         at: at(),
         kind: "tool",
@@ -383,6 +392,7 @@ export async function investigateTask(
     latencyMs: Date.now() - started,
     modelCalls: planned.provider === "router" ? 1 : 2,
     memoryUsed,
+    memoryRecall,
   });
   return result;
 }

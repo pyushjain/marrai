@@ -93,6 +93,8 @@ async function snapshotEvidence(
     origin,
   );
 }
+const periodOf = (a: VisibilityAnalytics) => ({ from: a.from, to: a.to, origin: a.query.origin });
+
 function metricsCard(
   id: string,
   title: string,
@@ -103,6 +105,7 @@ function metricsCard(
   return {
     id,
     kind: "metrics",
+    period: periodOf(analysis),
     title,
     evidenceIds,
     items: [
@@ -146,6 +149,7 @@ function trendCard(
   return {
     id,
     kind: "trend",
+    period: periodOf(analysis),
     title,
     evidenceIds,
     brands: analysis.brands.map((b) => ({ id: b.id, name: b.name })),
@@ -162,6 +166,7 @@ function comparisonCard(
   return {
     id,
     kind: "comparison",
+    period: periodOf(analysis),
     title,
     evidenceIds,
     rows: analysis.brands.map((b) => ({
@@ -342,7 +347,9 @@ export const tools: Record<ToolName, Spec> = {
     async (ctx, input) => {
       const { analysis, ev } = await visibilityTool(ctx, input.days);
       const s = analysis.summary;
-      const summary = `Compared with the previous ${input.days} days: visibility ${signed(s.visibility.delta)} (now ${percent(s.visibility.value)}, previously ${percent(s.visibility.previous)}), citation rate ${signed(s.citationRate.delta)}, recommendation rate ${signed(s.recommendationRate.delta)}, share of voice ${signed(s.shareOfVoice.delta)}.`;
+      const summary = s.visibility.delta === null
+        ? `Visibility change could not be measured against the previous ${input.days} days: one or both periods lack comparable visibility observations. Current visibility: ${percent(s.visibility.value)}.`
+        : `Compared with the previous ${input.days} days: visibility ${signed(s.visibility.delta)} (now ${percent(s.visibility.value)}, previously ${percent(s.visibility.previous)}), citation rate ${signed(s.citationRate.delta)}, recommendation rate ${signed(s.recommendationRate.delta)}, share of voice ${signed(s.shareOfVoice.delta)}.`;
       return {
         summary,
         data: { days: input.days, from: analysis.from, to: analysis.to, summary: s },
@@ -389,6 +396,7 @@ export const tools: Record<ToolName, Spec> = {
             id: "card-sources",
             kind: "breakdown",
             title: "Where AI answers cite",
+            period: periodOf(analysis),
             evidenceIds: [ev.id],
             rows: sources.map((s) => ({
               label: s.domain,
@@ -420,6 +428,7 @@ export const tools: Record<ToolName, Spec> = {
             id: "card-gaps",
             kind: "breakdown",
             title: "Prompt coverage gaps",
+            period: periodOf(analysis),
             evidenceIds: [ev.id],
             rows: gaps.length
               ? gaps.map((p) => ({

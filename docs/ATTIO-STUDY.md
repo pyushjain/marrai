@@ -11,7 +11,7 @@ With the frontend and API running, open `/sign-in`. Use the private email and pa
 3. In **AI Visibility**, filter the platform to Gemini and the prompt to “Which CRM platforms are actually worth it?” Open **Responses** and inspect one of the three captured answers.
 4. In **Axiom → Compare memory off / on**, ask which experiment to prioritize. Each arm receives the same December 7 observation. Only the memory-enabled arm can recall December 4 and 6. The study measured sampled AI answers. Use Experiments to record subsequent decisions and outcomes.
 
-Open the saved investigation **Why do AI engines recommend Attio without citing its website?** It used the 359 measured answers, including 33 Attio recommendations. Of those recommendations, 22 had no first-party citation. Across the full sample, 14 answers had a first-party Attio citation. The investigation cites measured examples and recalled history for a proposed test.
+In **Axiom → History**, reopen the completed investigation **How is attio.com performing in AI search over the last 30 days, and what changed?** when available. Its Nov 8–Dec 7 window has 11.1% visibility, 3.9% first-party citation rate and no comparable prior-period visibility measurement. This run did not record a Hindsight recall. Use **Compare memory off / on** to demonstrate the controlled memory workflow separately.
 
 ## Provision or reproduce
 

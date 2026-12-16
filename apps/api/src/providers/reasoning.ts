@@ -411,6 +411,8 @@ async function runInvestigationSynthesis(
       model: modelClient(name, model),
       system: `${synthesisSystem}
 
+Lead with the business conclusion in at most three short sentences: the most relevant measured result, what changed if comparable, and the next action. If the prior window lacks data or was not compared, explicitly say change could not be measured. Do not substitute a gap between brands for change over time. For each finding, explain why it matters to the decision. A historical source must not be cited as a current measurement.
+
 Return null for brief when a content brief
 is not relevant.
 

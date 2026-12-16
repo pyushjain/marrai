@@ -187,7 +187,8 @@ test(
       assert.equal(result.usage.inputTokens, 300);
       assert.equal(result.usage.outputTokens, 70);
       assert.equal(result.usage.reasoningTokens, 4);
-      assert.equal(result.memoryUsed, true);
+    assert.equal(result.memoryUsed, true);
+    assert.equal(result.memoryRecall, "retrieved");
       assert.deepEqual(result.layout, {
         order: [],
         collapsed: [],
@@ -195,7 +196,8 @@ test(
       });
       assert.equal(result.memories[0]?.sourceId, context.id);
       assert.ok(result.evidence.some((e) => e.id === scan.id), "audit evidence is retained");
-      const kinds = result.cards.map((c) => c.kind);
+    const kinds = result.cards.map((c) => c.kind);
+    assert.ok(result.cards.some((c) => c.kind === "metrics" && c.period?.from && c.period.to));
       for (const kind of ["summary", "findings", "brief", "metrics", "trend", "comparison", "breakdown", "actions", "approval", "experiment"])
         assert.ok(kinds.includes(kind as never), `missing ${kind} card`);
       assert.equal(result.approvals.length, 2);
@@ -226,7 +228,12 @@ test(
         secondAi,
         async () => [],
       );
-      assert.equal(second.modelCalls, 2);
+    assert.equal(second.modelCalls, 2);
+    assert.equal(second.memoryRecall, "not_requested");
+    const noMatch = await investigateTask(s, "Which past decisions apply?", fakeProvider([
+      { tool: "recall_business_experience", input: { query: "past decisions" } },
+    ]), async () => []);
+    assert.equal(noMatch.memoryRecall, "no_matches");
       assert.equal(secondAi.planInput?.history[0]?.title, run.title);
       let fallbackCalls = 0;
       const fallbackProvider: InvestigationProvider = {

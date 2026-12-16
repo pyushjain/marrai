@@ -9,6 +9,7 @@ import type {
   Visibility,
 } from "@marrai/contracts";
 import { reports } from "../../../apps/api/src/workflows/reports";
+import { demoInvestigation } from "./investigations";
 import {
   aggregateVisibility,
   type VisibilityPlatform,
@@ -469,14 +470,18 @@ const audit: AuditSnapshot = {
     },
   },
 };
-export const preview: Snapshot = {
-  analyticsPreview,
-  analytics: aggregateVisibility(
+const analytics = aggregateVisibility(
     demoBrands,
     analyticsPreview.observations,
     { days: 30, origin: "synthetic" },
     analyticsPreview.now,
-  ),
+  );
+const auditRecord = entry("scan", "site-crawl", "Audit RelayNest", audit);
+const investigation = demoInvestigation({ analytics, audit: auditRecord, example: on });
+export const preview: Snapshot = {
+  analyticsPreview,
+  analytics,
+  investigations: [entry("investigation", "relaynest-review", investigation.title, investigation, 16)],
   project,
   experiments,
   runs,
@@ -526,7 +531,7 @@ export const preview: Snapshot = {
       ),
     ],
   },
-  scans: [entry("scan", "site-crawl", "Audit RelayNest", audit)],
+  scans: [auditRecord],
   rivals: [],
   imports: [],
   keywordChanges: [],

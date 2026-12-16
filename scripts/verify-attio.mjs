@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
+import { verifyAxiomInteractions } from "./verify-axiom-interactions.mjs";
 
 // Run against the configured development frontend/API, using a fresh browser session.
 const origin = process.env.CRM_WEB_ORIGIN || "http://localhost:3000";
@@ -9,6 +10,15 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
+  const workspaceResponse = page
+    .waitForResponse(
+      (r) =>
+        r.request().method() === "GET" &&
+        /\/v1\/projects\/[^/]+\/workspace$/.test(r.url()) &&
+        r.ok(),
+      { timeout: 75000 },
+    )
+    .then(async (r) => ({ data: await r.json(), endpoint: r.url() }));
   const nav = page.getByRole("navigation", { name: "Workspace screens" });
   const select = async (control, option) => {
     await page.getByRole("combobox", { name: control }).click();
@@ -126,24 +136,129 @@ try {
   });
   await page.keyboard.press("Escape");
   await nav.getByRole("button", { name: "Axiom", exact: true }).click();
+  const question =
+    "How is attio.com performing in AI search over the last 30 days, and what changed?";
+  const history = page.getByRole("dialog", { name: "Investigation history" });
+  const canvas = page.getByRole("region", { name: "Investigation result" });
+  const inspector = page.getByRole("dialog", {
+    name: "Investigation inspector",
+  });
   await expect(
     page.getByRole("button", { name: "Compare memory off / on" }),
   ).toBeVisible();
-  const investigations = page.getByRole("complementary", {
-    name: "Investigations",
-    exact: true,
-  });
-  await investigations
-    .getByRole("button", {
-      name: /Why do AI engines recommend Attio without citing its website/i,
-    })
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await history.getByRole("button", { name: "Failed", exact: true }).click();
+  if (
+    await history
+      .getByRole("button", { name: /How is attio.com.*Failed/i })
+      .count()
+  ) {
+    await history
+      .getByRole("button", { name: /How is attio.com.*Failed/i })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Retry investigation" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Edit question" }).click();
+    await expect(
+      page.getByRole("textbox", { name: "Investigation question" }),
+    ).toHaveValue(question);
+    await page.getByRole("button", { name: "History", exact: true }).click();
+  }
+  await history.getByRole("button", { name: "Completed", exact: true }).click();
+  await history
+    .getByRole("textbox", { name: "Search investigations" })
+    .fill(question);
+  await history
+    .getByRole("button", { name: /How is attio.com.*Completed/i })
+    .first()
     .click();
   await expect(
-    page.getByRole("complementary", { name: "Investigation details" }),
-  ).toContainText("Generated and validated action plan");
-  await expect(
-    page.getByRole("button", { name: "Propose experiment" }),
+    canvas.getByRole("heading", { name: "Executive conclusion" }),
   ).toBeVisible();
+  const metrics = canvas.getByRole("region", {
+    name: "Measured AI visibility",
+  });
+  await expect(metrics.getByText("11.1%", { exact: true })).toBeVisible();
+  await expect(metrics.getByText("3.9%", { exact: true })).toBeVisible();
+  await expect(
+    metrics.getByText("Prior-period change unavailable").first(),
+  ).toBeVisible();
+  await expect(
+    canvas.getByRole("heading", { name: "Competitor visibility" }),
+  ).toBeVisible();
+  await expect(
+    canvas.getByRole("heading", { name: "Where AI answers cite" }),
+  ).toBeVisible();
+  await expect(
+    canvas.getByRole("heading", { name: "Recommended actions" }),
+  ).toBeVisible();
+  const selectedUrl = page.url();
+  for (const [width, height, theme] of [
+    [1440, 1000, "light"],
+    [1920, 1080, "dark"],
+    [390, 844, "light"],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(
+      (dark) => document.documentElement.classList.toggle("dark", dark),
+      theme === "dark",
+    );
+    await expect(
+      canvas.getByRole("heading", { name: "Executive conclusion" }),
+    ).toBeInViewport();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.screenshot({
+      path: `test-results/attio-axiom-${width}-${theme}.png`,
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page
+    .getByRole("button", { name: /^Hindsight/ })
+    .first()
+    .click();
+  await expect(
+    inspector
+      .getByText(
+        /recall not requested|no matching experiences|past experience retrieved/i,
+      )
+      .first(),
+  ).toBeVisible();
+  await inspector
+    .getByRole("button", { name: "Evidence", exact: true })
+    .click();
+  await inspector.getByRole("button", { name: /Audit attio.com/ }).click();
+  await expect(inspector.getByText("Full source record")).toBeVisible();
+  await page.screenshot({ path: "test-results/attio-axiom-evidence.png" });
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "New investigation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Investigation question" }),
+  ).toBeFocused();
+  await expect(canvas).toHaveCount(0);
+  await page
+    .getByRole("button", { name: /Understand our AI visibility/ })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Investigation question" }),
+  ).toHaveValue(question);
+  await page.screenshot({ path: "test-results/attio-axiom-new.png" });
+  await page.goto(selectedUrl);
+  await expect(canvas).toBeVisible({ timeout: 30000 });
+  const snapshot = await workspaceResponse;
+  await verifyAxiomInteractions(
+    page,
+    selectedUrl,
+    snapshot.data,
+    snapshot.endpoint,
+  );
   console.log(
     "Verified signed-in Overview, Competitors, AI Visibility filters, answer drawer and Axiom. Screenshots: test-results/attio-*.png",
   );

@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { Entry, Snapshot, Profile } from "@marrai/contracts";
-import { apiClient } from "./client";
+import { apiClient, type RequestApi } from "./client";
 import {
   Knowledge,
   Experiments,
@@ -33,6 +34,7 @@ import type { LoadAnalytics } from "./analytics";
 import { Audit } from "./audit";
 import { Overview, ActivityList } from "./overview";
 import { Axiom } from "./axiom";
+import type { Benchmark } from "./axiom/model";
 import { Sidebar, tabFromSlug, tabSlug, type Tab } from "./navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardHead, StatStrip } from "./cards";
@@ -55,6 +57,7 @@ export function Workspace({
   const root = `/v1/projects/${org}`;
   const [s, set] = useState<Snapshot>();
   const [error, setError] = useState("");
+  const snapshotVersion = useRef(0);
   const loadAnalytics = useCallback<LoadAnalytics>(
     (query) => {
       const params = new URLSearchParams();
@@ -65,9 +68,28 @@ export function Workspace({
     [api, root],
   );
   const load = useCallback(async () => {
-    set(await api<Snapshot>(root + "/workspace"));
-    setError("");
+    const version = ++snapshotVersion.current;
+    const next = await api<Snapshot>(root + "/workspace");
+    if (version === snapshotVersion.current) { set(next); setError(""); }
   }, [api, root]);
+  const axiomRequest: RequestApi = async <T,>(path: string, method = "GET", payload?: unknown) => {
+    const value = await api<T>(root + path, method, payload);
+    if (method !== "GET" && !path.endsWith("/feedback")) {
+      ++snapshotVersion.current;
+      set((current) => {
+        if (!current) return current;
+        if (path === "/benchmark") {
+          const row = value as Benchmark;
+          return { ...current, benchmarks: [row, ...current.benchmarks.filter((b) => b.id !== row.id)] };
+        }
+        const row = value as NonNullable<Snapshot["investigations"]>[number];
+        const rows = current.investigations ?? [];
+        return { ...current, investigations: rows.some((r) => r.id === row.id) ? rows.map((r) => r.id === row.id ? row : r) : [row, ...rows] };
+      });
+    }
+    if (path.includes("/approvals/") || path.endsWith("/feedback")) void load().catch((e) => setError(e.message));
+    return value;
+  };
   useEffect(() => {
     if (!isLoaded) return;
     let active = true;
@@ -111,6 +133,7 @@ export function Workspace({
       loadAnalytics={loadAnalytics}
       account={<UserButton />}
       inspect={(id) => api<Entry>(root + "/records/" + id)}
+      axiomRequest={axiomRequest}
       request={async (path, payload, method) => {
         if (path === "/profile/suggest")
           return (await api<{ draft: Profile }>(root + path, method, payload))
@@ -137,6 +160,7 @@ interface DashboardProps {
     method: string,
   ) => Promise<Profile | undefined>;
   inspect?: (id: string) => Promise<Entry>;
+  axiomRequest?: RequestApi;
 }
 
 const tabChange = "marrai:workspace-tab-change";
@@ -163,6 +187,7 @@ export function Dashboard({
   initialTab,
   request,
   inspect,
+  axiomRequest,
   loadAnalytics,
 }: DashboardProps) {
   const preview = !request;
@@ -194,6 +219,9 @@ export function Dashboard({
     window.scrollTo(0, 0);
   }
   function investigate(task: string) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("investigation");
+    window.history.replaceState(null, "", url);
     setQuestion(task);
     go("Axiom");
   }
@@ -227,8 +255,7 @@ export function Dashboard({
       setBusy(false);
     }
   };
-  async function openRecord(id: string) {
-    try {
+  const fetchRecord = useCallback(async (id: string) => {
       let source = inspect
         ? await inspect(id)
         : [
@@ -236,19 +263,24 @@ export function Dashboard({
             ...(s?.experiments ?? []),
             ...(s?.runs ?? []),
             ...(s?.prompts ?? []),
+            ...(s?.scans ?? []),
           ].find((x) => x.id === id);
       if (!source && preview && s?.analyticsPreview) {
         const response = await fetch(`/demo/answers/${encodeURIComponent(id)}`);
         if (response.ok) source = await response.json();
       }
       if (!source) throw Error("Source unavailable");
-      setRecord(source as Entry);
+      return source as Entry;
+  }, [inspect, preview, s]);
+  async function openRecord(id: string) {
+    try {
+      setRecord(await fetchRecord(id));
     } catch (e) {
       setFailure(e instanceof Error ? e.message : "Record unavailable");
     }
   }
   return (
-    <div className={"dashboard" + (collapsed ? " collapsed" : "")}>
+    <div className={"dashboard" + (collapsed ? " collapsed" : "") + (tab === "Axiom" ? " axiom-active" : "")}>
       <div className="dashboard-main">
         <header className="sticky top-0 z-20 flex h-[54px] items-center gap-3 border-b bg-background px-4 sm:px-7 xl:px-9">
           <Sidebar
@@ -296,7 +328,7 @@ export function Dashboard({
           </div>
         </header>
         <main className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-7 xl:px-9 xl:py-7">
-          <div className="flex items-center justify-between gap-3">
+          {(tab !== "Axiom" || !s) && <div className="flex items-center justify-between gap-3">
             <div>
               <h1 className="text-[26px] font-semibold tracking-[-.04em]">
                 {tab}
@@ -316,7 +348,7 @@ export function Dashboard({
                 </p>
               )}
             </div>
-          </div>
+          </div>}
           {(error || failure) && (
             <div
               role="alert"
@@ -393,9 +425,11 @@ export function Dashboard({
                   initialTask={question}
                   investigations={s.investigations ?? []}
                   suggestions={s.investigationSuggestions ?? []}
-                  act={act}
-                  inspect={openRecord}
-                  preview={preview}
+                  benchmarks={s.benchmarks}
+                  domain={domain}
+                  workspace={member?.organization ?? s.project.profile.brand}
+                  request={axiomRequest}
+                  fetchRecord={fetchRecord}
                 />
               )}
               {tab === "Experiments" && (
