@@ -1,11 +1,12 @@
-import { errorEnvelope } from "@marrai/contracts";
+import { errorEnvelope, type AxiomEvent } from "@marrai/contracts";
 export type RequestApi = <T>(
   path: string,
   method?: string,
   payload?: unknown,
 ) => Promise<T>;
-export function apiClient(token: () => Promise<string | null>): RequestApi {
-  return async <T>(path: string, method = "GET", payload?: unknown) => {
+export type StreamApi = (path: string, payload: unknown, receive: (event: AxiomEvent) => void) => Promise<void>;
+export function apiClient(token: () => Promise<string | null>) {
+  async function request(path: string, method: string, payload?: unknown) {
     const base =
       process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
     if (
@@ -30,13 +31,30 @@ export function apiClient(token: () => Promise<string | null>): RequestApi {
       },
       body: payload === undefined ? undefined : JSON.stringify(payload),
     });
-    const value = await res.json();
     if (!res.ok) {
-      const error = errorEnvelope.safeParse(value);
+      const error = errorEnvelope.safeParse(await res.json().catch(() => undefined));
       throw Error(
         error.success ? error.data.error.message : `API returned ${res.status}`,
       );
     }
-    return value as T;
+    return res;
+  }
+  const json: RequestApi = async (path, method = "GET", payload) =>
+    (await request(path, method, payload)).json();
+  const stream: StreamApi = async (path, payload, receive) => {
+    const response = await request(path, "POST", payload);
+    if (!response.body) throw Error("Axiom returned no response.");
+    let buffer = "";
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) if (line) receive(JSON.parse(line) as AxiomEvent);
+    }
+    if (buffer) throw Error("Axiom's response was interrupted.");
   };
+  return Object.assign(json, { stream });
 }

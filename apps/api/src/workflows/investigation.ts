@@ -16,6 +16,7 @@ import {
   investigationProvider,
   type InvestigationProvider,
   type InvestigationUsage,
+  type ConversationMessage,
 } from "../providers/reasoning.ts";
 import { groundedRecall } from "./strategy.ts";
 import { hash } from "./learning.ts";
@@ -50,17 +51,13 @@ const toolTimeout = (name: ToolName) =>
   name === "recall_business_experience" ? 20000 : 5000;
 
 export function fallbackPlan(task: string) {
-  const steps: { tool: ToolName; input: Record<string, unknown>; purpose: string }[] = [
-    {
-      tool: "get_brand_visibility",
-      input: { days: 30 },
-      purpose: "Establish the current measured baseline.",
-    },
-  ];
+  const steps: { tool: ToolName; input: Record<string, unknown>; purpose: string }[] = [];
   const add = (tool: ToolName, input: Record<string, unknown>, purpose: string) => {
     if (steps.length < 5 && !steps.some((s) => s.tool === tool))
       steps.push({ tool, input, purpose });
   };
+  if (/visibility|share of voice|recommendation rate/i.test(task))
+    add("get_brand_visibility", { days: 30 }, "Measure current visibility.");
   if (/change|trend|month|week|period|compare|since|improv|declin|drop|gain/i.test(task))
     add("compare_visibility_periods", { days: 30 }, "Compare with the preceding period.");
   if (/competitor|rival|outrank|versus|\bvs\b|against/i.test(task))
@@ -73,6 +70,8 @@ export function fallbackPlan(task: string) {
     add("get_keyword_performance", {}, "Review keyword position movement.");
   if (/audit|site|technical|page|index|crawl/i.test(task))
     add("get_site_audit", {}, "Review the latest site audit.");
+  if (/action plan|prioritize|recommendations|next steps/i.test(task))
+    add("generate_action_plan", {}, "Prioritize actions backed by project evidence.");
   if (/memory|history|previous|learn|constraint|budget|past|decision|earlier/i.test(task))
     add(
       "recall_business_experience",
@@ -107,71 +106,14 @@ async function timeout<T>(ms: number, label: string, work: Promise<T>) {
     if (timer) clearTimeout(timer);
   }
 }
-export async function investigateTask(
+export function toolContext(
   s: Store,
-  task: string,
-  ai: InvestigationProvider = investigationProvider,
-  recall: (s: Store, query: string) => Promise<MemoryUnit[]> = groundedRecall,
-  parentId?: string,
-): Promise<InvestigationResult> {
-  const started = Date.now();
-  const events: InvestigationEvent[] = [];
-  const evidence = new Map<string, Evidence>();
-  const memories: MemoryUnit[] = [];
-  const approvals: InvestigationApproval[] = [];
-  const cards: InvestigationCard[] = [];
-  const at = () => new Date().toISOString();
-  const event = (
-    kind: InvestigationEvent["kind"],
-    label: string,
-    detail?: string,
-  ) => events.push({ at: at(), kind, label, ...(detail ? { detail } : {}) });
-  event("started", "Started investigation", `Question: ${task}`);
-
-  const history = (await s.list<InvestigationResult>("investigation", 5))
-    .filter((r) => r.status === "completed")
-    .map((r) => ({ title: r.title, summary: r.body.summary.slice(0, 400) }));
-  const parent = parentId ? await s.get<InvestigationResult>("investigation", parentId) : undefined;
-  const conversation = parent && { question: parent.body.task, summary: parent.body.summary.slice(0, 1200) };
-  const planInput = {
-    domain: s.project.domain,
-    task,
-    profile: s.project.profile as Record<string, unknown>,
-    tools: toolCatalog,
-    history,
-    conversation,
-  };
-  let planned: Awaited<ReturnType<InvestigationProvider["plan"]>>;
-  try {
-    planned = await ai.plan(planInput);
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    // Validation failures from the model plan use the deterministic router.
-    planned = {
-      plan: fallbackPlan(task),
-      provider: "router",
-      model: "deterministic",
-      usage: {},
-    };
-  }
-  let plan = planned.plan;
-  if (
-    !plan ||
-    !Array.isArray(plan.steps) ||
-    !plan.steps.length ||
-    plan.steps.some(
-      (step) =>
-        !toolNames.includes(step.tool as ToolName) ||
-        !step.input ||
-        typeof step.input !== "object",
-    )
-  ) {
-    plan = fallbackPlan(task);
-    planned = { ...planned, plan };
-  }
-  let memoryUsed = false;
-  let memoryRecall: InvestigationResult["memoryRecall"] = "not_requested";
-  const ctx: ToolContext = {
+  evidence: Map<string, Evidence>,
+  approvals: InvestigationApproval[],
+  recall = groundedRecall,
+  onApproval?: (title: string, description: string) => void,
+): ToolContext {
+  return {
     s,
     now: new Date(),
     approvals,
@@ -183,10 +125,10 @@ export async function investigateTask(
         description,
         payload,
         status: "pending",
-        createdAt: at(),
+        createdAt: new Date().toISOString(),
       };
       approvals.push(approval);
-      event("approval", `Approval needed: ${title}`, description);
+      onApproval?.(title, description);
       return approval;
     },
     async evidence(kind, title, summary, body, origin) {
@@ -220,37 +162,92 @@ export async function investigateTask(
       }
     },
   };
+}
+export function executeTool(name: ToolName, input: unknown, ctx: ToolContext) {
+  return timeout(toolTimeout(name), friendly[name], runTool(name, input, ctx));
+}
+
+export async function investigateTask(
+  s: Store,
+  task: string,
+  ai: InvestigationProvider = investigationProvider,
+  recall: (s: Store, query: string) => Promise<MemoryUnit[]> = groundedRecall,
+  parentId?: string,
+  transcript?: ConversationMessage[],
+): Promise<InvestigationResult> {
+  const started = Date.now();
+  const events: InvestigationEvent[] = [];
+  const evidence = new Map<string, Evidence>();
+  const memories: MemoryUnit[] = [];
+  const approvals: InvestigationApproval[] = [];
+  const cards: InvestigationCard[] = [];
+  const at = () => new Date().toISOString();
+  const event = (
+    kind: InvestigationEvent["kind"],
+    label: string,
+    detail?: string,
+  ) => events.push({ at: at(), kind, label, ...(detail ? { detail } : {}) });
+  event("started", "Started investigation", `Question: ${task}`);
+
+  const history = (await s.list<InvestigationResult>("investigation", 5))
+    .filter((r) => r.status === "completed")
+    .map((r) => ({ title: r.title, summary: r.body.summary.slice(0, 400) }));
+  const parent = parentId ? await s.get<InvestigationResult>("investigation", parentId) : undefined;
+  const conversation = parent && { question: parent.body.task, summary: parent.body.summary.slice(0, 1200) };
+  const planInput = {
+    domain: s.project.domain,
+    task,
+    profile: s.project.profile as Record<string, unknown>,
+    tools: toolCatalog,
+    history,
+    conversation,
+    transcript,
+  };
+  let planned: Awaited<ReturnType<InvestigationProvider["plan"]>>;
+  try {
+    planned = await ai.plan(planInput);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    // Validation failures from the model plan use the deterministic router.
+    planned = {
+      plan: fallbackPlan(task),
+      provider: "router",
+      model: "deterministic",
+      usage: {},
+    };
+  }
+  let plan = planned.plan;
+  if (
+    !plan ||
+    !Array.isArray(plan.steps) ||
+    plan.steps.some(
+      (step) =>
+        !toolNames.includes(step.tool as ToolName) ||
+        !step.input ||
+        typeof step.input !== "object",
+    )
+  ) {
+    plan = fallbackPlan(task);
+    planned = { ...planned, plan };
+  }
+  let memoryUsed = false;
+  let memoryRecall: InvestigationResult["memoryRecall"] = "not_requested";
+  const ctx = toolContext(s, evidence, approvals, recall, (title, description) =>
+    event("approval", `Approval needed: ${title}`, description),
+  );
   const results: {
     tool: string;
     summary: string;
     data: Record<string, unknown>;
   }[] = [];
   const seen = new Set<string>();
-  const steps = plan.steps.slice(0, 8);
-  const ensureActionPlan = !steps.some(
-    (step) => step.tool === "generate_action_plan",
-  );
-  const ordered = ensureActionPlan
-    ? [
-        ...steps,
-        {
-          tool: "generate_action_plan" as ToolName,
-          input: {},
-          purpose: "Build a prioritized action plan from the collected evidence.",
-        },
-      ]
-    : steps;
-  for (const [index, step] of ordered.entries()) {
+  for (const [index, step] of plan.steps.slice(0, 8).entries()) {
     const name = step.tool as ToolName;
     const key = `${name}:${JSON.stringify(step.input ?? {})}`;
     if (seen.has(key)) continue;
     seen.add(key);
     try {
-      const output: ToolOutput = await timeout(
-        toolTimeout(name),
-        friendly[name],
-        runTool(name, step.input, ctx),
-      );
+      const output: ToolOutput = await executeTool(name, step.input, ctx);
       results.push({ tool: name, summary: output.summary, data: output.data });
       for (const e of output.evidence ?? []) evidence.set(e.id, e);
       if (output.memories?.length) {
@@ -288,7 +285,7 @@ export async function investigateTask(
       });
     }
   }
-  if (!results.length)
+  if (plan.steps.length && !results.length)
     throw new ApiError(
       502,
       "investigation_empty",
@@ -298,6 +295,7 @@ export async function investigateTask(
   if (memories.length > 20) memories.length = 20;
   const synthesis = await ai.synthesize({
     conversation,
+    transcript,
     domain: s.project.domain,
     task,
     planTitle: plan.title,

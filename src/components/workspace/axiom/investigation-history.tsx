@@ -1,3 +1,4 @@
+import type { AxiomThread } from "@marrai/contracts";
 import { useState } from "react";
 import {
   Bookmark,
@@ -30,6 +31,8 @@ export function InvestigationHistory({
   workspace,
   domain,
   preparing,
+  conversations,
+  thread,
 }: {
   rows: Investigation[];
   selected?: string;
@@ -39,6 +42,8 @@ export function InvestigationHistory({
   workspace?: string;
   domain: string;
   preparing: boolean;
+  conversations?: AxiomThread[];
+  thread?: string;
 }) {
   const [saved, setSaved] = useState(false);
   const [query, search] = useState("");
@@ -110,8 +115,25 @@ export function InvestigationHistory({
           disabled={preparing}
           onClick={start}
         >
-          <Plus /> New investigation
+          <Plus /> New conversation
         </Button>
+      )}
+      {conversations && conversations.length > 0 && (
+        <ul className="ax-conversations" aria-label="Conversations">
+          {conversations.map((chat) => (
+            <li key={chat.id}>
+              <button
+                className="ax-library-row"
+                type="button"
+                aria-current={chat.id === thread ? "page" : undefined}
+                onClick={() => select(`chat:${chat.id}`)}
+              >
+                <MessagesSquare size={14} />
+                <span><strong>{chat.title}</strong></span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       <label className="ax-search">
         <Search size={14} />

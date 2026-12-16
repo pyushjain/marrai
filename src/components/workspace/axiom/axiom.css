@@ -1420,3 +1420,44 @@ ol.ax-highlights {
     line-height: 1.15;
   }
 }
+
+.ax-chat-turn {
+  display: grid;
+  gap: 12px;
+  margin: 0 auto 24px;
+  max-width: 880px;
+  min-width: 0;
+}
+
+.ax-chat-question {
+  justify-self: end;
+  max-width: 88%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 13px;
+  background: var(--card);
+}
+
+.ax-chat-answer,
+.ax-chat-question {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ax-chat-analysis {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  min-width: 0;
+}
+
+.ax-chat[data-preview="true"]:has(.ax-result) {
+  display: contents;
+}
+.ax-chat[data-preview="false"] .ax-result .ax-desk-scroll {
+  overflow: visible;
+}
+.ax-conversations {
+  max-height: 26vh;
+  overflow: auto;
+}

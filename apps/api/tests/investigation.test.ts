@@ -117,7 +117,7 @@ async function seedVisibility(s: Store, p: Project) {
 }
 test("fallback router selects a deterministic plan from the question", () => {
   const plan = fallbackPlan("Which citation gaps should we fix in our site audit?");
-  assert.equal(plan.steps[0].tool, "get_brand_visibility");
+  assert.ok(!plan.steps.some((step) => step.tool === "get_brand_visibility"));
   const names = plan.steps.map((s) => s.tool);
   assert.ok(names.includes("get_site_audit"));
   assert.ok(names.includes("generate_action_plan") === false);

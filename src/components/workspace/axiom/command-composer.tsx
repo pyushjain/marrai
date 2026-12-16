@@ -36,7 +36,7 @@ export function CommandComposer({
   suggestions: string[];
   choose: (q: string) => void;
 }) {
-  const valid = task.trim().length >= 3 && task.trim().length <= 1000;
+  const valid = task.trim().length >= 1 && task.trim().length <= 1000;
   const canSend = valid && !preparing && !active;
   return (
     <form
@@ -48,7 +48,7 @@ export function CommandComposer({
     >
       <Orbit className="ax-composer-mark" size={18} />
       <label className="sr-only" htmlFor="axiom-task">
-        {followUp ? "Follow-up question" : "Investigation question"}
+        {followUp ? "Follow-up question" : "Message Axiom"}
       </label>
       <textarea
         id="axiom-task"
@@ -59,7 +59,7 @@ export function CommandComposer({
         onChange={(e) => setTask(e.target.value)}
         placeholder={
           followUp
-            ? "Ask a follow-up about this investigation…"
+            ? "Ask a follow-up…"
             : "Ask Axiom a marketing question…"
         }
         onKeyDown={(e) => {
@@ -109,7 +109,7 @@ export function CommandComposer({
         <Button
           size="icon-sm"
           type="submit"
-          aria-label={followUp ? "Run follow-up" : "Investigate"}
+          aria-label="Send message"
           title="Enter to send · Shift+Enter for a new line"
           disabled={!canSend}
         >

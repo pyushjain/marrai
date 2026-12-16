@@ -15,6 +15,7 @@ import { learningRoutes } from "./workflows/routes.ts";
 import { scanRoutes } from "./workflows/scans.ts";
 import { signalRoutes } from "./workflows/signals.ts";
 import { dashboardRoutes } from "./workflows/dashboard.ts";
+import { conversationRoutes } from "./workflows/conversation-routes.ts";
 import { investigationRoutes } from "./workflows/investigation-routes.ts";
 import { benchmarkRoutes } from "./evaluation/benchmark.ts";
 
@@ -122,6 +123,7 @@ export async function buildApp(auth: Identity = identity) {
   signalRoutes(app, scope);
   dashboardRoutes(app, scope);
   investigationRoutes(app, scope);
+  conversationRoutes(app, scope);
   benchmarkRoutes(app, scope);
   app.get("/v1/providers/status", async () => statuses());
   return app;

@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { Entry, Snapshot, Profile } from "@marrai/contracts";
-import { apiClient, type RequestApi } from "./client";
+import { apiClient, type RequestApi, type StreamApi } from "./client";
 import { recordDetails, recordLabel } from "./record-details";
 import { ProfileForm, panel, small, type Act } from "./forms";
 import { Competitors } from "./intelligence";
@@ -71,7 +71,7 @@ export function Workspace({
     const next = await api<Snapshot>(root + "/workspace");
     if (active() && version === snapshotVersion.current) { set(next); setError(""); }
   }, [api, root]);
-  const axiomRequest: RequestApi = async <T,>(path: string, method = "GET", payload?: unknown) => {
+  const axiomRequest: RequestApi = useCallback(async <T,>(path: string, method = "GET", payload?: unknown) => {
     const value = await api<T>(root + path, method, payload);
     if (method !== "GET" && !path.endsWith("/feedback")) {
       ++snapshotVersion.current;
@@ -88,7 +88,9 @@ export function Workspace({
     }
     if (path.includes("/approvals/") || path.endsWith("/feedback")) void load().catch((e) => setError(e.message));
     return value;
-  };
+  }, [api, load, root]);
+  const axiomStream = useCallback<StreamApi>((path, payload, receive) =>
+    api.stream(root + path, payload, receive), [api, root]);
   useEffect(() => {
     if (!isLoaded) return;
     let active = true;
@@ -143,6 +145,8 @@ export function Workspace({
       account={<UserButton />}
       inspect={(id) => api<Entry>(root + "/records/" + id)}
       axiomRequest={axiomRequest}
+      axiomStream={axiomStream}
+      axiomScope={org}
       request={async (path, payload, method) => {
         if (path === "/profile/suggest")
           return (await api<{ draft: Profile }>(root + path, method, payload))
@@ -172,6 +176,8 @@ interface DashboardProps {
   ) => Promise<Profile | undefined>;
   inspect?: (id: string) => Promise<Entry>;
   axiomRequest?: RequestApi;
+  axiomStream?: StreamApi;
+  axiomScope?: string;
 }
 
 const tabChange = "marrai:workspace-tab-change";
@@ -201,6 +207,8 @@ export function Dashboard({
   request,
   inspect,
   axiomRequest,
+  axiomStream,
+  axiomScope,
   loadAnalytics,
 }: DashboardProps) {
   const preview = !request;
@@ -234,6 +242,7 @@ export function Dashboard({
   function investigate(task: string) {
     const url = new URL(window.location.href);
     url.searchParams.delete("investigation");
+    url.searchParams.delete("conversation");
     window.history.replaceState(null, "", url);
     setQuestion(task);
     go("Axiom");
@@ -437,7 +446,7 @@ export function Dashboard({
               )}
               {tab === "Axiom" && (
                 <AxiomCommandCenter
-                  key={question}
+                  key={`${axiomScope ?? "preview"}:${question}`}
                   initialTask={question}
                   investigations={s.investigations ?? []}
                   suggestions={s.investigationSuggestions ?? []}
@@ -446,6 +455,7 @@ export function Dashboard({
                   domain={domain}
                   workspace={member?.organization ?? s.project.profile.brand}
                   request={axiomRequest}
+                  stream={axiomStream}
                   fetchRecord={fetchRecord}
                 />
               )}

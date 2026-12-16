@@ -1,4 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
+import { conversationMessage } from "./providers/reasoning.ts";
 import { question, type Project, type Entry } from "@marrai/contracts";
 import { persistFacts } from "./visibility/repository.ts";
 import { database, Store, transaction } from "./db.ts";
@@ -24,7 +26,8 @@ export const handlers: Record<string, Handler> = {
   strategy: async (s, p) => investigate(s, question.parse(p.task)),
   investigation: async (s, p) =>
     investigateTask(s, question.parse(p.task), undefined, undefined,
-      typeof p.parentId === "string" ? p.parentId : undefined),
+      typeof p.parentId === "string" ? p.parentId : undefined,
+      z.array(conversationMessage).optional().parse(p.transcript)),
 };
 type Job = {
   id: string;
@@ -43,35 +46,42 @@ export async function submit(
   payload: object,
   key?: string,
 ) {
-  return s.atomic(async (tx) => {
-    // Serialize submissions per tenant so concurrent requests cannot exceed the queue budget.
-    await tx.db.query("select id from marrai.projects where id=$1 for update", [
-      s.project.id,
-    ]);
-    const count = await tx.db.query(
-      "select count(*)::int as n from marrai.jobs where project_id=$1 and kind!='retain' and created_at>now()-interval '1 hour'",
-      [s.project.id],
+  return s.atomic((tx) => submitInTransaction(tx, kind, title, payload, key));
+}
+export async function submitInTransaction(
+  tx: Store,
+  kind: string,
+  title: string,
+  payload: object,
+  key?: string,
+) {
+  // Serialize submissions per tenant so concurrent requests cannot exceed the queue budget.
+  await tx.db.query("select id from marrai.projects where id=$1 for update", [
+    tx.project.id,
+  ]);
+  const count = await tx.db.query(
+    "select count(*)::int as n from marrai.jobs where project_id=$1 and kind!='retain' and created_at>now()-interval '1 hour'",
+    [tx.project.id],
+  );
+  if (count.rows[0].n >= 30)
+    throw new ApiError(
+      429,
+      "workspace_budget",
+      "Workspace budget reached (30 submitted workflows per hour).",
     );
-    if (count.rows[0].n >= 30)
-      throw new ApiError(
-        429,
-        "workspace_budget",
-        "Workspace budget reached (30 submitted workflows per hour).",
-      );
-    const r = await tx.add({
-      kind,
-      title,
-      status: "queued",
-      body: payload,
-      key,
-      provider:
-        kind === "strategy" || kind === "benchmark" || kind === "investigation"
-          ? "groq"
-          : "workflow",
-    });
-    await tx.enqueue(r.id, kind, payload);
-    return r;
+  const r = await tx.add({
+    kind,
+    title,
+    status: "queued",
+    body: payload,
+    key,
+    provider:
+      kind === "strategy" || kind === "benchmark" || kind === "investigation"
+        ? "groq"
+        : "workflow",
   });
+  await tx.enqueue(r.id, kind, payload);
+  return r;
 }
 // Lease fencing prevents a recovered worker from publishing an obsolete result.
 export async function workOne(table = handlers, jobId: string | null = null) {

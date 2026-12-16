@@ -16,7 +16,7 @@ test("investigation desk preserves measurement scope, source drill-down and read
   await expect(kpis.getByText("66.2%", { exact: true })).toBeVisible();
   await expect(kpis.getByText("Not measured", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "New investigation" }),
+    page.getByRole("button", { name: "New conversation" }),
   ).toHaveCount(0);
   const history = page.getByRole("complementary", {
     name: "Investigation library",

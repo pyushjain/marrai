@@ -599,3 +599,19 @@ export interface SignalReport {
     classified: number;
   }[];
 }
+
+export interface AxiomTurn {
+  id: string;
+  question: string;
+  answer: string;
+  status: "running" | "completed" | "failed";
+  error?: string;
+  investigations: Entry[];
+}
+export interface AxiomThread {
+  id: string;
+  title: string;
+}
+export type AxiomEvent =
+  | { type: "text"; delta: string }
+  | { type: "turn"; turn: AxiomTurn };

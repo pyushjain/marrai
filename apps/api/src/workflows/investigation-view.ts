@@ -4,7 +4,12 @@ import { approvalAction, type Entry } from "@marrai/contracts";
 // so reopening a run doesn't offer an action the workspace can no longer take.
 export function investigationView(row: Entry): Entry {
   const { cards, approvals } = row.body;
-  if (!Array.isArray(cards) || !Array.isArray(approvals)) return row;
+  if (!Array.isArray(cards) || !Array.isArray(approvals)) {
+    if (!("transcript" in row.body)) return row;
+    const body = { ...row.body };
+    delete body.transcript;
+    return { ...row, body };
+  }
   return {
     ...row,
     body: {
