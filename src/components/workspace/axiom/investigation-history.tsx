@@ -53,7 +53,6 @@ export function InvestigationHistory({
   refresh?: (query?: string) => Promise<void>;
 }) {
   const [query, search] = useState("");
-  const [scope, setScope] = useState<"all" | "saved">("all");
   const [editing, setEditing] = useState("");
   const [draft, setDraft] = useState("");
   const chatMode = conversations !== undefined;
@@ -75,17 +74,11 @@ export function InvestigationHistory({
       : (conversations ?? []);
 
   const visibleInvestigations = rows.filter((row) => {
-    const saved = Boolean(resultOf(row)?.saved);
-    if (scope === "saved" && !saved) return false;
     if (!term) return true;
     return `${row.title} ${row.body.task ?? ""} ${resultOf(row)?.summary ?? ""}`
       .toLowerCase()
       .includes(term);
   });
-
-  const recentInvestigations = rows
-    .filter((r) => r.status === "completed")
-    .slice(0, 6);
 
   return (
     <div className="ax-library-inner">
@@ -127,24 +120,6 @@ export function InvestigationHistory({
           </Button>
         )}
       </div>
-      {!chatMode && (
-        <div className="ax-library-switch" role="group" aria-label="Filter investigations">
-          <button
-            type="button"
-            aria-pressed={scope === "all"}
-            onClick={() => setScope("all")}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            aria-pressed={scope === "saved"}
-            onClick={() => setScope("saved")}
-          >
-            Saved
-          </button>
-        </div>
-      )}
       <label className="ax-search">
         <Search size={14} />
         <input
@@ -278,32 +253,6 @@ export function InvestigationHistory({
                   : "Start a conversation to see it here."}
               </p>
             )}
-            {recentInvestigations.length > 0 && (
-              <details className="ax-saved-investigations">
-                <summary>
-                  Saved investigations ({recentInvestigations.length})
-                </summary>
-                <ul>
-                  {recentInvestigations.map((inv) => (
-                    <li key={inv.id}>
-                      <button
-                        type="button"
-                        className="ax-library-row"
-                        aria-current={inv.id === selected ? "page" : undefined}
-                        title={inv.title}
-                        onClick={() => select(inv.id)}
-                      >
-                        <FileSearch size={14} />
-                        <span>
-                          <strong>{inv.title}</strong>
-                          <small>{dateLabel(inv.observed_at, false)}</small>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
           </>
         ) : (
           <>
@@ -322,9 +271,6 @@ export function InvestigationHistory({
                       <strong>{inv.title}</strong>
                       <small>{dateLabel(inv.observed_at, false)}</small>
                     </span>
-                    {resultOf(inv)?.saved && (
-                      <Bookmark className="ax-bookmarked" size={11} />
-                    )}
                   </button>
                 </li>
               ))}

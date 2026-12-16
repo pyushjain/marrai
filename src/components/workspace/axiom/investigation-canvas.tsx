@@ -6,7 +6,6 @@ import type {
 import {
   ArrowDown,
   ArrowUp,
-  Bookmark,
   ChevronDown,
   ChevronUp,
   GripVertical,
@@ -170,21 +169,6 @@ export function InvestigationCanvas({
           </div>
           {patch && (
             <div className="flex flex-wrap items-center gap-1">
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-pressed={Boolean(result.saved)}
-                title={
-                  result.saved ? "Unsave investigation" : "Save investigation"
-                }
-                disabled={working}
-                onClick={() => void update({ saved: !result.saved })}
-              >
-                <Bookmark className={result.saved ? "fill-current" : ""} />
-                <span className="sr-only">
-                  {result.saved ? "Unsave investigation" : "Save investigation"}
-                </span>
-              </Button>
               <Button
                 size="sm"
                 variant="ghost"

@@ -23,8 +23,8 @@ const descriptions = {
     "Hindsight searched this project’s experience and returned no matching items.",
   unavailable: "Hindsight could not complete recall during this investigation.",
   not_requested: "This investigation has no recorded Hindsight recall.",
-  unconfirmed:
-    "This saved investigation recorded a recall step but does not say whether it completed. No retrieved experiences were saved.",
+    unconfirmed:
+      "This investigation recorded a recall step but does not say whether it completed. No retrieved experiences were saved.",
 };
 
 export function MemorySignal({

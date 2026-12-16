@@ -21,7 +21,6 @@ test("investigation desk preserves measurement scope, source drill-down and read
   const history = page.getByRole("complementary", {
     name: "Investigation library",
   });
-  await history.getByRole("button", { name: "Saved", exact: true }).click();
   await history.getByRole("textbox").fill("unmatched investigation");
   await expect(
     history.getByText("No investigations match these filters."),

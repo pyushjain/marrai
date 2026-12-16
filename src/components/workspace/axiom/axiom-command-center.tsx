@@ -937,7 +937,7 @@ function InvestigationDesk({
           open
           close={() => setHistory(false)}
           title={stream ? "Chats" : "Investigation history"}
-          description={stream ? "Your conversations with Axiom" : "Saved and recent investigations"}
+          description={stream ? "Your conversations with Axiom" : "Recent investigations"}
           side="left"
           restore={restore}
         >
