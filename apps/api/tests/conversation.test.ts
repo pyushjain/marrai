@@ -171,8 +171,8 @@ function fixture(provider: ConversationProvider) {
   conversationRoutes(
     app,
     async () => store as unknown as Store,
-    (s, messages, onText, queue) =>
-      answerConversation(s, messages, onText, queue, provider),
+    (s, messages, onText, queue, _provider, onProgress, options) =>
+      answerConversation(s, messages, onText, queue, provider, onProgress, options),
   );
   const path = "/v1/projects/test/conversations/main";
   return {
@@ -434,4 +434,141 @@ test("a failed response can be retried in place", async (t) => {
   assert.equal(final.turn.answer, "Recovered answer.");
   assert.equal(records.length, 1);
   assert.equal(conversations.length, 1);
+});
+
+test("memory OFF omits Hindsight tools, records disabled activity, and propagates to background investigations", async (t) => {
+  const seenModes: (boolean | undefined)[] = [];
+  const { app, jobs, path } = fixture(async ({ tools, memoryEnabled, onText }) => {
+    seenModes.push(memoryEnabled);
+    assert.equal(memoryEnabled, false);
+    assert.equal(tools.recall_business_experience, undefined);
+    assert.equal(tools.record_user_feedback, undefined);
+    assert.ok(tools.get_brand_visibility);
+    await tools.start_investigation.execute!(
+      { task: "Analyze visibility without historical memory" },
+      { toolCallId: "bg-off", messages: [], context: undefined },
+    );
+    onText("Stateless recommendation from live workspace data.");
+    return metadata;
+  });
+  t.after(() => app.close());
+
+  const res = await app.inject({
+    method: "POST",
+    url: path + "/messages",
+    payload: {
+      question: "Which AI search visibility improvements should we prioritize?",
+      memoryEnabled: false,
+    },
+  });
+  assert.equal(res.statusCode, 200, res.body);
+  const events = res.body
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as AxiomEvent);
+  const final = events.at(-1);
+  assert.ok(final?.type === "turn");
+  assert.equal(final.turn.memoryEnabled, false);
+  assert.ok(
+    final.turn.memoryActivity?.some((step) => step.phase === "disabled"),
+  );
+  assert.deepEqual(seenModes, [false]);
+  assert.equal(jobs.length, 1);
+  assert.equal(
+    (jobs[0].payload as { memoryEnabled?: boolean }).memoryEnabled,
+    false,
+  );
+});
+
+test("on-demand turn comparison runs opposite memory mode and persists diff on the turn", async (t) => {
+  const modes: (boolean | undefined)[] = [];
+  const { app, path } = fixture(async ({ memoryEnabled, onText }) => {
+    modes.push(memoryEnabled);
+    onText(
+      memoryEnabled
+        ? "Focus on comparison landing pages with first-party proof, avoiding the rejected metadata rewrite."
+        : "Update site metadata across product pages to improve visibility.",
+    );
+    return metadata;
+  });
+  t.after(() => app.close());
+
+  const firstRes = await app.inject({
+    method: "POST",
+    url: path + "/messages",
+    payload: {
+      question: "Which AI search visibility improvements should we prioritize?",
+      memoryEnabled: false,
+    },
+  });
+  assert.equal(firstRes.statusCode, 200);
+  const firstEvents = firstRes.body
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as AxiomEvent);
+  const turnEvent = firstEvents.at(-1);
+  assert.ok(turnEvent?.type === "turn");
+  const turnId = turnEvent.turn.id;
+  assert.equal(modes.length, 1, "Initial message must not auto-run two responses");
+
+  const compareRes = await app.inject({
+    method: "POST",
+    url: `${path}/turns/${turnId}/compare`,
+    payload: {},
+  });
+  assert.equal(compareRes.statusCode, 200, compareRes.body);
+  assert.deepEqual(modes, [false, true]);
+
+  const history = (await app.inject(path)).json<AxiomTurn[]>();
+  assert.equal(history[0].comparison?.status, "completed");
+  assert.equal(history[0].comparison?.withoutMemory?.memoryEnabled, false);
+  assert.equal(history[0].comparison?.withMemory?.memoryEnabled, true);
+  assert.ok(
+    (history[0].comparison?.diff?.recommendationDifferences.length ?? 0) > 0,
+  );
+});
+
+test("turn feedback and regenerate update the turn in place", async (t) => {
+  let count = 0;
+  const { app, path } = fixture(async ({ onText }) => {
+    count++;
+    onText(`Response v${count}`);
+    return metadata;
+  });
+  t.after(() => app.close());
+
+  const res = await app.inject({
+    method: "POST",
+    url: path + "/messages",
+    payload: { question: "Summarize visibility", memoryEnabled: true },
+  });
+  const first = res.body
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as AxiomEvent)
+    .at(-1);
+  assert.ok(first?.type === "turn");
+
+  const fb = await app.inject({
+    method: "PATCH",
+    url: `${path}/turns/${first.turn.id}/feedback`,
+    payload: { feedback: "up" },
+  });
+  assert.equal(fb.statusCode, 200);
+  assert.equal(fb.json<AxiomTurn>().feedback, "up");
+
+  const regen = await app.inject({
+    method: "POST",
+    url: `${path}/turns/${first.turn.id}/regenerate`,
+    payload: { memoryEnabled: false },
+  });
+  assert.equal(regen.statusCode, 200);
+  const regenFinal = regen.body
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as AxiomEvent)
+    .at(-1);
+  assert.ok(regenFinal?.type === "turn");
+  assert.equal(regenFinal.turn.answer, "Response v2");
+  assert.equal(regenFinal.turn.memoryEnabled, false);
 });

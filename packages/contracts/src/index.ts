@@ -510,7 +510,10 @@ export const investigationResult = z.strictObject({
   latencyMs: z.number().nonnegative(),
   modelCalls: z.number().int().nonnegative(),
   memoryUsed: z.boolean(),
-  memoryRecall: z.enum(["retrieved", "no_matches", "unavailable", "not_requested"]).optional(),
+  memoryEnabled: z.boolean().optional(),
+  memoryRecall: z
+    .enum(["retrieved", "no_matches", "unavailable", "not_requested", "disabled"])
+    .optional(),
   saved: z.boolean().optional(),
 });
 export type InvestigationResult = z.infer<typeof investigationResult>;
@@ -600,12 +603,327 @@ export interface SignalReport {
   }[];
 }
 
+export const memoryActivityPhase = z.enum([
+  "retrieving",
+  "reviewing_outcomes",
+  "checking_preferences",
+  "applying_context",
+  "identifying_unsuccessful",
+  "saving_learning",
+  "completed",
+  "disabled",
+  "unavailable",
+]);
+export type MemoryActivityPhase = z.infer<typeof memoryActivityPhase>;
+
+export const memoryActivityStep = z.strictObject({
+  id: z.string().min(1).max(120),
+  phase: memoryActivityPhase,
+  label: z.string().min(1).max(200),
+  detail: z.string().max(400).optional(),
+  status: z.enum(["running", "completed", "skipped", "unavailable"]),
+  at: z.iso.datetime(),
+  count: z.number().int().nonnegative().optional(),
+});
+export type MemoryActivityStep = z.infer<typeof memoryActivityStep>;
+
+export const memoryAttribution = z.strictObject({
+  id: z.string().min(1).max(160),
+  sourceId: z.string().min(1).max(160),
+  title: z.string().min(1).max(220),
+  text: z.string().min(1).max(1600),
+  category: z.string().min(1).max(80),
+  at: z.string().nullable(),
+  origin: z.string().max(60),
+  score: z.number().optional(),
+  decisionOrOutcome: z.string().max(500).optional(),
+  sourceLabel: z.string().max(220).optional(),
+  influence: z.string().max(400).optional(),
+});
+export type MemoryAttribution = z.infer<typeof memoryAttribution>;
+
+const uiBlockBase = {
+  id: z.string().min(1).max(120),
+  title: z.string().min(1).max(200),
+  subtitle: z.string().max(300).optional(),
+  evidenceIds: z.array(z.string()).max(24).optional(),
+  artifactId: z.string().max(120).optional(),
+};
+
+export const axiomUiBlock = z.discriminatedUnion("type", [
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("metric_summary"),
+    period: z
+      .strictObject({ from: z.string(), to: z.string(), label: z.string().optional() })
+      .optional(),
+    metrics: z
+      .array(
+        z.strictObject({
+          label: z.string().max(120),
+          value: z.string().max(80),
+          delta: z.string().max(80).optional(),
+          tone: z.enum(["positive", "negative", "neutral"]).optional(),
+          note: z.string().max(220).optional(),
+        }),
+      )
+      .max(8),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("line_chart"),
+    period: z.strictObject({ from: z.string(), to: z.string() }).optional(),
+    unit: z.enum(["percent", "number", "rank"]).default("percent"),
+    series: z
+      .array(
+        z.strictObject({
+          key: z.string().max(80),
+          label: z.string().max(120),
+          own: z.boolean().optional(),
+        }),
+      )
+      .max(6),
+    points: z
+      .array(
+        z.strictObject({
+          label: z.string().max(40),
+          values: z.record(z.string(), z.number().nullable()),
+        }),
+      )
+      .max(90),
+    note: z.string().max(320).optional(),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("bar_chart"),
+    unit: z.enum(["percent", "count", "rank"]).default("count"),
+    orientation: z.enum(["vertical", "horizontal"]).default("horizontal"),
+    bars: z
+      .array(
+        z.strictObject({
+          label: z.string().max(140),
+          value: z.number(),
+          secondary: z.string().max(160).optional(),
+          highlight: z.boolean().optional(),
+        }),
+      )
+      .max(15),
+    note: z.string().max(320).optional(),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("comparison_chart"),
+    period: z.strictObject({ from: z.string(), to: z.string() }).optional(),
+    rows: z
+      .array(
+        z.strictObject({
+          name: z.string().max(120),
+          domain: z.string().max(160),
+          own: z.boolean().optional(),
+          visibility: z.number().nullable(),
+          delta: z.number().nullable(),
+          mentions: z.number(),
+          position: z.number().nullable(),
+        }),
+      )
+      .max(10),
+    note: z.string().max(320).optional(),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("data_table"),
+    columns: z
+      .array(
+        z.strictObject({
+          key: z.string().max(60),
+          label: z.string().max(100),
+          align: z.enum(["left", "right"]).optional(),
+        }),
+      )
+      .max(8),
+    rows: z
+      .array(z.record(z.string(), z.union([z.string(), z.number(), z.null()])))
+      .max(30),
+    note: z.string().max(320).optional(),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("citation_breakdown"),
+    period: z.strictObject({ from: z.string(), to: z.string() }).optional(),
+    firstPartyAnswers: z.number().int().nonnegative(),
+    totalSampledAnswers: z.number().int().nonnegative(),
+    sources: z
+      .array(
+        z.strictObject({
+          domain: z.string().max(160),
+          kind: z.string().max(60),
+          answers: z.number().int().nonnegative(),
+          citations: z.number().int().nonnegative(),
+          competitorOnly: z.number().int().nonnegative().optional(),
+          usage: z.number().nullable().optional(),
+          firstParty: z.boolean().optional(),
+        }),
+      )
+      .max(12),
+    note: z.string().max(320).optional(),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("historical_timeline"),
+    items: z
+      .array(
+        z.strictObject({
+          id: z.string().max(120),
+          date: z.string().nullable(),
+          category: z.string().max(80),
+          title: z.string().max(200),
+          summary: z.string().max(500),
+          outcome: z.string().max(300).optional(),
+          sourceId: z.string().max(160).optional(),
+        }),
+      )
+      .max(15),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("memory_cards"),
+    memories: z.array(memoryAttribution).max(12),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("action_plan"),
+    items: z
+      .array(
+        z.strictObject({
+          id: z.string().max(120),
+          priority: z.enum(["P0", "P1", "P2"]).default("P1"),
+          title: z.string().max(220),
+          rationale: z.string().max(600),
+          effort: z.string().max(80),
+          confidence: z.string().max(140),
+          memoryNote: z.string().max(300).optional(),
+          evidenceIds: z.array(z.string()).max(12).optional(),
+        }),
+      )
+      .max(10),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("checklist"),
+    items: z
+      .array(
+        z.strictObject({
+          id: z.string().max(120),
+          label: z.string().max(240),
+          detail: z.string().max(320).optional(),
+          defaultChecked: z.boolean().optional(),
+        }),
+      )
+      .max(15),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("content_brief"),
+    targetPage: z.string().max(300),
+    angle: z.string().max(300),
+    outline: z.array(z.string().max(240)).max(12),
+    notes: z.string().max(1000),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("evidence_list"),
+    items: z
+      .array(
+        z.strictObject({
+          id: z.string().max(160),
+          kind: z.string().max(80),
+          title: z.string().max(220),
+          summary: z.string().max(400),
+          at: z.string(),
+        }),
+      )
+      .max(16),
+  }),
+  z.strictObject({
+    ...uiBlockBase,
+    type: z.literal("approval_request"),
+    investigationId: z.string().max(160),
+    approvalId: z.string().max(160),
+    action: approvalAction,
+    description: z.string().max(800),
+    status: approvalStatus,
+    decidedAt: z.string().optional(),
+    resultId: z.string().optional(),
+  }),
+]);
+export type AxiomUiBlock = z.infer<typeof axiomUiBlock>;
+
+export const axiomArtifact = z.strictObject({
+  id: z.string().min(1).max(120),
+  kind: z.enum([
+    "report",
+    "comparison",
+    "strategy",
+    "action_plan",
+    "citation_analysis",
+    "chart_table",
+    "memory_timeline",
+  ]),
+  title: z.string().min(1).max(200),
+  subtitle: z.string().max(300).optional(),
+  summary: z.string().max(1200).optional(),
+  markdown: z.string().max(12000).optional(),
+  blocks: z.array(axiomUiBlock).max(16),
+  evidenceIds: z.array(z.string()).max(32).optional(),
+  createdAt: z.iso.datetime(),
+  turnId: z.string().max(160).optional(),
+});
+export type AxiomArtifact = z.infer<typeof axiomArtifact>;
+
+export const comparisonArm = z.strictObject({
+  answer: z.string(),
+  memoryEnabled: z.boolean(),
+  latencyMs: z.number().nonnegative(),
+  evidenceCount: z.number().int().nonnegative(),
+  memoriesUsed: z.number().int().nonnegative(),
+  memories: z.array(memoryAttribution).max(12).optional(),
+  uiBlocks: z.array(axiomUiBlock).max(12).optional(),
+  memoryActivity: z.array(memoryActivityStep).max(16).optional(),
+});
+export type ComparisonArm = z.infer<typeof comparisonArm>;
+
+export const turnComparison = z.strictObject({
+  id: z.string().min(1).max(120),
+  question: z.string().min(1).max(1000),
+  createdAt: z.iso.datetime(),
+  status: z.enum(["running", "completed", "failed"]),
+  error: z.string().max(500).optional(),
+  withoutMemory: comparisonArm.optional(),
+  withMemory: comparisonArm.optional(),
+  diff: z
+    .strictObject({
+      recommendationDifferences: z.array(z.string().max(300)).max(8),
+      avoidedStrategies: z.array(z.string().max(300)).max(8),
+      respectedConstraints: z.array(z.string().max(300)).max(8),
+      historicalContextUsed: z.array(z.string().max(300)).max(8),
+    })
+    .optional(),
+});
+export type TurnComparison = z.infer<typeof turnComparison>;
+
 export interface AxiomTurn {
   id: string;
   question: string;
   answer: string;
   status: "running" | "completed" | "failed";
   error?: string;
+  memoryEnabled?: boolean;
+  memoryActivity?: MemoryActivityStep[];
+  memories?: MemoryAttribution[];
+  uiBlocks?: AxiomUiBlock[];
+  artifacts?: AxiomArtifact[];
+  comparison?: TurnComparison;
+  feedback?: "up" | "down";
   investigations: Entry[];
   suggestedFollowUps?: string[];
   createdAt?: string;
@@ -619,5 +937,12 @@ export interface AxiomThread {
 }
 export type AxiomEvent =
   | { type: "text"; delta: string }
-  | { type: "progress"; label: string }
+  | {
+      type: "progress";
+      label: string;
+      kind?: "tool" | "memory" | "rate_limit" | "thinking";
+    }
+  | { type: "memory_activity"; step: MemoryActivityStep }
+  | { type: "title"; title: string }
+  | { type: "comparison"; turnId: string; comparison: TurnComparison }
   | { type: "turn"; turn: AxiomTurn };

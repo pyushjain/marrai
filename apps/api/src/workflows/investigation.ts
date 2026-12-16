@@ -50,7 +50,7 @@ const memoryCodes = [
 const toolTimeout = (name: ToolName) =>
   name === "recall_business_experience" ? 20000 : 5000;
 
-export function fallbackPlan(task: string) {
+export function fallbackPlan(task: string, memoryEnabled = true) {
   const steps: { tool: ToolName; input: Record<string, unknown>; purpose: string }[] = [];
   const add = (tool: ToolName, input: Record<string, unknown>, purpose: string) => {
     if (steps.length < 5 && !steps.some((s) => s.tool === tool))
@@ -72,7 +72,10 @@ export function fallbackPlan(task: string) {
     add("get_site_audit", {}, "Review the latest site audit.");
   if (/action plan|prioritize|recommendations|next steps/i.test(task))
     add("generate_action_plan", {}, "Prioritize actions backed by project evidence.");
-  if (/memory|history|previous|learn|constraint|budget|past|decision|earlier/i.test(task))
+  if (
+    memoryEnabled &&
+    /memory|history|previous|learn|constraint|budget|past|decision|earlier/i.test(task)
+  )
     add(
       "recall_business_experience",
       { query: task.slice(0, 500) },
@@ -174,6 +177,7 @@ export async function investigateTask(
   recall: (s: Store, query: string) => Promise<MemoryUnit[]> = groundedRecall,
   parentId?: string,
   transcript?: ConversationMessage[],
+  memoryEnabled = true,
 ): Promise<InvestigationResult> {
   const started = Date.now();
   const events: InvestigationEvent[] = [];
@@ -187,21 +191,33 @@ export async function investigateTask(
     label: string,
     detail?: string,
   ) => events.push({ at: at(), kind, label, ...(detail ? { detail } : {}) });
-  event("started", "Started investigation", `Question: ${task}`);
+  event(
+    "started",
+    "Started investigation",
+    `Question: ${task}${memoryEnabled ? "" : " (Memory OFF)"}`,
+  );
 
   const history = (await s.list<InvestigationResult>("investigation", 5))
     .filter((r) => r.status === "completed")
     .map((r) => ({ title: r.title, summary: r.body.summary.slice(0, 400) }));
   const parent = parentId ? await s.get<InvestigationResult>("investigation", parentId) : undefined;
   const conversation = parent && { question: parent.body.task, summary: parent.body.summary.slice(0, 1200) };
+  const allowedTools = memoryEnabled
+    ? toolCatalog
+    : toolCatalog.filter(
+        (t) =>
+          t.name !== "recall_business_experience" &&
+          t.name !== "record_user_feedback",
+      );
   const planInput = {
     domain: s.project.domain,
     task,
     profile: s.project.profile as Record<string, unknown>,
-    tools: toolCatalog,
+    tools: allowedTools,
     history,
     conversation,
     transcript,
+    memoryEnabled,
   };
   let planned: Awaited<ReturnType<InvestigationProvider["plan"]>>;
   try {
@@ -210,7 +226,7 @@ export async function investigateTask(
     if (error instanceof ApiError) throw error;
     // Validation failures from the model plan use the deterministic router.
     planned = {
-      plan: fallbackPlan(task),
+      plan: fallbackPlan(task, memoryEnabled),
       provider: "router",
       model: "deterministic",
       usage: {},
@@ -223,16 +239,24 @@ export async function investigateTask(
     plan.steps.some(
       (step) =>
         !toolNames.includes(step.tool as ToolName) ||
+        (!memoryEnabled &&
+          (step.tool === "recall_business_experience" ||
+            step.tool === "record_user_feedback")) ||
         !step.input ||
         typeof step.input !== "object",
     )
   ) {
-    plan = fallbackPlan(task);
+    plan = fallbackPlan(task, memoryEnabled);
     planned = { ...planned, plan };
   }
   let memoryUsed = false;
-  let memoryRecall: InvestigationResult["memoryRecall"] = "not_requested";
-  const ctx = toolContext(s, evidence, approvals, recall, (title, description) =>
+  let memoryRecall: InvestigationResult["memoryRecall"] = memoryEnabled
+    ? "not_requested"
+    : "disabled";
+  const effectiveRecall = memoryEnabled
+    ? recall
+    : async () => [];
+  const ctx = toolContext(s, evidence, approvals, effectiveRecall, (title, description) =>
     event("approval", `Approval needed: ${title}`, description),
   );
   const results: {
@@ -243,6 +267,11 @@ export async function investigateTask(
   const seen = new Set<string>();
   for (const [index, step] of plan.steps.slice(0, 8).entries()) {
     const name = step.tool as ToolName;
+    if (
+      !memoryEnabled &&
+      (name === "recall_business_experience" || name === "record_user_feedback")
+    )
+      continue;
     const key = `${name}:${JSON.stringify(step.input ?? {})}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -250,7 +279,7 @@ export async function investigateTask(
       const output: ToolOutput = await executeTool(name, step.input, ctx);
       results.push({ tool: name, summary: output.summary, data: output.data });
       for (const e of output.evidence ?? []) evidence.set(e.id, e);
-      if (output.memories?.length) {
+      if (memoryEnabled && output.memories?.length) {
         const known = new Set(memories.map((m) => m.id));
         for (const m of output.memories)
           if (!known.has(m.id)) {
@@ -301,7 +330,8 @@ export async function investigateTask(
     planTitle: plan.title,
     toolResults: results,
     evidence: evidenceList,
-    memories,
+    memories: memoryEnabled ? memories : [],
+    memoryEnabled,
   });
   const allowed = new Set([
     ...evidenceList.map((e) => e.id),
@@ -393,6 +423,7 @@ export async function investigateTask(
     latencyMs: Date.now() - started,
     modelCalls: planned.provider === "router" ? 1 : 2,
     memoryUsed,
+    memoryEnabled,
     memoryRecall,
   });
   return result;

@@ -1,20 +1,60 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   investigationResult,
   question,
   toolNames,
+  type AxiomArtifact,
+  type AxiomUiBlock,
   type Evidence,
   type InvestigationApproval,
   type InvestigationCard,
+  type MemoryActivityStep,
+  type MemoryAttribution,
   type MemoryUnit,
   type ToolName,
 } from "@marrai/contracts";
 import { tool, type ToolSet } from "ai";
 import type { Store } from "../db.ts";
 import { ApiError } from "../errors.ts";
-import { converse, type ConversationMessage } from "../providers/reasoning.ts";
+import {
+  converse,
+  type ConversationMessage,
+} from "../providers/reasoning.ts";
+import { configured } from "../providers/status.ts";
+import {
+  compactMemoriesForPrompt,
+  compactToolResultForModel,
+} from "../providers/token-budget.ts";
 import { executeTool, toolContext } from "./investigation.ts";
+import { groundedRecall } from "./strategy.ts";
 import { tools } from "./tools.ts";
+import {
+  buildGenerativeUi,
+  enrichMemories,
+  isConstraintMemory,
+  isOutcomeMemory,
+  isUnsuccessfulMemory,
+  type ToolRecord,
+} from "./ui-builder.ts";
+
+export interface AnswerOptions {
+  memoryEnabled?: boolean;
+  turnId?: string;
+  onMemoryActivity?: (step: MemoryActivityStep) => void;
+  recall?: (s: Store, query: string) => Promise<MemoryUnit[]>;
+}
+
+const MEMORY_TRIGGER_RE =
+  /\b(priorit|recommend|next|improv|strateg|competitor|visibilit|citation|audit|budget|constraint|memory|history|past|previous|remember|feedback|decision|brief|plan|action|declin|drop|gain|focus|where should|what should)\b/i;
+
+const MEMORY_ERROR_CODES = [
+  "not_configured",
+  "authentication_failed",
+  "quota_or_rate_limited",
+  "temporarily_unavailable",
+  "unsupported_capability",
+];
 
 export async function answerConversation(
   s: Store,
@@ -22,30 +62,177 @@ export async function answerConversation(
   onText: (delta: string) => void,
   queue: (task: string) => Promise<string>,
   provider = converse,
-  onProgress: (label: string) => void = () => {},
+  onProgress: (
+    label: string,
+    kind?: "tool" | "memory" | "rate_limit" | "thinking",
+  ) => void = () => {},
+  options: AnswerOptions = {},
 ) {
   const started = Date.now();
+  const memoryEnabled = options.memoryEnabled !== false;
   const evidence = new Map<string, Evidence>();
   const memories = new Map<string, MemoryUnit>();
   const approvals: InvestigationApproval[] = [];
   const cards: InvestigationCard[] = [];
-  const context = toolContext(s, evidence, approvals);
+  const toolRecords: ToolRecord[] = [];
+  const memoryActivity: MemoryActivityStep[] = [];
+
+  const emitMemoryStep = (
+    phase: MemoryActivityStep["phase"],
+    label: string,
+    status: MemoryActivityStep["status"],
+    detail?: string,
+    count?: number,
+  ) => {
+    const step: MemoryActivityStep = {
+      id: `mem-${memoryActivity.length + 1}-${randomUUID().slice(0, 8)}`,
+      phase,
+      label,
+      status,
+      at: new Date().toISOString(),
+      ...(detail ? { detail } : {}),
+      ...(count !== undefined ? { count } : {}),
+    };
+    memoryActivity.push(step);
+    options.onMemoryActivity?.(step);
+    return step;
+  };
+
+  const recallFn = options.recall ?? groundedRecall;
+  const effectiveRecall = memoryEnabled ? recallFn : async () => [];
+  const context = toolContext(s, evidence, approvals, effectiveRecall);
   const invoked = new Map<string, Promise<unknown>>();
   const labels: Record<ToolName, string> = {
-    get_brand_visibility: "Checking AI visibility",
-    compare_visibility_periods: "Comparing visibility over time",
-    analyze_competitors: "Reviewing competitors",
-    analyze_citation_sources: "Reviewing citation sources",
-    identify_citation_gaps: "Finding citation gaps",
-    get_keyword_performance: "Checking keyword performance",
-    get_site_audit: "Reading the latest site audit",
-    audit_competitor: "Preparing a competitor audit",
-    recall_business_experience: "Recalling business experience",
-    generate_action_plan: "Drafting an action plan",
-    record_user_feedback: "Recording your feedback",
+    get_brand_visibility: "Reviewing search visibility",
+    compare_visibility_periods: "Comparing visibility trends over time",
+    analyze_competitors: "Comparing competitor performance",
+    analyze_citation_sources: "Analyzing citation sources",
+    identify_citation_gaps: "Identifying citation and prompt gaps",
+    get_keyword_performance: "Checking organic keyword movement",
+    get_site_audit: "Reviewing latest technical site audit",
+    audit_competitor: "Preparing competitor audit request",
+    recall_business_experience: "Retrieving relevant business memories",
+    generate_action_plan: "Preparing prioritized recommendations",
+    record_user_feedback: "Preparing confirmed learning for retention",
   };
+
+  const latestQuestion = messages.at(-1)?.content ?? "";
+  let preRecalledContext = "";
+  let preRecallDone = false;
+
+  const recordRecallPhases = (units: MemoryUnit[], available: boolean) => {
+    if (!available) {
+      emitMemoryStep(
+        "unavailable",
+        "Project memory temporarily unavailable",
+        "unavailable",
+        "Answered from live workspace evidence without historical recall.",
+      );
+      return;
+    }
+    if (!units.length) {
+      emitMemoryStep(
+        "completed",
+        "Checked project memory — no prior records matched",
+        "completed",
+        undefined,
+        0,
+      );
+      return;
+    }
+    const outcomes = units.filter((u) => isOutcomeMemory(u.category, u.text));
+    const preferences = units.filter((u) =>
+      isConstraintMemory(u.category, u.text),
+    );
+    const unsuccessful = units.filter((u) => isUnsuccessfulMemory(u.text));
+
+    if (outcomes.length) {
+      emitMemoryStep(
+        "reviewing_outcomes",
+        "Reviewing previous optimization outcomes",
+        "completed",
+        `${outcomes.length} historical outcome${outcomes.length === 1 ? "" : "s"} found`,
+        outcomes.length,
+      );
+    }
+    if (preferences.length) {
+      emitMemoryStep(
+        "checking_preferences",
+        "Checking confirmed preferences & constraints",
+        "completed",
+        `${preferences.length} confirmed constraint${preferences.length === 1 ? "" : "s"}`,
+        preferences.length,
+      );
+    }
+    if (unsuccessful.length) {
+      emitMemoryStep(
+        "identifying_unsuccessful",
+        "Identifying previously unsuccessful strategies",
+        "completed",
+        `${unsuccessful.length} past tactic${unsuccessful.length === 1 ? "" : "s"} flagged to avoid`,
+        unsuccessful.length,
+      );
+    }
+    emitMemoryStep(
+      "applying_context",
+      "Applying historical context",
+      "completed",
+      `${units.length} verified ${units.length === 1 ? "memory" : "memories"} active for this response`,
+      units.length,
+    );
+  };
+
+  if (!memoryEnabled) {
+    emitMemoryStep(
+      "disabled",
+      "Persistent memory disabled for this turn",
+      "skipped",
+      "Answering from current conversation and workspace data only.",
+      0,
+    );
+  } else if (
+    (options.recall || configured.hindsight) &&
+    MEMORY_TRIGGER_RE.test(latestQuestion)
+  ) {
+    preRecallDone = true;
+    onProgress("Retrieving relevant business memories", "memory");
+    emitMemoryStep(
+      "retrieving",
+      "Retrieving relevant business memories",
+      "running",
+    );
+    try {
+      const units = await recallFn(s, latestQuestion.slice(0, 500));
+      for (const unit of units) memories.set(unit.id, unit);
+      recordRecallPhases(units, true);
+      if (units.length) {
+        const compacted = compactMemoriesForPrompt(units, 850);
+        preRecalledContext = compacted
+          .map(
+            (u, i) =>
+              `[M${i + 1} · ${u.category.replaceAll("_", " ")}${u.at ? ` · ${u.at.slice(0, 10)}` : ""}] ${u.text}`,
+          )
+          .join("\n");
+      }
+    } catch (error) {
+      if (error instanceof ApiError && MEMORY_ERROR_CODES.includes(error.code)) {
+        recordRecallPhases([], false);
+      } else {
+        recordRecallPhases([], false);
+      }
+    }
+  }
+
+  const permittedTools = memoryEnabled
+    ? toolNames
+    : toolNames.filter(
+        (name) =>
+          name !== "recall_business_experience" &&
+          name !== "record_user_feedback",
+      );
+
   const available: ToolSet = {};
-  for (const name of toolNames) {
+  for (const name of permittedTools) {
     available[name] = tool({
       description: tools[name].description,
       inputSchema: tools[name].input,
@@ -59,11 +246,51 @@ export async function answerConversation(
       },
     });
   }
+
   async function run(name: ToolName, input: unknown) {
     if (invoked.size >= 8) return { error: "Inline tool limit reached." };
-    onProgress(labels[name]);
+    if (
+      !memoryEnabled &&
+      (name === "recall_business_experience" || name === "record_user_feedback")
+    ) {
+      return {
+        error: "Persistent memory is disabled for this turn.",
+      };
+    }
+
+    // Avoid a redundant Hindsight round-trip if real recall already ran for this turn.
+    if (name === "recall_business_experience" && preRecallDone) {
+      const units = [...memories.values()];
+      return compactToolResultForModel(name, {
+        summary: units.length
+          ? `Already retrieved ${units.length} relevant business memories for this turn.`
+          : "Checked project memory; no matching historical records were found.",
+        data: { available: true, count: units.length },
+        memories: units,
+      });
+    }
+
+    const kind =
+      name === "recall_business_experience" || name === "record_user_feedback"
+        ? "memory"
+        : "tool";
+    onProgress(labels[name], kind);
+
+    if (name === "recall_business_experience") {
+      emitMemoryStep(
+        "retrieving",
+        "Retrieving relevant business memories",
+        "running",
+      );
+    }
+
     try {
       const result = await executeTool(name, input, context);
+      toolRecords.push({
+        tool: name,
+        summary: result.summary,
+        data: result.data,
+      });
       for (const source of result.evidence ?? [])
         evidence.set(source.id, source);
       for (const memory of result.memories ?? [])
@@ -75,12 +302,29 @@ export async function answerConversation(
             : card,
         );
       }
-      return {
+      if (name === "recall_business_experience") {
+        recordRecallPhases(
+          result.memories ?? [],
+          result.data.available !== false,
+        );
+      }
+      if (name === "record_user_feedback") {
+        emitMemoryStep(
+          "saving_learning",
+          "Prepared confirmed learning for retention",
+          "completed",
+          "Awaiting your approval below before saving to Hindsight memory.",
+        );
+      }
+      return compactToolResultForModel(name, {
         summary: result.summary,
         data: result.data,
         memories: result.memories,
-      };
+      });
     } catch (error) {
+      if (name === "recall_business_experience") {
+        recordRecallPhases([], false);
+      }
       return {
         error:
           error instanceof ApiError
@@ -89,6 +333,7 @@ export async function answerConversation(
       };
     }
   }
+
   let job: Promise<string> | undefined;
   let queued = false;
   available.start_investigation = tool({
@@ -100,7 +345,7 @@ export async function answerConversation(
       ),
     }),
     execute: async ({ task }) => {
-      onProgress("Starting a deeper analysis in the background");
+      onProgress("Starting a deeper analysis in the background", "tool");
       job ??= queue(task);
       try {
         const investigationId = await job;
@@ -116,25 +361,53 @@ export async function answerConversation(
       }
     },
   });
+
   let answer = "";
   const metadata = await provider({
     domain: s.project.domain,
     profile: s.project.profile,
     messages,
     tools: available,
+    memoryEnabled,
+    recalledContext: preRecalledContext || undefined,
     onProgress,
     onText(delta) {
       answer += delta;
       onText(delta);
     },
   });
+
   if (!answer.trim() && !queued && !cards.length)
     throw new ApiError(
       502,
       "empty_response",
       "Axiom returned an empty response. Try again.",
     );
-  const task = messages.at(-1)!.content;
+
+  // Resolve real source record titles for attributed Hindsight memories.
+  const sourceTitles = new Map<string, string>();
+  const memoryList = [...memories.values()].slice(0, 12);
+  if (memoryList.length) {
+    const sourceIds = [...new Set(memoryList.map((m) => m.sourceId))];
+    for (const ev of evidence.values()) sourceTitles.set(ev.id, ev.title);
+    try {
+      const rows = await s.db.query<{ id: string; title: string }>(
+        "select id,title from marrai.records where project_id=$1 and id=any($2::uuid[])",
+        [s.project.id, sourceIds],
+      );
+      for (const r of rows.rows) {
+        if (r.id && r.title) sourceTitles.set(r.id, r.title);
+      }
+    } catch {
+      // Minimal test stores may not implement this lookup; fallback titles apply cleanly.
+    }
+  }
+
+  const attributedMemories: MemoryAttribution[] = memoryEnabled
+    ? enrichMemories(memoryList, answer, sourceTitles)
+    : [];
+
+  const task = latestQuestion;
   const artifact =
     cards.length || evidence.size || memories.size || approvals.length
       ? investigationResult.parse({
@@ -145,46 +418,91 @@ export async function answerConversation(
           cards: cards.slice(0, 24),
           events: [],
           evidence: [...evidence.values()].slice(0, 40),
-          memories: [...memories.values()].slice(0, 20),
+          memories: memoryEnabled ? [...memories.values()].slice(0, 20) : [],
           approvals,
-          followUps: followUps(evidence, memories, cards),
+          followUps: followUps(evidence, memories, cards, memoryEnabled),
           layout: { order: [], collapsed: [], pinned: [] },
           ...metadata,
           latencyMs: Date.now() - started,
           modelCalls: 1,
-          memoryUsed: memories.size > 0,
+          memoryUsed: memoryEnabled && memories.size > 0,
+          memoryEnabled,
+          memoryRecall: !memoryEnabled
+            ? "disabled"
+            : memories.size > 0
+              ? "retrieved"
+              : preRecallDone
+                ? "no_matches"
+                : "not_requested",
         })
       : undefined;
+
+  const generatedUi = buildGenerativeUi({
+    question: task,
+    answer,
+    domain: s.project.domain,
+    cards,
+    toolRecords,
+    evidence: [...evidence.values()],
+    memories: attributedMemories,
+    approvals,
+    turnId: options.turnId,
+  });
+
   return {
     answer,
     artifact,
-    suggestedFollowUps: artifact ? artifact.followUps : generalFollowUps(answer),
+    memoryEnabled,
+    memoryActivity,
+    memories: attributedMemories,
+    uiBlocks: generatedUi.blocks as AxiomUiBlock[],
+    artifacts: generatedUi.artifacts as AxiomArtifact[],
+    latencyMs: Date.now() - started,
+    evidenceCount: evidence.size,
+    suggestedFollowUps: artifact
+      ? artifact.followUps
+      : generalFollowUps(answer, memoryEnabled),
   };
 }
 
-function generalFollowUps(answer: string) {
-  return /how|what|why|explain|example|mean/i.test(answer)
-    ? ["How does this apply to our workspace?", "Can you give a concrete example?"]
-    : ["What should we look at next?"];
+function generalFollowUps(answer: string, memoryEnabled: boolean) {
+  if (/how|what|why|explain|example|mean/i.test(answer)) {
+    return [
+      "How does this apply to our AI search visibility?",
+      "Which improvements should we prioritize next?",
+    ];
+  }
+  return memoryEnabled
+    ? [
+        "Which AI search visibility improvements should we prioritize?",
+        "Show our competitor performance and citation gaps",
+      ]
+    : [
+        "Which AI search visibility improvements should we prioritize?",
+        "Compare our visibility against tracked competitors",
+      ];
 }
 
 function followUps(
   evidence: Map<string, Evidence>,
   memories: Map<string, MemoryUnit>,
   cards: InvestigationCard[],
+  memoryEnabled: boolean,
 ) {
   const suggestions: string[] = [];
   const kinds = new Set([...evidence.values()].map((e) => e.kind));
   const cardKinds = new Set(cards.map((card) => card.kind));
   if (cardKinds.has("approval"))
     suggestions.push("What decisions are still waiting for confirmation?");
-  if (kinds.has("visibility"))
-    suggestions.push("Which competitors gained citation share?");
+  if (kinds.has("visibility") || kinds.has("visibility_snapshot"))
+    suggestions.push("Which competitors are beating us on citations?");
   if (kinds.has("scan"))
     suggestions.push("Which site issues should we fix first?");
   if (kinds.has("keywords"))
     suggestions.push("Which keywords are closest to ranking higher?");
-  if (memories.size) suggestions.push("Which recalled decisions matter most here?");
-  suggestions.push("What should we investigate next?");
+  if (memoryEnabled && memories.size)
+    suggestions.push("Show a timeline of our past decisions and constraints");
+  if (!suggestions.length)
+    suggestions.push("Turn this into a prioritized 30-day action plan");
   return [...new Set(suggestions)].slice(0, 3);
 }

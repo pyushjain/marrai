@@ -25,9 +25,15 @@ export const handlers: Record<string, Handler> = {
   },
   strategy: async (s, p) => investigate(s, question.parse(p.task)),
   investigation: async (s, p) =>
-    investigateTask(s, question.parse(p.task), undefined, undefined,
+    investigateTask(
+      s,
+      question.parse(p.task),
+      undefined,
+      undefined,
       typeof p.parentId === "string" ? p.parentId : undefined,
-      z.array(conversationMessage).optional().parse(p.transcript)),
+      z.array(conversationMessage).optional().parse(p.transcript),
+      p.memoryEnabled !== false,
+    ),
 };
 type Job = {
   id: string;

@@ -1,12 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { PassThrough } from "node:stream";
 import { z } from "zod";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type {
+  AxiomArtifact,
   AxiomEvent,
   AxiomThread,
   AxiomTurn,
+  AxiomUiBlock,
+  ComparisonArm,
   Entry,
   InvestigationResult,
+  MemoryActivityStep,
+  MemoryAttribution,
+  TurnComparison,
 } from "@marrai/contracts";
 import type { Store } from "../db.ts";
 import { ApiError } from "../errors.ts";
@@ -15,6 +22,10 @@ import type { Scope } from "../routes.ts";
 import { answerConversation } from "./conversation.ts";
 import { investigationView } from "./investigation-view.ts";
 import { keyOf } from "./routes.ts";
+import {
+  buildComparisonDiff,
+  generateConversationTitle,
+} from "./ui-builder.ts";
 
 const threadSchema = z.union([z.literal("main"), z.uuid()]);
 const path = "/v1/projects/:org/conversations";
@@ -23,17 +34,42 @@ const turnParams = z.object({ thread: threadSchema, turnId: z.uuid() });
 const message = z.strictObject({
   question: z.string().trim().min(1).max(1000),
   parentId: z.uuid().optional(),
+  memoryEnabled: z.boolean().optional(),
+  artifactContext: z
+    .strictObject({
+      title: z.string().trim().min(1).max(200),
+      summary: z.string().trim().max(500).optional(),
+    })
+    .optional(),
+});
+const retryBody = z.strictObject({
+  memoryEnabled: z.boolean().optional(),
+});
+const regenerateBody = z.strictObject({
+  memoryEnabled: z.boolean().optional(),
+});
+const feedbackBody = z.strictObject({
+  feedback: z.enum(["up", "down"]).nullable(),
 });
 const patch = z.strictObject({
   title: z.string().trim().min(1).max(160).optional(),
   saved: z.boolean().optional(),
 });
 const listQuery = z.object({ query: z.string().trim().max(200).optional() });
+
 type TurnBody = Pick<AxiomTurn, "question" | "answer" | "error"> & {
   thread: string;
   investigationIds: string[];
   parentId?: string;
+  memoryEnabled?: boolean;
+  memoryActivity?: MemoryActivityStep[];
+  memories?: MemoryAttribution[];
+  uiBlocks?: AxiomUiBlock[];
+  artifacts?: AxiomArtifact[];
+  comparison?: TurnComparison;
+  feedback?: "up" | "down";
   suggestedFollowUps?: string[];
+  artifactContext?: { title: string; summary?: string };
 };
 type TurnRow = Entry<TurnBody> & { dedupe?: string };
 type ThreadRow = AxiomThread & { saved: boolean; updatedAt: string };
@@ -46,6 +82,52 @@ async function history(s: Store, thread: string, lock = false) {
       [s.project.id, thread],
     )
   ).rows;
+}
+
+function attachInvestigationToBlocks(
+  blocks: AxiomUiBlock[] | undefined,
+  investigations: Entry[],
+): AxiomUiBlock[] | undefined {
+  if (!blocks?.length) return blocks;
+  const approvalsById = new Map<
+    string,
+    {
+      investigationId: string;
+      status: "pending" | "approved" | "rejected";
+      decidedAt?: string;
+      resultId?: string;
+    }
+  >();
+  for (const inv of investigations) {
+    const list = Array.isArray(inv.body.approvals)
+      ? (inv.body.approvals as {
+          id: string;
+          status: "pending" | "approved" | "rejected";
+          decidedAt?: string;
+          resultId?: string;
+        }[])
+      : [];
+    for (const a of list) {
+      approvalsById.set(a.id, {
+        investigationId: inv.id,
+        status: a.status,
+        decidedAt: a.decidedAt,
+        resultId: a.resultId,
+      });
+    }
+  }
+  return blocks.map((block) => {
+    if (block.type !== "approval_request") return block;
+    const live = approvalsById.get(block.approvalId);
+    if (!live) return block;
+    return {
+      ...block,
+      investigationId: live.investigationId,
+      status: live.status,
+      ...(live.decidedAt ? { decidedAt: live.decidedAt } : {}),
+      ...(live.resultId ? { resultId: live.resultId } : {}),
+    };
+  });
 }
 
 async function renderTurns(s: Store, rows: TurnRow[]): Promise<AxiomTurn[]> {
@@ -65,12 +147,10 @@ async function renderTurns(s: Store, rows: TurnRow[]): Promise<AxiomTurn[]> {
     const expired =
       status === "running" &&
       Date.now() - new Date(observed_at).getTime() > 120_000;
-    const investigations = body.investigationIds.flatMap(
-      (id) => byId.get(id) ?? [],
-    );
+    const invs = body.investigationIds.flatMap((iid) => byId.get(iid) ?? []);
     const suggestedFollowUps =
       body.suggestedFollowUps ??
-      investigations
+      invs
         .flatMap((entry) =>
           Array.isArray(entry.body.followUps) ? entry.body.followUps : [],
         )
@@ -81,7 +161,18 @@ async function renderTurns(s: Store, rows: TurnRow[]): Promise<AxiomTurn[]> {
       answer: body.answer,
       status: expired ? "failed" : (status as AxiomTurn["status"]),
       error: expired ? "The response was interrupted." : body.error,
-      investigations,
+      memoryEnabled: body.memoryEnabled ?? true,
+      ...(body.memoryActivity?.length
+        ? { memoryActivity: body.memoryActivity }
+        : {}),
+      ...(body.memories?.length ? { memories: body.memories } : {}),
+      ...(body.uiBlocks?.length
+        ? { uiBlocks: attachInvestigationToBlocks(body.uiBlocks, invs) }
+        : {}),
+      ...(body.artifacts?.length ? { artifacts: body.artifacts } : {}),
+      ...(body.comparison ? { comparison: body.comparison } : {}),
+      ...(body.feedback ? { feedback: body.feedback } : {}),
+      investigations: invs,
       suggestedFollowUps: [...new Set(suggestedFollowUps)].slice(0, 3),
       createdAt: new Date(observed_at).toISOString(),
     };
@@ -89,11 +180,58 @@ async function renderTurns(s: Store, rows: TurnRow[]): Promise<AxiomTurn[]> {
 }
 
 function titleOf(question: string) {
-  const clean = question.replace(/\s+/g, " ").trim();
-  return (clean.length > 80 ? clean.slice(0, 77).trimEnd() + "…" : clean).slice(
-    0,
-    160,
-  );
+  return generateConversationTitle(question).slice(0, 160);
+}
+
+async function buildMessages(
+  s: Store,
+  prior: TurnRow[],
+  questionText: string,
+  parentId?: string,
+  artifactContext?: { title: string; summary?: string },
+) {
+  const parent = parentId
+    ? await s.get<InvestigationResult>("investigation", parentId)
+    : undefined;
+  const priorTurns = await renderTurns(s, prior);
+  const messages = priorTurns.flatMap((turn) => [
+    { role: "user" as const, content: turn.question },
+    {
+      role: "assistant" as const,
+      content:
+        [
+          turn.answer,
+          ...turn.investigations.map((entry) =>
+            JSON.stringify({
+              title: entry.title,
+              status: entry.status,
+              summary:
+                typeof entry.body.summary === "string"
+                  ? entry.body.summary.slice(0, 400)
+                  : undefined,
+            }),
+          ),
+        ]
+          .filter(Boolean)
+          .join("\n") ||
+        (turn.status === "failed"
+          ? "The response failed."
+          : "The response is pending."),
+    },
+  ]);
+  if (parent)
+    messages.unshift(
+      { role: "user", content: parent.body.task ?? parent.title },
+      {
+        role: "assistant",
+        content: parent.body.summary ?? `Analysis status: ${parent.status}`,
+      },
+    );
+  const promptQuestion = artifactContext
+    ? `[Regarding artifact "${artifactContext.title}"${artifactContext.summary ? `: ${artifactContext.summary}` : ""}]\n${questionText}`
+    : questionText;
+  messages.push({ role: "user", content: promptQuestion });
+  return messages;
 }
 
 export function conversationRoutes(
@@ -125,16 +263,22 @@ export function conversationRoutes(
       )
     ).rows;
   });
+
   app.get(path + "/:thread", async (r) => {
     const s = await scope(r);
     return renderTurns(s, await history(s, params.parse(r.params).thread));
   });
+
   app.patch(path + "/:thread", async (r) => {
     const s = await scope(r);
     const { thread } = params.parse(r.params);
     const input = patch.parse(r.body);
     if (input.title === undefined && input.saved === undefined)
-      throw new ApiError(400, "invalid_request", "Provide a title or saved flag.");
+      throw new ApiError(
+        400,
+        "invalid_request",
+        "Provide a title or saved flag.",
+      );
     const row = (
       await s.db.query<ThreadRow>(
         `update marrai.conversations set
@@ -148,6 +292,7 @@ export function conversationRoutes(
       throw new ApiError(404, "not_found", "Conversation not found.");
     return row;
   });
+
   app.delete(path + "/:thread", async (r) => {
     const s = await scope(r);
     const { thread } = params.parse(r.params);
@@ -163,11 +308,14 @@ export function conversationRoutes(
     });
     return { deleted: true };
   });
+
   app.post(path + "/:thread/messages", async (r, reply) => {
     const s = await scope(r);
     const { thread } = params.parse(r.params);
     const input = message.parse(r.body);
+    const memoryEnabled = input.memoryEnabled !== false;
     const key = keyOf(r);
+    const generatedTitle = titleOf(input.question);
     const { row, prior, duplicate } = await s.atomic(async (tx) => {
       await tx.db.query(
         "select pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -196,8 +344,12 @@ export function conversationRoutes(
         thread,
         question: input.question,
         answer: "",
+        memoryEnabled,
         investigationIds: [],
         parentId,
+        ...(input.artifactContext
+          ? { artifactContext: input.artifactContext }
+          : {}),
       };
       const row = (await tx.add({
         kind: "axiom_turn",
@@ -210,24 +362,17 @@ export function conversationRoutes(
         `insert into marrai.conversations(project_id,id,title)
          values($1,$2,$3)
          on conflict(project_id,id) do update set updated_at=now()`,
-        [tx.project.id, thread, titleOf(input.question)],
+        [tx.project.id, thread, generatedTitle],
       );
       return { row, prior, duplicate: false };
     });
-    await streamTurn(
-      r,
-      reply,
-      s,
-      row,
-      prior,
-      input.question,
-      duplicate,
-      answer,
-    );
+    await streamTurn(r, reply, s, row, prior, input.question, duplicate, answer);
   });
+
   app.post(path + "/:thread/turns/:turnId/retry", async (r, reply) => {
     const s = await scope(r);
     const { thread, turnId } = turnParams.parse(r.params);
+    const input = retryBody.parse(r.body ?? {});
     const { row, prior } = await s.atomic(async (tx) => {
       await tx.db.query(
         "select pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -236,9 +381,17 @@ export function conversationRoutes(
       const rows = await history(tx, thread, true);
       const existing = rows.find((row) => row.id === turnId);
       if (!existing)
-        throw new ApiError(404, "not_found", "Turn not found in this conversation.");
+        throw new ApiError(
+          404,
+          "not_found",
+          "Turn not found in this conversation.",
+        );
       if (existing.status !== "failed")
-        throw new ApiError(409, "turn_not_failed", "Only failed responses can be retried.");
+        throw new ApiError(
+          409,
+          "turn_not_failed",
+          "Only failed responses can be retried.",
+        );
       if (
         rows.some(
           (row) =>
@@ -247,11 +400,18 @@ export function conversationRoutes(
             Date.now() - new Date(row.observed_at).getTime() <= 120_000,
         )
       )
-        throw new ApiError(409, "turn_running", "Axiom is still responding in this conversation.");
+        throw new ApiError(
+          409,
+          "turn_running",
+          "Axiom is still responding in this conversation.",
+        );
+      const memoryEnabled =
+        input.memoryEnabled ?? existing.body.memoryEnabled ?? true;
       const body: TurnBody = {
         thread,
         question: existing.body.question,
         answer: "",
+        memoryEnabled,
         investigationIds: [],
         ...(existing.body.parentId ? { parentId: existing.body.parentId } : {}),
       };
@@ -270,12 +430,256 @@ export function conversationRoutes(
          on conflict(project_id,id) do update set updated_at=now()`,
         [tx.project.id, thread, titleOf(existing.body.question)],
       );
+      const index = rows.findIndex((row) => row.id === turnId);
       return {
-        row: { ...updated, body, status: "running", observed_at: new Date().toISOString() },
-        prior: rows.filter((row) => row.id !== turnId),
+        row: {
+          ...updated,
+          body,
+          status: "running",
+          observed_at: new Date().toISOString(),
+        },
+        prior: rows.slice(0, index),
       };
     });
     await streamTurn(r, reply, s, row, prior, row.body.question, false, answer);
+  });
+
+  app.post(path + "/:thread/turns/:turnId/regenerate", async (r, reply) => {
+    const s = await scope(r);
+    const { thread, turnId } = turnParams.parse(r.params);
+    const input = regenerateBody.parse(r.body ?? {});
+    const { row, prior } = await s.atomic(async (tx) => {
+      await tx.db.query(
+        "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [`${s.project.id}:${thread}`],
+      );
+      const rows = await history(tx, thread, true);
+      const index = rows.findIndex((row) => row.id === turnId);
+      const existing = rows[index];
+      if (!existing)
+        throw new ApiError(
+          404,
+          "not_found",
+          "Turn not found in this conversation.",
+        );
+      if (
+        rows.some(
+          (row) =>
+            row.status === "running" &&
+            Date.now() - new Date(row.observed_at).getTime() <= 120_000,
+        )
+      )
+        throw new ApiError(
+          409,
+          "turn_running",
+          "Axiom is still responding in this conversation.",
+        );
+      const memoryEnabled =
+        input.memoryEnabled ?? existing.body.memoryEnabled ?? true;
+      const body: TurnBody = {
+        thread,
+        question: existing.body.question,
+        answer: "",
+        memoryEnabled,
+        investigationIds: [],
+        ...(existing.body.parentId ? { parentId: existing.body.parentId } : {}),
+        ...(existing.body.comparison
+          ? { comparison: existing.body.comparison }
+          : {}),
+      };
+      const updated = (
+        await tx.db.query<TurnRow>(
+          `update marrai.records
+           set status='running',body=$3,observed_at=now()
+           where project_id=$1 and id=$2 and kind='axiom_turn'
+           returning *`,
+          [tx.project.id, turnId, body],
+        )
+      ).rows[0];
+      return {
+        row: {
+          ...updated,
+          body,
+          status: "running",
+          observed_at: new Date().toISOString(),
+        },
+        prior: rows.slice(0, index),
+      };
+    });
+    await streamTurn(r, reply, s, row, prior, row.body.question, false, answer);
+  });
+
+  app.post(path + "/:thread/turns/:turnId/compare", async (r, reply) => {
+    const s = await scope(r);
+    const { thread, turnId } = turnParams.parse(r.params);
+    const rows = await history(s, thread);
+    const index = rows.findIndex((row) => row.id === turnId);
+    const existing = rows[index];
+    if (!existing)
+      throw new ApiError(
+        404,
+        "not_found",
+        "Turn not found in this conversation.",
+      );
+    if (existing.status !== "completed")
+      throw new ApiError(
+        409,
+        "turn_not_completed",
+        "Wait for the response to finish before comparing memory modes.",
+      );
+
+    const prior = rows.slice(0, index);
+    const baseMemoryEnabled = existing.body.memoryEnabled !== false;
+    const oppositeMemoryEnabled = !baseMemoryEnabled;
+    const stream = new PassThrough();
+    const emit = (event: AxiomEvent) =>
+      stream.write(JSON.stringify(event) + "\n");
+
+    const comparisonId = randomUUID();
+    const baseArm: ComparisonArm = {
+      answer: existing.body.answer,
+      memoryEnabled: baseMemoryEnabled,
+      latencyMs: 0,
+      evidenceCount: existing.body.uiBlocks?.length ?? 0,
+      memoriesUsed: baseMemoryEnabled ? (existing.body.memories?.length ?? 0) : 0,
+      ...(baseMemoryEnabled && existing.body.memories?.length
+        ? { memories: existing.body.memories }
+        : {}),
+      ...(existing.body.uiBlocks?.length
+        ? { uiBlocks: existing.body.uiBlocks }
+        : {}),
+      ...(existing.body.memoryActivity?.length
+        ? { memoryActivity: existing.body.memoryActivity }
+        : {}),
+    };
+
+    const runningComparison: TurnComparison = {
+      id: comparisonId,
+      question: existing.body.question,
+      createdAt: new Date().toISOString(),
+      status: "running",
+      ...(baseMemoryEnabled
+        ? { withMemory: baseArm }
+        : { withoutMemory: baseArm }),
+    };
+    emit({ type: "comparison", turnId, comparison: runningComparison });
+
+    void (async () => {
+      let body = existing.body;
+      try {
+        const messages = await buildMessages(
+          s,
+          prior,
+          existing.body.question,
+          existing.body.parentId,
+        );
+        emit({
+          type: "progress",
+          label: oppositeMemoryEnabled
+            ? "Generating comparison with Hindsight memory ON"
+            : "Generating stateless baseline with memory OFF",
+          kind: oppositeMemoryEnabled ? "memory" : "thinking",
+        });
+
+        const oppositeResult = await answer(
+          s,
+          messages,
+          () => {},
+          async () => {
+            throw new ApiError(
+              400,
+              "compare_inline_only",
+              "Comparisons run inline without background jobs.",
+            );
+          },
+          undefined,
+          (label, kind) => emit({ type: "progress", label, kind }),
+          {
+            memoryEnabled: oppositeMemoryEnabled,
+            turnId: `${turnId}-compare`,
+            onMemoryActivity: (step) =>
+              emit({ type: "memory_activity", step }),
+          },
+        );
+
+        const oppositeArm: ComparisonArm = {
+          answer: oppositeResult.answer,
+          memoryEnabled: oppositeMemoryEnabled,
+          latencyMs: oppositeResult.latencyMs ?? 0,
+          evidenceCount: oppositeResult.evidenceCount ?? 0,
+          memoriesUsed: oppositeMemoryEnabled
+            ? (oppositeResult.memories?.length ?? 0)
+            : 0,
+          ...(oppositeMemoryEnabled && oppositeResult.memories?.length
+            ? { memories: oppositeResult.memories }
+            : {}),
+          ...(oppositeResult.uiBlocks?.length
+            ? { uiBlocks: oppositeResult.uiBlocks }
+            : {}),
+          ...(oppositeResult.memoryActivity?.length
+            ? { memoryActivity: oppositeResult.memoryActivity }
+            : {}),
+        };
+
+        const withoutMemory = baseMemoryEnabled ? oppositeArm : baseArm;
+        const withMemory = baseMemoryEnabled ? baseArm : oppositeArm;
+        const diff = buildComparisonDiff(withoutMemory, withMemory);
+
+        const completed: TurnComparison = {
+          id: comparisonId,
+          question: existing.body.question,
+          createdAt: runningComparison.createdAt,
+          status: "completed",
+          withoutMemory,
+          withMemory,
+          diff,
+        };
+        body = { ...body, comparison: completed };
+        await s.update(existing.id, existing.status, body);
+        emit({ type: "comparison", turnId, comparison: completed });
+        const [turn] = await renderTurns(s, [{ ...existing, body }]);
+        emit({ type: "turn", turn });
+      } catch (error) {
+        const failed: TurnComparison = {
+          ...runningComparison,
+          status: "failed",
+          error:
+            error instanceof ApiError
+              ? error.message
+              : "Could not generate the comparison. Try again.",
+        };
+        body = { ...body, comparison: failed };
+        await s.update(existing.id, existing.status, body).catch(() => {});
+        emit({ type: "comparison", turnId, comparison: failed });
+      } finally {
+        stream.end();
+      }
+    })();
+
+    return reply
+      .header("Cache-Control", "no-store")
+      .type("application/x-ndjson")
+      .send(stream);
+  });
+
+  app.patch(path + "/:thread/turns/:turnId/feedback", async (r) => {
+    const s = await scope(r);
+    const { thread, turnId } = turnParams.parse(r.params);
+    const input = feedbackBody.parse(r.body);
+    const rows = await history(s, thread);
+    const existing = rows.find((row) => row.id === turnId);
+    if (!existing)
+      throw new ApiError(
+        404,
+        "not_found",
+        "Turn not found in this conversation.",
+      );
+    const nextBody: TurnBody = { ...existing.body };
+    if (input.feedback) nextBody.feedback = input.feedback;
+    else delete nextBody.feedback;
+    await s.update(existing.id, existing.status, nextBody);
+    const [turn] = await renderTurns(s, [{ ...existing, body: nextBody }]);
+    return turn;
   });
 }
 
@@ -299,7 +703,10 @@ async function streamTurn(
     emit({ type: "turn", turn: current });
     void respond()
       .catch((err) => {
-        r.log.error({ err, turnId: row.id }, "Could not persist Axiom response");
+        r.log.error(
+          { err, turnId: row.id },
+          "Could not persist Axiom response",
+        );
         emit({
           type: "turn",
           turn: {
@@ -320,46 +727,15 @@ async function streamTurn(
     let body = row.body;
     let status: AxiomTurn["status"] = "completed";
     let streamed = "";
+    const memoryEnabled = body.memoryEnabled !== false;
     try {
-      const parent = body.parentId
-        ? await s.get<InvestigationResult>("investigation", body.parentId)
-        : undefined;
-      const priorTurns = await renderTurns(s, prior);
-      const messages = priorTurns.flatMap((turn) => [
-        { role: "user" as const, content: turn.question },
-        {
-          role: "assistant" as const,
-          content:
-            [
-              turn.answer,
-              ...turn.investigations.map((entry) =>
-                JSON.stringify({
-                  title: entry.title,
-                  status: entry.status,
-                  summary: entry.body.summary,
-                  evidence: entry.body.evidence,
-                  memories: entry.body.memories,
-                  approvals: entry.body.approvals,
-                  error: entry.body.error,
-                }),
-              ),
-            ]
-              .filter(Boolean)
-              .join("\n") ||
-            (turn.status === "failed"
-              ? "The response failed."
-              : "The response is pending."),
-        },
-      ]);
-      if (parent)
-        messages.unshift(
-          { role: "user", content: parent.body.task ?? parent.title },
-          {
-            role: "assistant",
-            content: parent.body.summary ?? `Analysis status: ${parent.status}`,
-          },
-        );
-      messages.push({ role: "user", content: question });
+      const messages = await buildMessages(
+        s,
+        prior,
+        question,
+        body.parentId,
+        body.artifactContext,
+      );
       const result = await answer(
         s,
         messages,
@@ -373,14 +749,22 @@ async function streamTurn(
               tx,
               "investigation",
               task,
-              { task, transcript: messages },
+              {
+                task,
+                transcript: messages,
+                ...(memoryEnabled === false ? { memoryEnabled: false } : {}),
+              },
               row.id,
             );
             const next = {
               ...body,
               investigationIds: [...body.investigationIds, job.id],
             };
-            const saved = (await tx.update(row.id, "running", next)) as TurnRow;
+            const saved = (await tx.update(
+              row.id,
+              "running",
+              next,
+            )) as TurnRow;
             return { job, saved };
           });
           body = updated.saved.body;
@@ -389,14 +773,25 @@ async function streamTurn(
           return updated.job.id;
         },
         undefined,
-        (label) => emit({ type: "progress", label }),
+        (label, kind) => emit({ type: "progress", label, kind }),
+        {
+          memoryEnabled,
+          turnId: row.id,
+          onMemoryActivity: (step) => emit({ type: "memory_activity", step }),
+        },
       );
+
+      const artifact = result.artifact;
       body = {
         ...body,
         answer: result.answer,
+        memoryEnabled,
+        memoryActivity: result.memoryActivity,
+        memories: result.memories,
+        uiBlocks: result.uiBlocks,
+        artifacts: result.artifacts,
         suggestedFollowUps: result.suggestedFollowUps,
       };
-      const artifact = result.artifact;
       if (artifact) {
         await s.atomic(async (tx) => {
           const saved = await tx.add({
@@ -405,13 +800,21 @@ async function streamTurn(
             body: artifact,
             provider: artifact.provider,
           });
+          const patchedBlocks = result.uiBlocks?.map((block) =>
+            block.type === "approval_request"
+              ? { ...block, investigationId: saved.id }
+              : block,
+          );
           body = {
             ...body,
+            ...(patchedBlocks ? { uiBlocks: patchedBlocks } : {}),
             investigationIds: [...body.investigationIds, saved.id],
           };
           await tx.update(row.id, status, body);
         });
-      } else await s.update(row.id, status, body);
+      } else {
+        await s.update(row.id, status, body);
+      }
       await s.db.query(
         "update marrai.conversations set updated_at=now() where project_id=$1 and id=$2",
         [s.project.id, row.body.thread],

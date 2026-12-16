@@ -72,6 +72,7 @@ export function investigationRoutes(app: FastifyInstance, scope: Scope) {
       .strictObject({
         task: question,
         parentId: z.uuid().optional(),
+        memoryEnabled: z.boolean().optional(),
       })
       .parse(r.body);
     if (body.parentId) {
@@ -79,9 +80,11 @@ export function investigationRoutes(app: FastifyInstance, scope: Scope) {
       if (parent.status !== "completed" || !Array.isArray(parent.body.cards))
         throw new ApiError(409, "not_ready", "Choose a completed investigation to follow up.");
     }
-    const payload = body.parentId
-      ? { task: body.task, parentId: body.parentId }
-      : { task: body.task };
+    const payload = {
+      task: body.task,
+      ...(body.parentId ? { parentId: body.parentId } : {}),
+      ...(body.memoryEnabled !== undefined ? { memoryEnabled: body.memoryEnabled } : {}),
+    };
     return submit(s, "investigation", body.task, payload, keyOf(r));
   });
   app.get(root + "/investigations", async (r) =>
