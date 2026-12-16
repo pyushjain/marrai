@@ -8,6 +8,8 @@ SEO teams can usually see a drop in citations. It is harder to answer *“What d
 
 ## The product
 
+For the hackathon's **signed-in Attio CRM workspace**, see [provisioning and the judge walkthrough](docs/ATTIO-STUDY.md). It uses the published visibility study and the normal Clerk workspace, with dated source records for the Strategist.
+
 With the frontend running, open [the read-only workspace preview](http://localhost:3000/demo) without signing in. Its fictional responses, memories and scripted comparison illustrate the interface. It never calls a model or accesses a project. Use the signed-in workspace for the live demonstration.
 
 | Workspace screen | What you can do |
