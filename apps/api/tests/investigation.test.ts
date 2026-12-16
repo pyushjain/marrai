@@ -168,6 +168,7 @@ test(
         { tool: "analyze_competitors", input: { days: 30 } },
         { tool: "get_site_audit", input: {} },
         { tool: "recall_business_experience", input: { query: "constraints" } },
+        { tool: "generate_action_plan", input: {} },
         { tool: "audit_competitor", input: { domain: "beta.test" } },
         { tool: "record_user_feedback", input: { feedback: "Prioritize the comparison page." } },
       ]);

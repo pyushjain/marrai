@@ -10,6 +10,7 @@ The repository root remains the Next.js/Vercel project. The API is a separate, a
    ```sh
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612150001_workspaces.sql
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612160001_visibility.sql
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612170001_conversations.sql
    pnpm db:backfill-visibility
    ```
 
@@ -24,6 +25,7 @@ export DATABASE_URL=postgres://postgres:local_development_only@localhost:5434/ma
 # After pg_isready reports ready:
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612150001_workspaces.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612160001_visibility.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612170001_conversations.sql
 ```
 
 ## 2 · Clerk and providers

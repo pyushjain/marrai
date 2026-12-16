@@ -1601,3 +1601,109 @@ ol.ax-highlights {
   border-radius: 12px;
   background: var(--card);
 }
+
+.ax-sidebar-tools {
+  display: grid;
+  gap: 6px;
+}
+.ax-topbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.ax-topbar-actions [data-slot="button"] {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.ax-saved-investigations {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.ax-inline-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ax-compare-banner {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--chart-1) 35%, var(--border));
+  background: var(--ax-tint);
+}
+.ax-arm-on {
+  border-color: color-mix(in srgb, var(--ax-series-own) 50%, var(--border));
+  background: color-mix(in srgb, var(--ax-series-own) 4%, var(--card));
+}
+.ax-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ax-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 550;
+  border: 1px solid var(--border);
+}
+.ax-pill-ok {
+  color: #0f6e4b;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+.ax-pill-warn {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+.ax-pill-bad {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.ax-pill-neutral {
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+.ax-bank-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 540px) {
+  .ax-bank-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ax-bank-stats > div {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: var(--card);
+}
+.ax-bank-stats span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--muted-foreground);
+}
+.ax-bank-stats strong {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ax-bank-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}

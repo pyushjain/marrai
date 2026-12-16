@@ -12,6 +12,7 @@ import {
   CircleAlert,
   Clock3,
   GitBranch,
+  GitCompareArrows,
   History,
   LoaderCircle,
   LockKeyhole,
@@ -23,6 +24,7 @@ import type {
   AxiomTurn,
   Entry,
   InvestigationSuggestion,
+  MemoryView,
   VisibilityAnalytics,
 } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
@@ -77,6 +79,7 @@ export function AxiomCommandCenter({
   investigations,
   suggestions,
   benchmarks,
+  memory,
   analytics,
   domain,
   workspace,
@@ -88,6 +91,7 @@ export function AxiomCommandCenter({
   investigations: Investigation[];
   suggestions: InvestigationSuggestion[];
   benchmarks: Benchmark[];
+  memory?: MemoryView;
   analytics?: VisibilityAnalytics;
   domain: string;
   workspace?: string;
@@ -114,6 +118,7 @@ export function AxiomCommandCenter({
         investigations,
         suggestions,
         benchmarks,
+        memory,
         analytics,
         domain,
         workspace,
@@ -135,6 +140,7 @@ function InvestigationDesk({
   investigations,
   suggestions,
   benchmarks,
+  memory,
   analytics,
   domain,
   workspace,
@@ -243,7 +249,10 @@ function InvestigationDesk({
     inspectorDock = useMedia("(min-width: 1200px)");
   const result = resultOf(selected),
     active = !!selected && isActive(selected);
-  const wide = view?.tab === "compare" || view?.tab === "focus";
+  const wide =
+    view?.tab === "compare" || view?.tab === "focus" || view?.tab === "bank";
+  const confirmedMemories =
+    memory?.events.filter((e) => e.status === "completed").length ?? 0;
   const inspectorRow =
     (turns
       .flatMap((t) => t.investigations)
@@ -523,6 +532,8 @@ function InvestigationDesk({
       thread={thread}
       {...{ select, workspace, domain, preparing }}
       compare={() => open({ tab: "compare" })}
+      openBank={memory ? () => open({ tab: "bank" }) : undefined}
+      memoryCount={confirmedMemories}
       rename={stream ? renameChat : undefined}
       save={stream ? saveChat : undefined}
       remove={stream ? deleteChat : undefined}
@@ -535,6 +546,7 @@ function InvestigationDesk({
     restore,
     fetchRecord,
     benchmarks,
+    memory,
     request,
     task: task || submitted,
     close,
@@ -551,7 +563,10 @@ function InvestigationDesk({
       aria-label="Axiom intelligence workspace"
     >
       {libraryDock && (
-        <aside className="ax-library" aria-label="Chat library">
+        <aside
+          className="ax-library"
+          aria-label={stream ? "Chat library" : "Investigation library"}
+        >
           {library}
         </aside>
       )}
@@ -560,8 +575,8 @@ function InvestigationDesk({
           <div className="ax-location">
             {!libraryDock && (
               <button
-                title="Chats"
-                aria-label="Chats"
+                title={stream ? "Chats" : "Investigation history"}
+                aria-label={stream ? "Chats" : "Investigation history"}
                 onClick={() => {
                   rememberFocus();
                   setHistory(true);
@@ -587,17 +602,37 @@ function InvestigationDesk({
                 </span>
               </>
             )}
-            {inspectorRow && (
-              <button
-                className="ax-inspect-toggle"
-                aria-label="Toggle investigation inspector"
-                title="Investigation inspector"
-                aria-expanded={docked || !!view}
-                onClick={() => (docked || view ? close() : open(defaultView))}
+            <div className="ax-topbar-actions">
+              {memory && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => open({ tab: "bank" })}
+                >
+                  <BrainCircuit size={13} /> Hindsight ({confirmedMemories})
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => open({ tab: "compare" })}
               >
-                <PanelRight size={16} />
-              </button>
-            )}
+                <GitCompareArrows size={13} /> Compare OFF / ON
+              </Button>
+              {inspectorRow && (
+                <button
+                  className="ax-inspect-toggle"
+                  aria-label="Toggle investigation inspector"
+                  title="Investigation inspector"
+                  aria-expanded={docked || !!view}
+                  onClick={() => (docked || view ? close() : open(defaultView))}
+                >
+                  <PanelRight size={16} />
+                </button>
+              )}
+            </div>
           </div>
           <h2>
             {selected?.title ??
@@ -901,8 +936,8 @@ function InvestigationDesk({
         <Drawer
           open
           close={() => setHistory(false)}
-          title="Chats"
-          description="Your conversations with Axiom"
+          title={stream ? "Chats" : "Investigation history"}
+          description={stream ? "Your conversations with Axiom" : "Saved and recent investigations"}
           side="left"
           restore={restore}
         >

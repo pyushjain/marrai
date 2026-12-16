@@ -90,7 +90,12 @@ export function Workspace({
         return { ...current, investigations: rows.some((r) => r.id === row.id) ? rows.map((r) => r.id === row.id ? row : r) : [row, ...rows] };
       });
     }
-    if (path.includes("/approvals/") || path.endsWith("/feedback")) void load().catch((e) => setError(e.message));
+    if (
+      path.includes("/approvals/") ||
+      path.endsWith("/feedback") ||
+      path.startsWith("/memory/")
+    )
+      void load().catch((e) => setError(e.message));
     return value;
   }, [api, load, root]);
   const axiomStream = useCallback<StreamApi>((path, payload, receive) =>
@@ -454,8 +459,9 @@ export function Dashboard({
                   initialTask={question}
                   investigations={s.investigations ?? []}
                   suggestions={s.investigationSuggestions ?? []}
-                   benchmarks={s.benchmarks}
-                   analytics={s.analytics}
+                  benchmarks={s.benchmarks}
+                  memory={s.memory}
+                  analytics={s.analytics}
                   domain={domain}
                   workspace={member?.organization ?? s.project.profile.brand}
                   request={axiomRequest}

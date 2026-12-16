@@ -16,9 +16,9 @@ export type Card<K extends InvestigationCard["kind"]> = Extract<
   { kind: K }
 >;
 export type InspectorView = {
-  tab: "evidence" | "memory" | "activity" | "approvals" | "focus" | "compare";
+  tab: "evidence" | "memory" | "activity" | "approvals" | "focus" | "compare" | "bank";
   id?: string;
-  via?: "evidence" | "memory" | "approvals" | "compare";
+  via?: "evidence" | "memory" | "approvals" | "compare" | "bank";
 };
 
 export const resultOf = (

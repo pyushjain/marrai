@@ -9,7 +9,7 @@ import {
   Layers3,
   ChevronRight,
 } from "lucide-react";
-import type { Entry } from "@marrai/contracts";
+import type { Entry, MemoryView } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import type { RequestApi } from "../client";
 import { recordLabel } from "../record-details";
@@ -17,6 +17,7 @@ import { Drawer } from "./drawer";
 import { CardRenderer, type CardContext } from "./card-renderer";
 import { ApprovalCard } from "./cards/decisions";
 import { MemoryPanel, MemorySignal } from "./memory-panel";
+import { MemoryBankPanel } from "./memory-bank-panel";
 import { MemoryComparison } from "./memory-comparison";
 import { RecordPreview } from "./record-preview";
 import {
@@ -104,6 +105,7 @@ export function InvestigationInspector({
   row,
   fetchRecord,
   benchmarks,
+  memory,
   request,
   task,
   docked = false,
@@ -116,6 +118,7 @@ export function InvestigationInspector({
   row?: Investigation;
   fetchRecord: (id: string) => Promise<Entry>;
   benchmarks: Benchmark[];
+  memory?: MemoryView;
   request?: RequestApi;
   task: string;
   docked?: boolean;
@@ -130,7 +133,9 @@ export function InvestigationInspector({
         : (card?.title ?? "Module detail")
       : view.tab === "compare"
         ? "Compare memory off / on"
-        : "Investigation inspector";
+        : view.tab === "bank"
+          ? "Hindsight memory bank"
+          : "Investigation inspector";
   const openSource = (id: string, via?: InspectorView["via"]) =>
     setView({ tab: "evidence", id, via });
   const selectedApprovals =
@@ -148,10 +153,10 @@ export function InvestigationInspector({
           onClick={() => setView({ tab: view.via! })}
         >
           <ArrowLeft /> Back to{" "}
-          {view.via === "compare" ? "comparison" : view.via}
+          {view.via === "compare" ? "comparison" : view.via === "bank" ? "memory bank" : view.via}
         </Button>
       )}
-      {result && view.tab !== "focus" && view.tab !== "compare" && (
+      {result && view.tab !== "focus" && view.tab !== "compare" && view.tab !== "bank" && (
         <nav className="ax-inspector-tabs" aria-label="Inspector views">
           {tabs.map(([id, label, Icon]) => (
             <button
@@ -174,6 +179,14 @@ export function InvestigationInspector({
             ((task) => request<Benchmark>("/benchmark", "POST", { task }))
           }
           source={(id) => openSource(id, "compare")}
+        />
+      )}
+      {view.tab === "bank" && (
+        <MemoryBankPanel
+          memory={memory}
+          request={request}
+          source={(id) => openSource(id, "bank")}
+          compare={() => setView({ tab: "compare", via: "bank" })}
         />
       )}
       {view.tab === "focus" && card && context && (
@@ -386,11 +399,13 @@ export function InvestigationInspector({
       description={
         view.tab === "compare"
           ? "Hindsight · Controlled comparison"
-          : view.tab === "focus"
-            ? "Investigation detail"
-            : "Evidence and context"
+          : view.tab === "bank"
+            ? "Hindsight · Retain, Recall & Reflect"
+            : view.tab === "focus"
+              ? "Investigation detail"
+              : "Evidence and context"
       }
-      wide={view.tab === "focus" || view.tab === "compare"}
+      wide={view.tab === "focus" || view.tab === "compare" || view.tab === "bank"}
       restore={restore}
     >
       {body}

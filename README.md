@@ -4,7 +4,7 @@
 
 SEO teams can usually see a drop in citations. It is harder to answer *“What did we already try, and what is worth our next four hours?”* Marrai joins timestamped search evidence with a project-specific Hindsight memory bank. Axiom recommends a next action and can use the team’s feedback in a later investigation.
 
-**HackwithHyderabad 4.0 · Marketing & Content · SEO & Citation Agent.** Start with the [judge walkthrough](docs/DEMO.md). Hindsight Cloud and GPT-5 Nano have been exercised against the configured services, and both Attio history jobs have confirmed cloud receipts. The live paired benchmark is pending. See [Axiom progress](PROGRESS.md) for the staged redesign.
+**HackwithHyderabad 4.0 · Marketing & Content · SEO & Citation Agent.** Start with the [judge walkthrough](docs/DEMO.md). Hindsight Cloud has been exercised against the configured service with confirmed Attio history receipts, and reasoning is configured for Groq (`GROQ_API_KEY`, `GROQ_MODEL`). The live paired benchmark is pending. See [Axiom progress](PROGRESS.md) for the staged redesign.
 
 ## The product
 
@@ -35,7 +35,7 @@ cp -n apps/api/.env.example apps/api/.env
 
 1. In `.env.local` set the Clerk publishable and secret keys; leave `NEXT_PUBLIC_API_BASE_URL=http://localhost:4000` for local use.
 2. In `apps/api/.env` set the **same** Clerk secret, `CLERK_ISSUER` (exact Clerk Frontend API origin in the token's `iss`), allowed `FRONTEND_ORIGINS`, and the Supabase Postgres **session pooler** `DATABASE_URL`. No browser Supabase key or PostgREST service-role key is needed.
-3. In that file set `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY` and an environment-specific `HINDSIGHT_BANK_PREFIX`. Set the reasoning provider and its **deployment name**, not a guessed public model ID. See [provider settings](docs/PROVIDERS.md).
+3. In that file set `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY` and an environment-specific `HINDSIGHT_BANK_PREFIX`. Set `GROQ_API_KEY` and `GROQ_MODEL` (for example `openai/gpt-oss-120b` or `qwen/qwen3-32b`). See [provider settings](docs/PROVIDERS.md).
 4. Apply each unapplied migration in order. For a **new development database**, run all three migrations below. For an existing database, apply only the migrations it is missing (the visibility backfill follows the visibility migration). The commands use the URL from the API env file without printing it:
 
 ```sh
