@@ -199,7 +199,11 @@ export interface InvestigationProvider {
   plan(input: InvestigationPlanInput): Promise<{
     plan: {
       title: string;
-      steps: { tool: string; input: Record<string, unknown>; purpose?: string }[];
+      steps: {
+        tool: string;
+        input: Record<string, unknown>;
+        purpose?: string;
+      }[];
     };
     provider: string;
     model: string;
@@ -263,6 +267,39 @@ const synthesisOutput = z.strictObject({
   followUps: z.array(z.string().trim().min(3).max(160)).max(5),
   evidenceRefs: z.array(z.string()).max(24),
 });
+const azurePlanOutput = z.strictObject({
+  title: z.string(),
+  steps: z.array(
+    z.strictObject({
+      tool: planOutput.shape.steps.element.shape.tool,
+      inputJson: z.string(),
+      purpose: z.string().nullable(),
+    }),
+  ),
+});
+
+const azureFindingOutput = z.strictObject({
+  title: z.string(),
+  detail: z.string(),
+  severity: z.enum(["high", "medium", "low"]),
+  evidenceRefs: z.array(z.string()),
+});
+
+const azureSynthesisOutput = z.strictObject({
+  summary: z.string(),
+  highlights: z.array(z.string()),
+  findings: z.array(azureFindingOutput),
+  brief: z
+    .strictObject({
+      targetPage: z.string(),
+      angle: z.string(),
+      outline: z.array(z.string()),
+      notes: z.string(),
+    })
+    .nullable(),
+  followUps: z.array(z.string()),
+  evidenceRefs: z.array(z.string()),
+});
 function modelFor(name: "azure" | "groq") {
   return name === "azure" ? c.AZURE_PRIMARY_DEPLOYMENT! : c.GROQ_MODEL!;
 }
@@ -290,18 +327,47 @@ async function runInvestigationPlan(
 ) {
   return call(name, "investigation_plan", async () => {
     const model = modelFor(name);
+
     const r = await generateText({
       model: modelClient(name, model),
-      system: planSystem,
+
+      system: `${planSystem}
+
+Every step must contain inputJson, a JSON-encoded
+object string containing the tool arguments.
+
+Example: "{\"days\":30}"
+
+Use "{}" for tools requiring no arguments.
+Use null for purpose when unavailable.
+`,
+
       prompt: JSON.stringify(input),
-      output: Output.object({ schema: planOutput }),
-      maxOutputTokens: 1600,
+
+      output: Output.object({
+        schema: azurePlanOutput,
+      }),
+
+      maxOutputTokens: 3000,
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(40000),
+
       providerOptions: name === "azure" ? azureOptions(model) : undefined,
     });
+
+    const raw = azurePlanOutput.parse(r.output);
+
+    const plan = planOutput.parse({
+      title: raw.title,
+      steps: raw.steps.map((step) => ({
+        tool: step.tool,
+        input: JSON.parse(step.inputJson),
+        purpose: step.purpose ?? undefined,
+      })),
+    });
+
     return {
-      plan: planOutput.parse(r.output),
+      plan,
       provider: name,
       model,
       usage: usageOf(r),
@@ -343,7 +409,14 @@ async function runInvestigationSynthesis(
     });
     const r = await generateText({
       model: modelClient(name, model),
-      system: synthesisSystem,
+      system: `${synthesisSystem}
+
+Return null for brief when a content brief
+is not relevant.
+
+Return empty evidenceRefs arrays when no
+evidence references are available.
+`,
       prompt: JSON.stringify({
         domain: input.domain,
         task: input.task,
@@ -352,15 +425,20 @@ async function runInvestigationSynthesis(
         evidence,
         memories,
       }),
-      output: Output.object({ schema }),
+      output: Output.object({
+        schema: azureSynthesisOutput,
+      }),
       maxOutputTokens: 3200,
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(65000),
       providerOptions: name === "azure" ? azureOptions(model) : undefined,
     });
-    const parsed = schema.parse(r.output) as unknown as z.infer<
-      typeof synthesisOutput
-    >;
+    const raw = azureSynthesisOutput.parse(r.output);
+
+    const parsed = schema.parse({
+      ...raw,
+      brief: raw.brief ?? undefined,
+    }) as z.infer<typeof synthesisOutput>;
     return {
       synthesis: {
         summary: parsed.summary,
@@ -368,9 +446,7 @@ async function runInvestigationSynthesis(
         findings: parsed.findings.map((f) => ({
           ...f,
           evidenceIds: [
-            ...new Set(
-              f.evidenceRefs.map((ref) => refs.get(ref) ?? ref),
-            ),
+            ...new Set(f.evidenceRefs.map((ref) => refs.get(ref) ?? ref)),
           ],
         })),
         brief: parsed.brief,
