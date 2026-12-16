@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SearchConsoleCsvProvider } from "../src/providers/rankings.ts";
-import { normalizeCitation } from "../src/providers/visibility.ts";
+import { normalizeCitation } from "../src/visibility/normalize.ts";
 import { reports } from "../src/workflows/signals.ts";
 import type { Entry, Visibility, Project } from "@marrai/contracts";
 test("GSC parses quoted queries and weights CTR; multi-query position is withheld", () => {

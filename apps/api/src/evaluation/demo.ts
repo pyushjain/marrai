@@ -2,7 +2,7 @@ import type { Category, Experiment, Visibility } from "@marrai/contracts";
 import { Store, openProject } from "../db.ts";
 import { config } from "../config.ts";
 import { remember } from "../workflows/learning.ts";
-import { normalizeCitation } from "../providers/visibility.ts";
+import { normalizeCitation } from "../visibility/normalize.ts";
 export const fictional = {
   domain: "relaynest.example",
   competitors: ["queuefern.example", "threadbay.example", "deskquill.example"],

@@ -9,7 +9,7 @@ import {
 import { config } from "../config.ts";
 import { ApiError } from "../errors.ts";
 import { call } from "./status.ts";
-import { normalizeCitation, occurrences } from "./visibility.ts";
+import { normalizeCitation, occurrences } from "../visibility/normalize.ts";
 
 export const brightDataProvider = "Bright Data";
 export const platformKey = z.enum(visibilityPlatformsKeys());

@@ -32,7 +32,7 @@ For an existing database, apply only the new visibility migration, then run `pnp
 
 Enable Clerk Organizations. Use keys from the same instance on web/API. Configure sign-in/up URLs and the production origin in Clerk. Set `CLERK_ISSUER` to the exact issuer, `FRONTEND_ORIGINS` to comma-separated explicit HTTPS origins, and `CLERK_AUDIENCE` only if you configure a matching audience in the default session token. The browser sends this session token directly as `Authorization: Bearer …`. The API checks it and verifies current organization membership against Clerk. Allow sign-in before organization enrollment, enable email verification and keep the standard `org:member` role available. The API creates a Clerk organization or joins the matching team during onboarding. Deploy the API and web changes together.
 
-Copy settings from `apps/api/.env.example` into your container host's secret/environment settings. For Hindsight Cloud use the service-provided base URL and key. Use a **different bank prefix for each environment**. For Azure, set `AZURE_RESOURCE_NAME` or `AZURE_OPENAI_BASE_URL` and supply the actual model deployment identifiers. Reasoning and web search are independent capabilities. Set `DEMO_MODE=false` for customer instances.
+Copy settings from `apps/api/.env.example` into your container host's secret/environment settings. For Hindsight Cloud use the service-provided base URL and key. Use a **different bank prefix for each environment**. For Azure, set `AZURE_RESOURCE_NAME` or `AZURE_OPENAI_BASE_URL` and supply the actual model deployment identifiers. Set `DEMO_MODE=false` for customer instances.
 
 ## 3 · Container API
 

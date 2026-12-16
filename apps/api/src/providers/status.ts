@@ -9,11 +9,6 @@ export const configured = {
     c.AZURE_PRIMARY_DEPLOYMENT
   ),
   groq: !!(c.GROQ_API_KEY && c.GROQ_MODEL),
-  azure_search: !!(
-    c.AZURE_OPENAI_API_KEY &&
-    (c.AZURE_RESOURCE_NAME || c.AZURE_OPENAI_BASE_URL) &&
-    c.AZURE_SEARCH_DEPLOYMENT
-  ),
   firecrawl: !!c.FIRECRAWL_API_KEY,
   brightdata: !!c.BRIGHTDATA_API_TOKEN,
 };
@@ -59,7 +54,6 @@ export async function call<T>(
         hindsight: "HINDSIGHT_API_URL and HINDSIGHT_API_KEY",
         azure:
           "AZURE_OPENAI_API_KEY, resource/base URL and AZURE_PRIMARY_DEPLOYMENT",
-        azure_search: "Azure credentials and AZURE_SEARCH_DEPLOYMENT",
         groq: "GROQ_API_KEY and GROQ_MODEL",
         firecrawl: "FIRECRAWL_API_KEY",
         brightdata: "BRIGHTDATA_API_TOKEN",

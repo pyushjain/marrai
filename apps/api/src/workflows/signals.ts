@@ -13,7 +13,6 @@ import type { Scope } from "../routes.ts";
 import { handlers, submit } from "../jobs.ts";
 import { ApiError } from "../errors.ts";
 import { SearchConsoleCsvProvider } from "../providers/rankings.ts";
-import { AzureSearchVisibilityProvider } from "../providers/visibility.ts";
 import {
   brightDataProvider,
   captureVisibility,
@@ -87,12 +86,6 @@ export function signalRoutes(app: FastifyInstance, scope: Scope) {
   handlers.visibility = async (s, p, job) => {
     const promptId = z.uuid().parse(p.promptId);
     const prompt = question.parse(p.prompt);
-    if (p.provider === "Azure Responses web search")
-      return new AzureSearchVisibilityProvider().sample(
-        s.project,
-        promptId,
-        prompt,
-      );
     return captureVisibility(
       {
         prompt,

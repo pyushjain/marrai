@@ -20,8 +20,6 @@ const schema = z.object({
   AZURE_OPENAI_BASE_URL: z.url().optional(),
   AZURE_OPENAI_API_KEY: z.string().optional(),
   AZURE_PRIMARY_DEPLOYMENT: z.string().optional(),
-  AZURE_COMPLEX_DEPLOYMENT: z.string().optional(),
-  AZURE_SEARCH_DEPLOYMENT: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().optional(),
   HINDSIGHT_API_URL: z.url().optional(),

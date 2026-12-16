@@ -29,7 +29,7 @@ Clerk organization + session ──► Next workspace ──Bearer JWT──► 
 
 `projects` holds a canonical profile and unique Clerk org ID. `records` is a typed-by-kind evidence ledger: immutable observation snapshots, experiments, feedback, strategy runs and benchmarks share an addressable UUID and common provenance. Mutable lifecycle state belongs to experiments/jobs; decisions and outcomes have separate timeline entries. `jobs` references `(project_id,source_id)` with a composite foreign key; it doubles as the memory outbox. This consolidation avoids two dozen mostly empty tables and permits atomic outcome delivery. An owner connection bypasses RLS, so every request-scoped repository method binds its authorized project ID. Provider adapters never receive SQL access or caller-supplied bank IDs.
 
-Scout = `providers/crawl.ts` and `rankings.ts`; Signal = `providers/visibility.ts`; Rival/Analyst = `workflows/signals.ts`, `scans.ts`, `learning.ts`; Strategist = `workflows/strategy.ts`. These are bounded functions, not independently deployed agents. All fetched text is treated as data. Only the visibility adapter can request a single provider-hosted search step. Human feedback/approval is explicit; no tool modifies external websites.
+Scout = `providers/crawl.ts` and `rankings.ts`; Signal = `providers/brightdata.ts`; Rival/Analyst = `workflows/signals.ts`, `scans.ts`, `learning.ts`; Strategist = `workflows/strategy.ts`. These are bounded functions, not independently deployed agents. All fetched text is treated as data. Human feedback/approval is explicit; no tool modifies external websites.
 
 ## API conventions
 
