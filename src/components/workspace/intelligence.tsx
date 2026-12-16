@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Play, Plus, ScanSearch } from "lucide-react";
+import { Play, Plus } from "lucide-react";
 import type { Snapshot } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { JobState, input, panel, small, type Act } from "./learning";
@@ -14,71 +14,6 @@ const date = (v: string) =>
     day: "numeric",
   });
 type Props = { s: Snapshot; act: Act };
-export function Audit({ s, act }: Props) {
-  const old = s.scans.filter((r) => r.status === "completed")[1];
-  return (
-    <>
-      <section className={panel}>
-        <h3 className="font-semibold">Technical audit</h3>
-        <p className={small}>
-          Homepage and up to two internal pages. Findings are timestamped
-          observations.
-        </p>
-        <Button onClick={() => act("/scans", {})}>
-          <ScanSearch /> Audit {s.project.domain}
-        </Button>
-        {s.scans.map((r, i) => (
-          <details key={r.id}>
-            <summary>
-              {date(r.observed_at)} · {r.status} ·{" "}
-              {r.body.provider ?? r.provider} · {r.origin}
-            </summary>
-            {r.status !== "completed" ? (
-              <JobState row={r} />
-            ) : (
-              <>
-                <p>{r.body.summary}</p>
-                <p>
-                  Sitemap:{" "}
-                  {r.body.sitemap === null
-                    ? "not verified"
-                    : r.body.sitemap
-                      ? "available"
-                      : "not found at /sitemap.xml"}
-                </p>
-                {r.body.pages.map((p) => {
-                  const prev =
-                    i === 0
-                      ? old?.body.pages.find((a) => a.url === p.url)
-                      : undefined;
-                  return (
-                    <div key={p.url} className="my-2 border-l pl-3">
-                      <strong>{p.title || p.url}</strong>
-                      <p className={small}>
-                        {p.status} · {p.url} · {p.words} words ·{" "}
-                        {p.internalLinks} internal links · {p.jsonLd} JSON-LD
-                        blocks
-                      </p>
-                      <p>
-                        {p.issues.join("; ") || "No basic issues detected."}
-                      </p>
-                      {prev && (
-                        <p>
-                          Previous scan:{" "}
-                          {prev.issues.join("; ") || "no basic issues"}.
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </>
-            )}
-          </details>
-        ))}
-      </section>
-    </>
-  );
-}
 export function VisibilityScreen({ s, act }: Props) {
   const [fileError, setFileError] = useState("");
   const [filter, setFilter] = useState("");

@@ -5,11 +5,12 @@ import { gunzipSync, inflateSync, brotliDecompressSync } from "node:zlib";
 import ipaddr from "ipaddr.js";
 import { load } from "cheerio";
 import { z } from "zod";
+import type { AuditCategory } from "@marrai/contracts";
 import { ApiError } from "../errors.ts";
 import { call } from "./status.ts";
 import { config } from "../config.ts";
-import { currentLogger } from "../logger.ts";
 const limit = 1024 * 1024;
+export const auditAgent = "Marrai-Audit";
 const blocked = () =>
   new ApiError(
     400,
@@ -63,18 +64,29 @@ export interface Page {
   status: number;
   html: string;
   robots?: string;
+  contentType?: string;
+  redirectCount?: number;
 }
 export interface CrawlProvider {
   name: string;
-  page(url: URL, domain: string): Promise<Page>;
+  page(
+    url: URL,
+    domain: string,
+    beforeRequest?: (url: URL) => Promise<void>,
+  ): Promise<Page>;
 }
 export class BoundedHttpCrawlerProvider implements CrawlProvider {
   name = "bounded-http";
-  async page(start: URL, domain: string) {
+  async page(
+    start: URL,
+    domain: string,
+    beforeRequest?: (url: URL) => Promise<void>,
+  ) {
     let u = start;
     const signal = AbortSignal.timeout(12000);
     for (let i = 0; i < 4; i++) {
       safeUrl(u, domain);
+      await beforeRequest?.(u);
       const ip = await resolve(u);
       signal.throwIfAborted();
       const res = await new Promise<http.IncomingMessage>((ok, fail) => {
@@ -88,7 +100,7 @@ export class BoundedHttpCrawlerProvider implements CrawlProvider {
               servername: u.hostname,
               headers: {
                 host: u.host,
-                "user-agent": "Marrai-Audit/0.1",
+                "user-agent": `${auditAgent}/0.1`,
                 "accept-encoding": "identity",
               },
               signal,
@@ -119,11 +131,13 @@ export class BoundedHttpCrawlerProvider implements CrawlProvider {
         chunks.push(b);
       }
       const body = Buffer.concat(chunks),
-        decoder = {
-          gzip: gunzipSync,
-          deflate: inflateSync,
-          br: brotliDecompressSync,
-        }[String(res.headers["content-encoding"])];
+        decoder =
+          {
+            gzip: gunzipSync,
+            deflate: inflateSync,
+            br: brotliDecompressSync,
+          }[String(res.headers["content-encoding"])] ??
+          (body[0] === 0x1f && body[1] === 0x8b ? gunzipSync : undefined);
       return {
         url: u.href,
         status,
@@ -132,6 +146,8 @@ export class BoundedHttpCrawlerProvider implements CrawlProvider {
           : body
         ).toString("utf8"),
         robots: String(res.headers["x-robots-tag"] ?? ""),
+        contentType: res.headers["content-type"],
+        redirectCount: i,
       };
     }
     throw blocked();
@@ -204,7 +220,7 @@ export function auditPage(p: Page, domain: string) {
     try {
       const u = safeUrl(new URL($(a).attr("href")!, p.url), domain);
       u.hash = "";
-      if (!u.search) urls.add(u.href);
+      urls.add(u.href);
     } catch {
       /* ignore external or invalid link */
     }
@@ -219,14 +235,57 @@ export function auditPage(p: Page, domain: string) {
     }
   });
   const title = $("title").first().text().trim().slice(0, 200),
-    description = ($('meta[name="description" i]').attr("content") ?? "").slice(
-      0,
-      500,
-    ),
+    description = ($('meta[name="description" i]').attr("content") ?? "")
+      .trim()
+      .slice(0, 500),
     headings = $("h1,h2,h3,h4,h5,h6")
       .slice(0, 100)
       .map((_, n) => n.tagName)
       .get();
+  const canonicals = $('link[rel~="canonical" i]');
+  const canonical =
+    canonicals.first().attr("href")?.trim().slice(0, 2048) ?? null;
+  const robots = [
+    p.robots,
+    ...$('meta[name="robots" i]')
+      .map((_, n) => $(n).attr("content"))
+      .get(),
+  ]
+    .filter(Boolean)
+    .join("; ");
+  const findings: { category: AuditCategory; message: string }[] = [];
+  const add = (category: AuditCategory, message: string) =>
+    findings.push({ category, message });
+  if (!title) add("Metadata", "Missing title");
+  if (!description) add("Metadata", "Missing description");
+  if (!headings.includes("h1")) add("Page structure", "Missing H1");
+  if ($("h1").length > 1) add("Page structure", "Multiple H1 headings");
+  if (invalid) add("Structured data", "Invalid JSON-LD syntax");
+  if (p.status >= 400) add("Crawlability", `HTTP ${p.status}`);
+  if (/\b(?:noindex|none)\b/i.test(robots))
+    add("Indexability", "Noindex directive present");
+  if (canonicals.length > 1) add("Indexability", "Multiple canonical tags");
+  if (canonicals.length) {
+    try {
+      if (!canonical) throw Error("Empty canonical");
+      const target = new URL(canonical, p.url);
+      if (
+        !["http:", "https:"].includes(target.protocol) ||
+        target.username ||
+        target.password
+      )
+        throw Error("Invalid canonical URL");
+      if (target.hash) add("Indexability", "Canonical URL contains a fragment");
+      if (![domain, `www.${domain}`].includes(target.hostname))
+        add("Indexability", "Canonical points to a different host");
+    } catch {
+      add("Indexability", "Invalid canonical URL");
+    }
+  }
+  if (new URL(p.url).protocol === "http:")
+    add("Crawlability", "Page served over HTTP");
+  if ($("img:not([alt])").length)
+    add("Page structure", "Images missing alt attributes");
   $("script,style,nav").remove();
   const words = $("body").text().trim().split(/\s+/).filter(Boolean).length;
   return {
@@ -235,55 +294,14 @@ export function auditPage(p: Page, domain: string) {
     title,
     description,
     headings,
-    canonical:
-      $('link[rel="canonical" i]').attr("href")?.slice(0, 2048) ?? null,
-    robots: [p.robots, $('meta[name="robots" i]').attr("content")]
-      .filter(Boolean)
-      .join("; "),
+    canonical,
+    robots,
     jsonLd: json.length,
     invalidJsonLd: invalid,
     words,
     internalLinks: urls.size,
-    links: [...urls].slice(0, 30),
-    issues: [
-      ...(!title ? ["Missing title"] : []),
-      ...(!description ? ["Missing description"] : []),
-      ...(!headings.includes("h1") ? ["Missing H1"] : []),
-      ...(invalid ? ["Invalid JSON-LD syntax"] : []),
-      ...(p.status >= 400 ? [`HTTP ${p.status}`] : []),
-    ],
-  };
-}
-export async function audit(
-  domain: string,
-  crawler: CrawlProvider = config.FIRECRAWL_API_KEY
-    ? new FirecrawlProvider()
-    : new BoundedHttpCrawlerProvider(),
-) {
-  const home = auditPage(
-    await crawler.page(new URL(`https://${domain}/`), domain),
-    domain,
-  );
-  const pages = [home];
-  for (const link of home.links
-    .filter((u) => u !== home.url && !/\.(?:pdf|png|jpe?g|zip)$/i.test(u))
-    .slice(0, 2))
-    pages.push(auditPage(await crawler.page(new URL(link), domain), domain));
-  const sitemap = await new BoundedHttpCrawlerProvider()
-    .page(new URL("/sitemap.xml", home.url), domain)
-    .then((p) => p.status === 200 && /<(?:urlset|sitemapindex)\b/i.test(p.html))
-    .catch((err) => {
-      currentLogger().debug(
-        { event: "crawl.sitemap_failed", provider: "bounded-http", err },
-        "Could not check sitemap",
-      );
-      return null;
-    });
-  return {
-    provider: crawler.name,
-    at: new Date().toISOString(),
-    pages,
-    sitemap,
-    summary: `${pages.length} pages; ${pages.reduce((n, p) => n + p.issues.length, 0)} audit findings. ${pages.map((p) => `${p.url}: ${p.issues.join(", ") || "basic checks passed"}`).join("; ")}`,
+    links: [...urls].slice(0, 150),
+    findings,
+    issues: findings.map((finding) => finding.message),
   };
 }

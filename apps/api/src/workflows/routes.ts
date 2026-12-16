@@ -24,18 +24,24 @@ export const keyOf = (r: FastifyRequest) =>
 export function learningRoutes(app: FastifyInstance, scope: Scope) {
   app.patch(root, async (r) => confirmProfile(await scope(r), r.body));
   app.post(root + "/profile/suggest", async (r) => {
+    const usable = (page: AuditSnapshot["pages"][number]) =>
+      (page.state === undefined || page.state === "html") &&
+      Boolean(page.title || page.description);
     const s = await scope(r),
       scan = (await s.list<AuditSnapshot>("scan", 10)).find(
-        (r) => r.status === "completed",
+        (r) => r.status === "completed" && r.body.pages.some(usable),
       );
     if (!scan)
       throw new ApiError(
         409,
         "audit_needed",
-        "Run a site audit first.",
+        "Run an audit that can read page titles or descriptions.",
       );
     return {
-      ...(await suggestProfile(s.project.domain, scan.body.pages)),
+      ...(await suggestProfile(
+        s.project.domain,
+        scan.body.pages.filter(usable),
+      )),
       sourceId: scan.id,
     };
   });

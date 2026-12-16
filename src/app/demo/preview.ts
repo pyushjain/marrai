@@ -1,4 +1,6 @@
 import type {
+  AuditCategory,
+  AuditSnapshot,
   Entry,
   Experiment,
   Project,
@@ -208,6 +210,210 @@ function answer(memory: boolean): StrategyResult {
 }
 const on = answer(true);
 const runs = [entry("strategy", "session", task, on)];
+const auditUrl = (path: string) => `https://${project.domain}${path}`;
+const samplePages: {
+  path: string;
+  title: string;
+  parent: string | null;
+  depth: number;
+  words: number;
+  links: number;
+  source?: "sitemap";
+  finding?: { category: AuditCategory; message: string };
+}[] = [
+  {
+    path: "/",
+    title: "RelayNest",
+    parent: null,
+    depth: 0,
+    words: 590,
+    links: 9,
+  },
+  {
+    path: "/product",
+    title: "Shared support inbox",
+    parent: "/",
+    depth: 1,
+    words: 460,
+    links: 7,
+  },
+  {
+    path: "/pricing",
+    title: "Pricing and plans",
+    parent: "/",
+    depth: 1,
+    words: 360,
+    links: 5,
+  },
+  {
+    path: "/docs",
+    title: "RelayNest documentation",
+    parent: "/",
+    depth: 1,
+    words: 410,
+    links: 10,
+  },
+  {
+    path: "/blog",
+    title: "RelayNest blog",
+    parent: "/",
+    depth: 1,
+    words: 820,
+    links: 12,
+  },
+  {
+    path: "/changelog",
+    title: "Release notes",
+    parent: "/",
+    depth: 1,
+    words: 380,
+    links: 8,
+    source: "sitemap",
+  },
+  {
+    path: "/product/handoffs",
+    title: "Support handoffs",
+    parent: "/product",
+    depth: 2,
+    words: 780,
+    links: 6,
+    finding: { category: "Metadata", message: "Missing description" },
+  },
+  {
+    path: "/docs/quickstart",
+    title: "Quickstart",
+    parent: "/docs",
+    depth: 2,
+    words: 980,
+    links: 7,
+  },
+  {
+    path: "/docs/integrations",
+    title: "Integrations",
+    parent: "/docs",
+    depth: 2,
+    words: 670,
+    links: 9,
+    finding: {
+      category: "Page structure",
+      message: "Images missing alt attributes",
+    },
+  },
+  {
+    path: "/docs/escalations",
+    title: "Escalations",
+    parent: "/docs",
+    depth: 2,
+    words: 650,
+    links: 8,
+  },
+  {
+    path: "/blog/team-inboxes",
+    title: "Comparing shared inboxes",
+    parent: "/blog",
+    depth: 2,
+    words: 1120,
+    links: 9,
+    finding: { category: "Structured data", message: "Invalid JSON-LD syntax" },
+  },
+  {
+    path: "/blog/support-metrics",
+    title: "Support metrics",
+    parent: "/blog",
+    depth: 2,
+    words: 890,
+    links: 6,
+  },
+  {
+    path: "/docs/integrations/slack",
+    title: "Slack integration",
+    parent: "/docs/integrations",
+    depth: 3,
+    words: 540,
+    links: 3,
+    finding: { category: "Indexability", message: "Noindex directive present" },
+  },
+  {
+    path: "/docs/integrations/legacy",
+    title: "",
+    parent: "/docs/integrations",
+    depth: 3,
+    words: 0,
+    links: 0,
+    finding: { category: "Crawlability", message: "HTTP 404" },
+  },
+];
+const auditPages: AuditSnapshot["pages"] = samplePages.map((page) => {
+  const url = auditUrl(page.path);
+  const finding = page.finding;
+  return {
+    url,
+    title: page.title,
+    description:
+      page.title && finding?.category !== "Metadata"
+        ? `Learn about ${page.title.toLowerCase()} at RelayNest.`
+        : "",
+    status: page.title ? 200 : 404,
+    state: page.title ? "html" : "http_error",
+    canonical: page.title ? url : null,
+    robots: finding?.category === "Indexability" ? "noindex" : "",
+    headings: page.title ? ["h1", "h2"] : [],
+    words: page.words,
+    internalLinks: page.links,
+    jsonLd: page.title ? 1 : 0,
+    invalidJsonLd: finding?.category === "Structured data" ? 1 : 0,
+    issues: finding ? [finding.message] : [],
+    findings: finding ? [finding] : [],
+    discovery: {
+      requestedUrl: url,
+      parentUrl: page.parent === null ? null : auditUrl(page.parent),
+      depth: page.depth,
+      source:
+        page.source === "sitemap"
+          ? "sitemap"
+          : page.parent === null
+            ? "home"
+            : "link",
+    },
+    sitemapListed: Boolean(page.title),
+  };
+});
+const audit: AuditSnapshot = {
+  provider: "Example panel",
+  summary: "13 HTML pages audited across 14 crawl nodes with 5 page findings.",
+  sitemap: true,
+  pages: auditPages,
+  crawl: {
+    minimum: 10,
+    target: 20,
+    audited: 13,
+    discovered: 14,
+    stopped: "exhausted",
+  },
+  files: {
+    robots: {
+      url: auditUrl("/robots.txt"),
+      status: 200,
+      state: "available",
+      detail: "2 user-agent groups · 1 sitemap declaration",
+      notes: ["1 rule applies to Marrai-Audit."],
+    },
+    sitemap: {
+      url: auditUrl("/sitemap.xml"),
+      status: 200,
+      state: "available",
+      detail: "2 XML files read · 13 in-scope URLs",
+      notes: [],
+    },
+    llms: {
+      url: auditUrl("/llms.txt"),
+      status: 404,
+      state: "missing",
+      detail: "HTTP 404",
+      notes: [],
+    },
+  },
+};
 export const preview: Snapshot = {
   project,
   experiments,
@@ -249,7 +455,7 @@ export const preview: Snapshot = {
       ),
     ],
   },
-  scans: [],
+  scans: [entry("scan", "site-crawl", "Audit RelayNest", audit)],
   rivals: [],
   imports: [],
   keywordChanges: [],

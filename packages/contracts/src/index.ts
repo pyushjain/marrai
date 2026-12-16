@@ -229,10 +229,36 @@ export interface Comparison {
   share: number | null;
   citedResponses: number;
 }
+export type AuditCategory =
+  | "Crawlability"
+  | "Indexability"
+  | "Metadata"
+  | "Page structure"
+  | "Structured data";
+export interface AuditFile {
+  url: string;
+  state: "available" | "missing" | "invalid" | "unverified";
+  status?: number;
+  detail: string;
+  notes: string[];
+}
 export interface AuditSnapshot {
   provider: string;
+  at?: string;
   summary: string;
   sitemap: boolean | null;
+  crawl?: {
+    minimum: number;
+    target: number;
+    audited: number;
+    discovered: number;
+    stopped: "target" | "exhausted" | "limit";
+  };
+  files?: {
+    robots: AuditFile;
+    sitemap: AuditFile;
+    llms: AuditFile;
+  };
   pages: {
     url: string;
     title: string;
@@ -246,6 +272,22 @@ export interface AuditSnapshot {
     jsonLd: number;
     invalidJsonLd: number;
     issues: string[];
+    findings?: { category: AuditCategory; message: string }[];
+    state?:
+      | "html"
+      | "http_error"
+      | "non_html"
+      | "unreachable"
+      | "blocked"
+      | "redirect";
+    discovery?: {
+      requestedUrl: string;
+      parentUrl: string | null;
+      source: "home" | "link" | "sitemap";
+      depth: number;
+    };
+    redirectCount?: number;
+    sitemapListed?: boolean;
   }[];
 }
 export interface MemoryView {

@@ -28,7 +28,8 @@ import {
   small,
   type Act,
 } from "./learning";
-import { VisibilityScreen, Competitors, Audit } from "./intelligence";
+import { VisibilityScreen, Competitors } from "./intelligence";
+import { Audit } from "./audit";
 import { Overview, ActivityList } from "./overview";
 import { Sidebar, type Tab } from "./navigation";
 import { Button } from "@/components/ui/button";
@@ -313,7 +314,9 @@ export function Dashboard({
                 />
               )}
               {tab === "Visibility" && <VisibilityScreen s={s} act={act} />}
-              {tab === "Site audit" && <Audit s={s} act={act} />}
+              {tab === "Site audit" && (
+                <Audit s={s} act={act} preview={preview} />
+              )}
               {tab === "Competitors" && <Competitors s={s} act={act} />}
               {tab === "Strategist" && (
                 <Strategy
@@ -363,7 +366,16 @@ export function Dashboard({
                     <p className={small}>
                       Give the Strategist your goals and limits for {domain}.
                     </p>
-                    {s.scans.some((r) => r.status === "completed") ? (
+                    {s.scans.some(
+                      (r) =>
+                        r.status === "completed" &&
+                        r.body.pages.some(
+                          (page) =>
+                            (page.state === undefined ||
+                              page.state === "html") &&
+                            (page.title || page.description),
+                        ),
+                    ) ? (
                       <Button
                         variant="outline"
                         onClick={() => act("/profile/suggest", {})}

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { audit } from "../providers/crawl.ts";
+import { audit } from "../providers/audit.ts";
 import { ApiError } from "../errors.ts";
 import { handlers, submit } from "../jobs.ts";
 import type { Scope } from "../routes.ts";

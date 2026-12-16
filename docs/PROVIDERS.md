@@ -10,8 +10,8 @@ The browser talks only to Marrai and Clerk. Provider configuration belongs in `a
 | Microsoft Foundry reasoning | `AI_PROVIDER=azure`, `AZURE_OPENAI_API_KEY`, `AZURE_RESOURCE_NAME` **or** complete `AZURE_OPENAI_BASE_URL`, `AZURE_PRIMARY_DEPLOYMENT` | AI SDK structured output, deadlines, retries, token usage. Prefer an actual GPT-5.4 Mini deployment. `AZURE_COMPLEX_DEPLOYMENT` reserved; no automatic escalation. Live generation unverified. |
 | Groq reasoning | `AI_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL` supporting structured output | Explicit alternate, never silently selected on Azure failure. Live unverified. |
 | Azure search visibility | Azure credentials and distinct `AZURE_SEARCH_DEPLOYMENT` supporting Responses API `web_search` | Forces hosted web search; SDK URL sources only. Separate CLI probe. Live tool availability unverified. |
-| Firecrawl | `FIRECRAWL_API_KEY` | Documented v2 scrape, bounded `rawHtml`, target status from metadata. Hosted adapter unverified. Provider handles remote redirects; API validates input and reported final URL. |
-| Bounded HTTP | No key; used when Firecrawl is not configured | Live HTTPS audit of `example.com` completed. Redirect checks, address classification and deterministic findings tested. Not a JS browser. |
+| Firecrawl | `FIRECRAWL_API_KEY` | Optional v2 scrape adapter exercised by the provider check. |
+| Bounded HTTP | No key; used by site and competitor audits | Reads server HTML, response headers, and discovery files directly. Redirect checks, robots rules and bounded crawl coverage have fixture tests. |
 | Google Search Console CSV | No key | Imported quoted query and dated exports; weighted CTR, ambiguous-position refusal, scoped REST import tested. |
 | SerpApi/DataForSEO, SearchApi.io, Trigger.dev | Optional; no adapter configured | Not implemented. No placeholder rankings, extra visibility feeds or schedules. |
 

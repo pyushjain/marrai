@@ -14,7 +14,7 @@ With the frontend running, open [the read-only workspace preview](http://localho
 |---|---|
 | Overview | Review AI visibility, first-party citation rate, share of voice and recommendation rate. Select a chart date to prepare a Strategist question. |
 | Visibility | Track prompts, run web search, filter answers by prompt, inspect citations and import Search Console CSVs. |
-| Site audit | Audit up to three pages and compare findings with the previous scan. |
+| Site audit | Crawl up to 20 reachable HTML pages, check discovery files, and inspect the crawl map, findings, and previous snapshots. |
 | Activity | Open the source record for a recent observation or decision. |
 | Settings | Review a draft from an audit or confirm a business profile. |
 | Competitors | Compare observed mentions, cited responses, citation gaps and public page audits for up to three competitors. |
