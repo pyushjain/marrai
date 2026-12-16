@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 function inline(text: string, keyBase: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  const pattern =
+    /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
   let last = 0;
   let match: RegExpExecArray | null;
   let index = 0;
@@ -33,12 +34,25 @@ function inline(text: string, keyBase: string): ReactNode[] {
   return nodes;
 }
 
+function parseTableRow(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+}
+
 export function AxiomMarkdown({ text }: { text: string }) {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let paragraph: string[] = [];
-  let list: string[] = [];
+  let ul: string[] = [];
+  let ol: string[] = [];
+  let quote: string[] = [];
+  let table: string[][] = [];
   let code: string[] | null = null;
+
   const flushParagraph = () => {
     if (!paragraph.length) return;
     blocks.push(
@@ -48,17 +62,81 @@ export function AxiomMarkdown({ text }: { text: string }) {
     );
     paragraph = [];
   };
-  const flushList = () => {
-    if (!list.length) return;
+  const flushUl = () => {
+    if (!ul.length) return;
     blocks.push(
       <ul key={`ul-${blocks.length}`}>
-        {list.map((item, i) => (
-          <li key={i}>{inline(item, `li-${blocks.length}-${i}`)}</li>
+        {ul.map((item, i) => (
+          <li key={i}>{inline(item, `ul-${blocks.length}-${i}`)}</li>
         ))}
       </ul>,
     );
-    list = [];
+    ul = [];
   };
+  const flushOl = () => {
+    if (!ol.length) return;
+    blocks.push(
+      <ol key={`ol-${blocks.length}`}>
+        {ol.map((item, i) => (
+          <li key={i}>{inline(item, `ol-${blocks.length}-${i}`)}</li>
+        ))}
+      </ol>,
+    );
+    ol = [];
+  };
+  const flushQuote = () => {
+    if (!quote.length) return;
+    blocks.push(
+      <blockquote key={`bq-${blocks.length}`}>
+        {inline(quote.join(" "), `bq-${blocks.length}`)}
+      </blockquote>,
+    );
+    quote = [];
+  };
+  const flushTable = () => {
+    if (table.length < 2) {
+      if (table.length === 1) paragraph.push(table[0].join(" | "));
+      table = [];
+      return;
+    }
+    const [head, ...rest] = table;
+    const bodyRows = rest.filter(
+      (row) => !row.every((cell) => /^:?-{2,}:?$/.test(cell)),
+    );
+    blocks.push(
+      <div className="ax-table-wrap" key={`tbl-${blocks.length}`}>
+        <table className="ax-table">
+          <thead>
+            <tr>
+              {head.map((cell, i) => (
+                <th key={i}>{inline(cell, `th-${blocks.length}-${i}`)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {bodyRows.map((row, rIdx) => (
+              <tr key={rIdx}>
+                {row.map((cell, cIdx) => (
+                  <td key={cIdx}>
+                    {inline(cell, `td-${blocks.length}-${rIdx}-${cIdx}`)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>,
+    );
+    table = [];
+  };
+  const flushAll = () => {
+    flushParagraph();
+    flushUl();
+    flushOl();
+    flushQuote();
+    flushTable();
+  };
+
   for (const line of lines) {
     if (line.trim().startsWith("```")) {
       if (code) {
@@ -69,8 +147,7 @@ export function AxiomMarkdown({ text }: { text: string }) {
         );
         code = null;
       } else {
-        flushParagraph();
-        flushList();
+        flushAll();
         code = [];
       }
       continue;
@@ -79,14 +156,28 @@ export function AxiomMarkdown({ text }: { text: string }) {
       code.push(line);
       continue;
     }
-    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
-    if (heading) {
+    if (/^\s*[-*_]{3,}\s*$/.test(line)) {
+      flushAll();
+      blocks.push(<hr key={`hr-${blocks.length}`} />);
+      continue;
+    }
+    if (/^\s*\|.+\|\s*$/.test(line)) {
       flushParagraph();
-      flushList();
-      const size = Math.min(4, heading[1].length + 2);
+      flushUl();
+      flushOl();
+      flushQuote();
+      table.push(parseTableRow(line));
+      continue;
+    } else if (table.length) {
+      flushTable();
+    }
+    const heading = /^(#{1,4})\s+(.*)$/.exec(line);
+    if (heading) {
+      flushAll();
+      const level = heading[1].length;
       const content = inline(heading[2], `h-${blocks.length}`);
       blocks.push(
-        size === 3 ? (
+        level <= 2 ? (
           <h3 key={`h-${blocks.length}`}>{content}</h3>
         ) : (
           <h4 key={`h-${blocks.length}`}>{content}</h4>
@@ -94,20 +185,40 @@ export function AxiomMarkdown({ text }: { text: string }) {
       );
       continue;
     }
-    const item = /^\s*[-*]\s+(.*)$/.exec(line);
-    if (item) {
+    const quoteMatch = /^\s*>\s?(.*)$/.exec(line);
+    if (quoteMatch) {
       flushParagraph();
-      list.push(item[1]);
+      flushUl();
+      flushOl();
+      quote.push(quoteMatch[1]);
+      continue;
+    }
+    const ulMatch = /^\s*[-*•]\s+(.*)$/.exec(line);
+    if (ulMatch) {
+      flushParagraph();
+      flushOl();
+      flushQuote();
+      ul.push(ulMatch[1]);
+      continue;
+    }
+    const olMatch = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (olMatch) {
+      flushParagraph();
+      flushUl();
+      flushQuote();
+      ol.push(olMatch[1]);
       continue;
     }
     if (!line.trim()) {
-      flushParagraph();
-      flushList();
+      flushAll();
       continue;
     }
-    flushList();
+    flushUl();
+    flushOl();
+    flushQuote();
     paragraph.push(line.trim());
   }
+
   if (code) {
     blocks.push(
       <pre key={`pre-${blocks.length}`}>
@@ -115,7 +226,6 @@ export function AxiomMarkdown({ text }: { text: string }) {
       </pre>,
     );
   }
-  flushParagraph();
-  flushList();
+  flushAll();
   return <div className="ax-markdown">{blocks}</div>;
 }

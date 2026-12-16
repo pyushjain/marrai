@@ -14,6 +14,7 @@ const memoryLabels = {
   no_matches: "No matching experiences",
   unavailable: "Recall unavailable",
   not_requested: "Recall not requested",
+  disabled: "Memory disabled for this run",
   unconfirmed: "Recall outcome not recorded",
 };
 const descriptions = {
@@ -23,8 +24,10 @@ const descriptions = {
     "Hindsight searched this project’s experience and returned no matching items.",
   unavailable: "Hindsight could not complete recall during this investigation.",
   not_requested: "This investigation has no recorded Hindsight recall.",
-    unconfirmed:
-      "This investigation recorded a recall step but does not say whether it completed. No retrieved experiences were saved.",
+  disabled:
+    "Persistent Hindsight memory was turned off for this run, so only live workspace data and current conversation context were used.",
+  unconfirmed:
+    "This investigation recorded a recall step but does not say whether it completed. No retrieved experiences were saved.",
 };
 
 export function MemorySignal({

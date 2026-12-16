@@ -99,15 +99,6 @@ export function InvestigationHistory({
         </Button>
       )}
       <div className="ax-sidebar-tools">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="w-full justify-start"
-          onClick={compare}
-        >
-          <GitCompareArrows size={14} /> Compare memory off / on
-        </Button>
         {openBank && (
           <Button
             type="button"
@@ -116,9 +107,18 @@ export function InvestigationHistory({
             className="w-full justify-start"
             onClick={openBank}
           >
-            <BrainCircuit size={14} /> Memory bank ({memoryCount})
+            <BrainCircuit size={14} /> Hindsight memory ({memoryCount})
           </Button>
         )}
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="w-full justify-start text-muted-foreground"
+          onClick={compare}
+        >
+          <GitCompareArrows size={14} /> Benchmark history
+        </Button>
       </div>
       <label className="ax-search">
         <Search size={14} />
