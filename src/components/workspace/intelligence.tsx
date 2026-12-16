@@ -4,7 +4,8 @@ import { ScanSearch, UsersRound, Globe2 } from "lucide-react";
 import { type Snapshot } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { CompetitorDashboard, type LoadAnalytics } from "./analytics";
-import { JobState, input, panel, small, type Act } from "./learning";
+import { JobState, input, small, type Act } from "./learning";
+import { Card, CardHead, StatStrip } from "./cards";
 import type { Navigate } from "./navigation";
 const date = (v: string) =>
   new Date(v).toLocaleDateString("en-US", {
@@ -16,78 +17,122 @@ const date = (v: string) =>
 type Props = { s: Snapshot; act: Act };
 export function SearchConsoleImports({ s, act }: Props) {
   const [fileError, setFileError] = useState("");
+  const latest = s.imports[0];
   return (
-    <section className={panel}>
-      <h3 className="font-semibold">Search Console imports</h3>
-      <p className={small}>
-        Average position ·{" "}
-        {s.imports[0]?.body.position?.toFixed(1) ?? "Unavailable"} · Latest
-        comparable, impression-weighted export
-      </p>
-      {s.keywordChanges.map((v) => (
-        <p key={v.query}>
-          {v.query}: avg. position {v.previousPosition} → {v.position}{" "}
-          <span className={small}>
-            ({v.previousDate} → {v.date})
-          </span>
-        </p>
-      ))}
-      <label className="block">
-        Import a query or date CSV
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          className={input}
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            if (f.size > 400000) {
-              setFileError("Limit: 400 KB per export.");
-              return;
-            }
-            setFileError("");
-            act("/keywords/import", { csv: await f.text() });
-          }}
-        />
-      </label>
-      {fileError && <p role="alert">{fileError}</p>}
-      {s.imports.map((r) => (
-        <details key={r.id}>
-          <summary>
-            {date(r.observed_at)} · {r.body.summary} · {r.origin}
-          </summary>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  {[
-                    "Query / date",
-                    "Clicks",
-                    "Impressions",
-                    "Avg. position",
-                  ].map((v) => (
-                    <th key={v}>{v}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {r.body.rows.slice(0, 100).map((v, i) => (
-                  <tr key={i}>
-                    <td>{[v.query, v.date].filter(Boolean).join(" · ")}</td>
-                    <td>{v.clicks}</td>
-                    <td>{v.impressions}</td>
-                    <td>{v.position}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <Card>
+      <CardHead
+        title="Google Search Console"
+        description="Import a query or date CSV and compare clicks, impressions and average position"
+        aside={
+          <span className="analytics-count">{s.imports.length} imports</span>
+        }
+      />
+      <div className="analytics-card-body space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+              Average position
+            </p>
+            <p className="mt-1 text-lg font-semibold">
+              {latest?.body.position?.toFixed(1) ?? "Unavailable"}
+            </p>
+            <p className={small}>
+              Latest comparable, impression-weighted export
+            </p>
           </div>
-          <p className={small}>
-            First 100 rows · GSC average position, not live SERP rank.
+          <label className="block">
+            <span className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+              Import a query or date CSV
+            </span>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className={`${input} mt-1`}
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                if (f.size > 400000) {
+                  setFileError("Limit: 400 KB per export.");
+                  return;
+                }
+                setFileError("");
+                act("/keywords/import", { csv: await f.text() });
+              }}
+            />
+          </label>
+        </div>
+        {fileError && (
+          <p role="alert" className="text-xs text-rose-700">
+            {fileError}
           </p>
-        </details>
-      ))}
-    </section>
+        )}
+        {s.keywordChanges.length > 0 && (
+          <div className="space-y-1.5 border-t pt-4">
+            <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+              Position changes
+            </p>
+            {s.keywordChanges.map((v) => (
+              <p key={v.query} className="text-[13px]">
+                {v.query}:{" "}
+                <span className="text-muted-foreground">
+                  {v.previousPosition} → {v.position}
+                </span>{" "}
+                <span className={small}>
+                  ({v.previousDate} → {v.date})
+                </span>
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+      {s.imports.length > 0 && (
+        <div className="border-t bg-[#fafbfc] px-5 py-3">
+          <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+            Import history
+          </p>
+          {s.imports.map((r) => (
+            <details key={r.id}>
+              <summary className="text-[12.5px]">
+                {date(r.observed_at)} · {r.body.summary} · {r.origin}
+              </summary>
+              <div className="overflow-x-auto pb-2">
+                <table className="w-full text-left text-[12px]">
+                  <thead>
+                    <tr className="text-muted-foreground">
+                      {[
+                        "Query / date",
+                        "Clicks",
+                        "Impressions",
+                        "Avg. position",
+                      ].map((v) => (
+                        <th key={v} className="py-1 font-medium">
+                          {v}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.body.rows.slice(0, 100).map((v, i) => (
+                      <tr key={i} className="border-t">
+                        <td className="py-1">
+                          {[v.query, v.date].filter(Boolean).join(" · ")}
+                        </td>
+                        <td className="py-1">{v.clicks}</td>
+                        <td className="py-1">{v.impressions}</td>
+                        <td className="py-1">{v.position}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className={small}>
+                First 100 rows · GSC average position, not live SERP rank.
+              </p>
+            </details>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
 export function Competitors({
@@ -126,53 +171,93 @@ export function Integrations({
     (p) => p.provider === "brightdata",
   )?.status;
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <section className={panel}>
-          <h3 className="flex items-center gap-2">
-            <Globe2 size={16} /> Bright Data
-          </h3>
-          <p className={small}>
-            Capture responses from ChatGPT, Gemini, and Google AI Mode.
-          </p>
-          <p className="text-xs font-medium">
-            {preview
-              ? "Available in your workspace"
-              : (captureStatus?.replaceAll("_", " ") ?? "Status unavailable")}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => go("AI Visibility")}
-          >
-            Open AI Visibility
-          </Button>
-        </section>
-        <section className={panel}>
-          <h3 className="flex items-center gap-2">
-            <ScanSearch size={16} /> Website crawler
-          </h3>
-          <p className={small}>
-            Inspect reachable public pages, crawl coverage, and discovery files.
-          </p>
-          <p className="text-xs font-medium">
-            {s.scans.some((scan) => scan.status === "completed")
-              ? "Completed audit available"
-              : "Ready to run an audit"}
-          </p>
-          <Button variant="outline" size="sm" onClick={() => go("Site Audit")}>
-            Open Site Audit
-          </Button>
-        </section>
+    <div className="analytics space-y-5">
+      <StatStrip
+        items={[
+          {
+            label: "Connected sources",
+            value: 2,
+            hint: "Bright Data and website crawler",
+            icon: <Globe2 size={14} />,
+          },
+          {
+            label: "Search Console imports",
+            value: s.imports.length,
+            hint: "CSV exports analysed",
+            icon: <ScanSearch size={14} />,
+          },
+          {
+            label: "Tracked queries",
+            value: s.keywordChanges.length,
+            hint: "Position changes detected",
+            icon: <ScanSearch size={14} />,
+          },
+          {
+            label: "Completed audits",
+            value: s.scans.filter((scan) => scan.status === "completed").length,
+            hint: "Crawler runs on your site",
+            icon: <Globe2 size={14} />,
+          },
+        ]}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card>
+          <CardHead
+            title={
+              <span className="flex items-center gap-2">
+                <Globe2 size={15} /> Bright Data
+              </span>
+            }
+            description="Capture responses from ChatGPT, Gemini, and Google AI Mode."
+            aside={
+              <span className="analytics-count">
+                {(preview
+                  ? "preview"
+                  : captureStatus?.replaceAll(" ", "_")
+                )?.replaceAll("_", " ") ?? "unavailable"}
+              </span>
+            }
+          />
+          <div className="analytics-card-body">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => go("AI Visibility")}
+            >
+              Open AI Visibility
+            </Button>
+          </div>
+        </Card>
+        <Card>
+          <CardHead
+            title={
+              <span className="flex items-center gap-2">
+                <ScanSearch size={15} /> Website crawler
+              </span>
+            }
+            description="Inspect reachable public pages, crawl coverage, and discovery files."
+            aside={
+              <span className="analytics-count">
+                {s.scans.some((scan) => scan.status === "completed")
+                  ? "audit ready"
+                  : "ready"}
+              </span>
+            }
+          />
+          <div className="analytics-card-body">
+            <Button variant="outline" size="sm" onClick={() => go("Site Audit")}>
+              Open Site Audit
+            </Button>
+          </div>
+        </Card>
       </div>
       {preview ? (
-        <section className={panel}>
-          <h3>Google Search Console</h3>
-          <p className={small}>
-            Import a Search Console CSV in your workspace to compare clicks,
-            impressions, and average position.
-          </p>
-        </section>
+        <Card>
+          <CardHead
+            title="Google Search Console"
+            description="Import a Search Console CSV in your workspace to compare clicks, impressions, and average position."
+          />
+        </Card>
       ) : (
         <SearchConsoleImports s={s} act={act} />
       )}

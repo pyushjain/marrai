@@ -19,6 +19,9 @@ import {
   Columns2,
   FlaskConical,
   History,
+  Layers,
+  Lightbulb,
+  ListChecks,
   Radar,
 } from "lucide-react";
 import type { Navigate } from "./navigation";
@@ -773,160 +776,201 @@ export function Experiments({
   demo: boolean;
   go: Navigate;
 }) {
+  const count = (statuses: string[]) =>
+    rows.filter((r) => statuses.includes(r.status)).length;
+  const active = count(["proposed", "approved", "running", "evaluating"]);
+  const advance = {
+    proposed: "approved",
+    approved: "running",
+    running: "evaluating",
+  } as Record<string, string>;
   return (
-    <>
-      {!rows.length && (
-        <section className={panel}>
-          <FlaskConical size={20} className="text-emerald-700" />
-          <h3>Plan your first experiment</h3>
-          <p>
+    <div className="analytics space-y-5">
+      <StatStrip
+        items={[
+          {
+            label: "Experiments",
+            value: rows.length,
+            hint: "Across this workspace",
+            icon: <FlaskConical size={14} />,
+          },
+          {
+            label: "Active",
+            value: active,
+            hint: "Proposed, running or evaluating",
+            icon: <History size={14} />,
+          },
+          {
+            label: "In evaluation",
+            value: count(["running", "evaluating"]),
+            hint: "Collecting measured evidence",
+            icon: <ListChecks size={14} />,
+          },
+          {
+            label: "Completed",
+            value: count(["completed"]),
+            hint: "Outcomes saved to Knowledge",
+            icon: <Check size={14} />,
+          },
+        ]}
+      />
+      {!rows.length ? (
+        <Card>
+          <EmptyState
+            icon={<FlaskConical size={20} />}
+            title="Plan your first experiment"
+            action={
+              <Button onClick={() => go("Axiom")}>
+                Open Axiom <ArrowRight />
+              </Button>
+            }
+          >
             Run an Axiom investigation, review the evidence and propose a
             measurable change.
-          </p>
-          <Button onClick={() => go("Axiom")}>
-            Open Axiom <ArrowRight />
-          </Button>
-        </section>
-      )}
-      {rows.map((r) => (
-        <article className={panel} key={r.id} id={r.id}>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium capitalize">
-              {r.status}
-            </span>
-            <span className={small}>
-              {r.origin} · {r.body.days} days · {r.body.targetPage}
-            </span>
-          </div>
-          <h3>{r.title}</h3>
-          {r.body.outcome && (
-            <div className="space-y-2 rounded-lg bg-muted p-4">
-              <strong className="capitalize">
-                {r.body.outcome.simulated ? "Simulated · " : ""}
-                {r.body.outcome.classification}
-              </strong>
-              <p>{r.body.outcome.observed}</p>
-              <p className={small}>
-                Confounders · {r.body.outcome.confounders}
-              </p>
-              <button className="link" onClick={() => go("Knowledge")}>
-                {events.find((e) => e.source_id === r.id)?.status ===
-                "completed"
-                  ? "View saved outcome"
-                  : "View outcome in Knowledge"}{" "}
-                <ArrowRight size={13} />
-              </button>
-            </div>
-          )}
-          <details open={!r.body.outcome}>
-            <summary>Experiment plan</summary>
-            <dl className="grid gap-4 sm:grid-cols-2">
-              {(
-                [
-                  "hypothesis",
-                  "change",
-                  "baseline",
-                  "direction",
-                  "criteria",
-                  "startedAt",
-                ] as const
-              ).map(
-                (k) =>
-                  r.body[k] && (
-                    <div key={k}>
-                      <dt className="font-medium capitalize">
-                        {k === "startedAt" ? "Started" : k}
-                      </dt>
-                      <dd className="text-muted-foreground">{r.body[k]}</dd>
-                    </div>
-                  ),
+          </EmptyState>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          {rows.map((r) => (
+            <Card key={r.id} id={r.id}>
+              <CardHead
+                title={r.title}
+                description={`${r.origin} · ${r.body.days} days · ${r.body.targetPage}`}
+                aside={<StatusPill status={r.status} />}
+              />
+              <div className="analytics-card-body">
+                {r.body.outcome && (
+                  <div className="analytics-callout analytics-callout-mint space-y-1.5">
+                    <strong className="text-[13px] capitalize text-emerald-800">
+                      {r.body.outcome.simulated ? "Simulated · " : ""}
+                      {r.body.outcome.classification}
+                    </strong>
+                    <p className="text-[13px]">{r.body.outcome.observed}</p>
+                    <p className={small}>
+                      Confounders · {r.body.outcome.confounders}
+                    </p>
+                    <button className="link" onClick={() => go("Knowledge")}>
+                      {events.find((e) => e.source_id === r.id)?.status ===
+                      "completed"
+                        ? "View saved outcome"
+                        : "View outcome in Knowledge"}{" "}
+                      <ArrowRight size={13} />
+                    </button>
+                  </div>
+                )}
+                <details open={!r.body.outcome}>
+                  <summary className="text-xs">Experiment plan</summary>
+                  <dl className="grid gap-4 pt-3 sm:grid-cols-2">
+                    {(
+                      [
+                        "hypothesis",
+                        "change",
+                        "baseline",
+                        "direction",
+                        "criteria",
+                        "startedAt",
+                      ] as const
+                    ).map(
+                      (k) =>
+                        r.body[k] && (
+                          <div key={k}>
+                            <dt className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                              {k === "startedAt" ? "Started" : k}
+                            </dt>
+                            <dd className="mt-0.5 text-[13px] text-[#52606a]">
+                              {r.body[k]}
+                            </dd>
+                          </div>
+                        ),
+                    )}
+                  </dl>
+                  <p className={`${small} pt-3`}>Record · {r.id}</p>
+                </details>
+                {r.status === "evaluating" && (
+                  <form
+                    className="space-y-2 border-t pt-4"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      act(`/experiments/${r.id}/outcome`, {
+                        ...Object.fromEntries(new FormData(e.currentTarget)),
+                        simulated: demo,
+                      });
+                    }}
+                  >
+                    <p className="text-[12.5px] font-medium">
+                      Record the outcome
+                    </p>
+                    <DashboardSelect
+                      label="Outcome"
+                      name="classification"
+                      className="w-full sm:w-52"
+                      defaultValue="promising"
+                      options={[
+                        { value: "promising", label: "Promising" },
+                        { value: "unsuccessful", label: "Unsuccessful" },
+                        { value: "inconclusive", label: "Inconclusive" },
+                      ]}
+                    />
+                    <input
+                      required
+                      name="observed"
+                      className={input}
+                      aria-label="Observed results"
+                      placeholder="Results compared to predeclared criteria"
+                    />
+                    <input
+                      required
+                      name="confounders"
+                      className={input}
+                      aria-label="Confounding factors"
+                      placeholder="Possible confounding factors"
+                    />
+                    <Button>
+                      Record {demo ? "simulated" : "observed"} outcome
+                    </Button>
+                  </form>
+                )}
+              </div>
+              {(advance[r.status] || !["cancelled", "completed"].includes(r.status)) && (
+                <div className="analytics-card-footer flex flex-wrap items-center gap-2">
+                  {advance[r.status] && (
+                    <Button
+                      onClick={() =>
+                        act(
+                          `/experiments/${r.id}`,
+                          { status: advance[r.status] },
+                          "PATCH",
+                        )
+                      }
+                    >
+                      {r.status === "proposed"
+                        ? "Approve"
+                        : r.status === "approved"
+                          ? "Start experiment"
+                          : "Begin evaluation"}
+                    </Button>
+                  )}
+                  {!["cancelled", "completed"].includes(r.status) && (
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        act(
+                          `/experiments/${r.id}`,
+                          { status: "cancelled" },
+                          "PATCH",
+                        )
+                      }
+                    >
+                      Cancel experiment
+                    </Button>
+                  )}
+                </div>
               )}
-            </dl>
-            <p className={small}>Record · {r.id}</p>
-          </details>
-          {(
-            {
-              proposed: "approved",
-              approved: "running",
-              running: "evaluating",
-            } as Record<string, string>
-          )[r.status] && (
-            <Button
-              onClick={() =>
-                act(
-                  `/experiments/${r.id}`,
-                  {
-                    status: (
-                      {
-                        proposed: "approved",
-                        approved: "running",
-                        running: "evaluating",
-                      } as Record<string, string>
-                    )[r.status],
-                  },
-                  "PATCH",
-                )
-              }
-            >
-              {r.status === "proposed"
-                ? "Approve"
-                : r.status === "approved"
-                  ? "Start experiment"
-                  : "Begin evaluation"}
-            </Button>
-          )}
-          {!["cancelled", "completed"].includes(r.status) && (
-            <Button
-              variant="ghost"
-              onClick={() =>
-                act(`/experiments/${r.id}`, { status: "cancelled" }, "PATCH")
-              }
-            >
-              Cancel experiment
-            </Button>
-          )}
-          {r.status === "evaluating" && (
-            <form
-              className="space-y-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                act(`/experiments/${r.id}/outcome`, {
-                  ...Object.fromEntries(new FormData(e.currentTarget)),
-                  simulated: demo,
-                });
-              }}
-            >
-              <DashboardSelect
-                label="Outcome"
-                name="classification"
-                className="w-full sm:w-52"
-                defaultValue="promising"
-                options={[
-                  { value: "promising", label: "Promising" },
-                  { value: "unsuccessful", label: "Unsuccessful" },
-                  { value: "inconclusive", label: "Inconclusive" },
-                ]}
-              />
-              <input
-                required
-                name="observed"
-                className={input}
-                aria-label="Observed results"
-                placeholder="Results compared to predeclared criteria"
-              />
-              <input
-                required
-                name="confounders"
-                className={input}
-                aria-label="Confounding factors"
-                placeholder="Possible confounding factors"
-              />
-              <Button>Record {demo ? "simulated" : "observed"} outcome</Button>
-            </form>
-          )}
-        </article>
-      ))}
-    </>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 export interface MemoryView {
@@ -948,102 +992,171 @@ export function Knowledge({
   const [task, set] = useState(
     "What constraints and experiment outcomes should inform the next decision?",
   );
+  const saved = data.events.filter((e) => e.status === "completed");
+  const pending = data.events.filter((e) => e.status !== "completed");
+  const categories = new Set(saved.map((e) => e.payload.category)).size;
+  const context = [profile.audience, profile.goals, profile.constraints].filter(
+    Boolean,
+  ).length;
   return (
-    <>
-      <section className={panel}>
-        <h3>Business context</h3>
-        {profile.audience || profile.goals || profile.constraints ? (
-          <dl className="grid gap-3 sm:grid-cols-3">
-            {[
-              ["Audience", profile.audience],
-              ["Goals", profile.goals],
-              ["Constraints", profile.constraints],
-            ].map(
-              ([name, value]) =>
-                value && (
-                  <div key={name}>
-                    <dt className="text-xs text-muted-foreground">{name}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ),
-            )}
-          </dl>
-        ) : (
-          <p className={small}>
-            Add audience, goals, and constraints in Settings to give Axiom
-            business context.
-          </p>
-        )}
-      </section>
-      <div className={panel + " agent"}>
-        <h3 className="flex items-center gap-2">
-          <BrainCircuit size={17} className="text-emerald-700" /> Explore past
-          decisions
-        </h3>
-        <label className="block font-medium">
-          Question about your history
-          <input
-            className={input}
-            value={task}
-            maxLength={1000}
-            onChange={(e) => set(e.target.value)}
-          />
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            disabled={task.trim().length < 3}
-            onClick={() => act("/memory/recall", { task })}
-          >
-            Find past evidence
-          </Button>{" "}
-          <Button
-            variant="outline"
-            disabled={task.trim().length < 3}
-            onClick={() => act("/memory/reflect", { task })}
-          >
-            Summarize findings
-          </Button>
-        </div>
-      </div>
-      {data.activity.map((r) => (
-        <article key={r.id} className={panel}>
-          <strong>{r.title}</strong>
-          {r.body.hypothesis ? (
-            <p>{r.body.hypothesis}</p>
+    <div className="analytics space-y-5">
+      <StatStrip
+        items={[
+          {
+            label: "Saved memories",
+            value: saved.length,
+            hint: "Observations and decisions",
+            icon: <BrainCircuit size={14} />,
+          },
+          {
+            label: "Pending sync",
+            value: pending.length,
+            hint: pending.length ? "Awaiting the memory bank" : "All caught up",
+            icon: <History size={14} />,
+          },
+          {
+            label: "Categories",
+            value: categories,
+            hint: "Distinct memory types",
+            icon: <Layers size={14} />,
+          },
+          {
+            label: "Context fields",
+            value: `${context}/3`,
+            hint: "Audience, goals and constraints",
+            icon: <ListChecks size={14} />,
+          },
+        ]}
+      />
+
+      <Card>
+        <CardHead
+          title="Business context"
+          description="What Axiom knows about your goals and constraints"
+          aside={<span className="analytics-count">{context}/3 filled</span>}
+        />
+        <div className="analytics-card-body">
+          {context ? (
+            <dl className="grid gap-4 sm:grid-cols-3">
+              {[
+                ["Audience", profile.audience],
+                ["Goals", profile.goals],
+                ["Constraints", profile.constraints],
+              ].map(
+                ([name, value]) =>
+                  value && (
+                    <div key={name}>
+                      <dt className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                        {name}
+                      </dt>
+                      <dd className="mt-0.5 text-[13px] text-[#52606a]">
+                        {value}
+                      </dd>
+                    </div>
+                  ),
+              )}
+            </dl>
           ) : (
-            <Units units={r.body.units ?? []} inspect={inspect} />
-          )}
-        </article>
-      ))}
-      <h3 className="font-semibold">Saved observations and decisions</h3>
-      {!data.events.length && (
-        <p>
-          Confirm business context or record an experiment outcome to build your
-          history.
-        </p>
-      )}
-      {data.events
-        .filter((e) => e.status === "completed")
-        .map((e) => (
-          <article key={e.id} className={panel}>
-            <p>{e.payload.text}</p>
             <p className={small}>
-              {e.payload.category.replaceAll("_", " ")} · {e.payload.origin} ·{" "}
-              {new Date(e.payload.at).toLocaleDateString("en-US", {
-                timeZone: "UTC",
-              })}
+              Add audience, goals, and constraints in Settings to give Axiom
+              business context.
             </p>
-            <Source id={e.source_id} inspect={inspect} />
-          </article>
-        ))}
-      {data.events.some((event) => event.status !== "completed") && (
-        <details className={panel}>
-          <summary className="font-medium">Knowledge sync diagnostics</summary>
-          {data.events
-            .filter((event) => event.status !== "completed")
-            .map((event) => (
-              <div key={event.id} className="space-y-2 border-t pt-3">
-                <p>{event.payload.text}</p>
+          )}
+        </div>
+      </Card>
+
+      <Card className="analytics-brief">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-2 text-emerald-800">
+            <BrainCircuit size={16} />
+            Explore past decisions
+          </h3>
+          <p>Search project history and summarize what it has learned.</p>
+          <label className="block">
+            <span className="sr-only">Question about your history</span>
+            <input
+              className={input}
+              value={task}
+              maxLength={1000}
+              onChange={(e) => set(e.target.value)}
+              placeholder="What constraints and experiment outcomes should inform the next decision?"
+            />
+          </label>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              disabled={task.trim().length < 3}
+              onClick={() => act("/memory/recall", { task })}
+            >
+              Find past evidence
+            </Button>
+            <Button
+              variant="outline"
+              disabled={task.trim().length < 3}
+              onClick={() => act("/memory/reflect", { task })}
+            >
+              Summarize findings
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {data.activity.map((r) => (
+        <Card key={r.id}>
+          <CardHead title={r.title} description="Memory response" />
+          <div className="analytics-card-body">
+            {r.body.hypothesis ? (
+              <p className="text-[13px]">{r.body.hypothesis}</p>
+            ) : (
+              <Units units={r.body.units ?? []} inspect={inspect} />
+            )}
+          </div>
+        </Card>
+      ))}
+
+      <Card>
+        <CardHead
+          title="Saved observations and decisions"
+          description="Confirmed context and experiment outcomes"
+          aside={<span className="analytics-count">{saved.length} saved</span>}
+        />
+        {saved.length ? (
+          <ul className="workspace-list">
+            {saved.map((e) => (
+              <li key={e.id} className="space-y-1.5 px-5 py-4">
+                <p className="text-[13px]">{e.payload.text}</p>
+                <p className={small}>
+                  {e.payload.category.replaceAll("_", " ")} ·{" "}
+                  {e.payload.origin} ·{" "}
+                  {new Date(e.payload.at).toLocaleDateString("en-US", {
+                    timeZone: "UTC",
+                  })}
+                </p>
+                <Source id={e.source_id} inspect={inspect} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState icon={<Lightbulb size={20} />} title="No memory yet">
+            Confirm business context or record an experiment outcome to build
+            your history.
+          </EmptyState>
+        )}
+      </Card>
+
+      {pending.length > 0 && (
+        <Card>
+          <CardHead
+            title="Knowledge sync diagnostics"
+            description="Entries still being written to the memory bank"
+            aside={<span className="analytics-count">{pending.length}</span>}
+          />
+          <div className="analytics-card-body space-y-3">
+            {pending.map((event) => (
+              <div
+                key={event.id}
+                className="space-y-2 rounded-lg border bg-[#fafbfc] p-3"
+              >
+                <p className="text-[13px]">{event.payload.text}</p>
                 <p className={small}>{event.error ?? event.status}</p>
                 {event.status === "failed" && (
                   <Button
@@ -1056,8 +1169,9 @@ export function Knowledge({
                 )}
               </div>
             ))}
-        </details>
+          </div>
+        </Card>
       )}
-    </>
+    </div>
   );
 }

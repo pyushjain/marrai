@@ -24,3 +24,9 @@
 - Verified with lint, workspace typecheck, production API and Next.js builds, and all 39 backend tests using disposable PostgreSQL. Five of six Chromium workspace tests pass; the marketing landing test is blocked in this environment because Clerk performs a browser handshake to its external development domain.
 
 Opportunities, workflow canvas, the full Knowledge experience, live paired evaluation and submission artifacts remain for later milestones.
+
+## Milestone 4 · Workspace design cohesion
+
+- Axiom, Experiments, Knowledge, Integrations and Activity now share the analytics card language: summary stat strips, card heads with counts, status pills, empty states, row lists and mint callouts from `cards.tsx`.
+- Added workspace row/list and status-variant CSS so experiment lifecycle and memory-sync states read consistently with the analytics and audit tabs, including a responsive single-column fallback.
+- Lint, workspace typecheck and the production Next.js build pass.

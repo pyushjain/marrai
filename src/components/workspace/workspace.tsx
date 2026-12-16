@@ -35,6 +35,7 @@ import { Overview, ActivityList } from "./overview";
 import { Axiom } from "./axiom";
 import { Sidebar, tabFromSlug, tabSlug, type Tab } from "./navigation";
 import { Button } from "@/components/ui/button";
+import { Card, CardHead, StatStrip } from "./cards";
 import "./dashboard.css";
 
 type Member = { name: string; role: string; organization: string };
@@ -418,9 +419,47 @@ export function Dashboard({
                 <Integrations s={s} act={act} go={go} preview={preview} />
               )}
               {tab === "Activity" && (
-                <section className={panel}>
-                  <ActivityList rows={s.timeline} inspect={openRecord} />
-                </section>
+                <div className="analytics space-y-5">
+                  <StatStrip
+                    items={[
+                      {
+                        label: "Events",
+                        value: s.timeline.length,
+                        hint: "Audits, prompts and decisions",
+                      },
+                      {
+                        label: "Site audits",
+                        value: s.timeline.filter((r) => r.kind === "scan")
+                          .length,
+                        hint: "Crawler runs",
+                      },
+                      {
+                        label: "Prompt responses",
+                        value: s.timeline.filter((r) => r.kind === "prompt")
+                          .length,
+                        hint: "Captured visibility checks",
+                      },
+                      {
+                        label: "Keyword snapshots",
+                        value: s.timeline.filter((r) => r.kind === "keywords")
+                          .length,
+                        hint: "Search Console imports",
+                      },
+                    ]}
+                  />
+                  <Card>
+                    <CardHead
+                      title="Workspace activity"
+                      description="Every audit, prompt and decision in one timeline"
+                      aside={
+                        <span className="analytics-count">
+                          {s.timeline.length} events
+                        </span>
+                      }
+                    />
+                    <ActivityList rows={s.timeline} inspect={openRecord} />
+                  </Card>
+                </div>
               )}
               {tab === "Settings" && (
                 <div className="max-w-4xl space-y-4">
