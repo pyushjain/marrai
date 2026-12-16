@@ -12,9 +12,16 @@ import { reasoning, type ReasoningProvider } from "../providers/reasoning.ts";
 
 // This allowlist deliberately excludes all historical experiences, even profile constraints.
 export async function observations(s: Store): Promise<Evidence[]> {
-  const groups = await Promise.all(
-    ["scan", "rival_scan", "keywords", "visibility"].map((k) => s.list(k, 12)),
-  );
+  // The imported study's time boundary is fixed. Never pass the all-days
+  // dashboard manifest, historical panels, or a mixed sample from other days.
+  const current = await s.list("crm_current", 1);
+  const groups = current.length
+    ? [current]
+    : await Promise.all(
+        ["scan", "rival_scan", "keywords", "visibility"].map((k) =>
+          s.list(k, 12),
+        ),
+      );
   return groups
     .flat()
     .filter((r) => r.status === "completed")

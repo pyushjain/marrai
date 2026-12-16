@@ -120,6 +120,28 @@ test("filters isolate prompt, market, platform and origin across both periods", 
   assert.deepEqual(report.options.countries, ["IN", "US"]);
   assert.equal(report.recent.length, 1);
 });
+test("combined analytics includes imported and simulated answers without reclassifying live observations", () => {
+  const rows = [
+    observation({ origin: "live" }),
+    observation({ origin: "synthetic", country: "IN" }),
+    observation({ origin: "imported" }),
+    observation({ origin: "imported", status: "failed" }),
+  ];
+  const read = (
+    origin: "combined" | "imported" | "synthetic",
+    country?: string,
+  ) => aggregateVisibility(brands, rows, { days: 30, origin, country }, now);
+  const combined = read("combined");
+  assert.equal(combined.summary.completed, 2);
+  assert.equal(combined.summary.failed, 1);
+  assert.deepEqual(
+    new Set(combined.recent.map((r) => r.origin)),
+    new Set(["imported", "synthetic"]),
+  );
+  assert.equal(read("combined", "IN").summary.completed, 1);
+  assert.equal(read("imported", "IN").summary.completed, 0);
+  assert.equal(read("synthetic", "US").summary.completed, 0);
+});
 test("explicit brand-list evidence is required for a rank; URL aliases cannot create mentions", () => {
   assert.deepEqual(
     extractRankings("Acme comes before Beta in this prose.", brands),

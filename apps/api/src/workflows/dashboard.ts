@@ -43,7 +43,7 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
            order by observed_at desc,id limit $2
          )
          select id,project_id,kind,title,provider,origin,status,observed_at,created_at,
-           case when position<=50 then body else body-'text'-'linkedSources' end as body
+            (case when position<=50 then body else body-'text'-'linkedSources' end) - 'importDetails' as body
          from recent order by position`,
           [s.project.id, visibilityReportLimit],
         )
@@ -56,10 +56,7 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
         "select id,title,kind,origin,observed_at,status from marrai.records where project_id=$1 order by observed_at desc limit 30",
         [s.project.id],
       ),
-      analytics(s.db, s.project, {
-        days: 30,
-        origin: s.project.demo ? "synthetic" : "live",
-      }),
+      analytics(s.db, s.project, { days: 30 }),
     ]);
     return {
       project: s.project,

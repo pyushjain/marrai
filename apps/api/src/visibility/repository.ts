@@ -45,7 +45,7 @@ export async function syncBrands(db: Database, project: Project) {
     await db.query(
       `insert into marrai.tracked_brands(project_id,domain,name,is_primary)
       values($1,$2,$3,$4) on conflict(project_id,domain) do update
-      set name=excluded.name,is_primary=excluded.is_primary,active=true`,
+       set name=case when excluded.is_primary then excluded.name else marrai.tracked_brands.name end,is_primary=excluded.is_primary,active=true`,
       [project.id, brand.domain.toLowerCase(), brand.name, brand.own],
     );
   }
@@ -153,12 +153,16 @@ export async function persistFacts(db: Database, project: Project, row: Entry) {
         row.id,
         mention.brandId,
         mention.count,
-        b.text ? "alias_match" : "legacy_count",
+        b.text && !(row.origin === "imported" && b.importDetails)
+          ? "alias_match"
+          : "legacy_count",
       ],
     );
   }
   if (row.status !== "completed") return;
-  for (const rank of extractRankings(String(b.text), brands)) {
+  for (const rank of extractRankings(String(b.text), brands).filter((r) =>
+    fact.mentions.some((m) => m.brandId === r.brandId),
+  )) {
     await db.query(
       "insert into marrai.brand_rankings(project_id,response_id,brand_id,position,evidence) values($1,$2,$3,$4,$5)",
       [project.id, row.id, rank.brandId, rank.position, rank.evidence],
@@ -194,9 +198,26 @@ export async function persistFacts(db: Database, project: Project, row: Entry) {
 export async function analytics(
   db: Database,
   project: Project,
-  query: AnalyticsQuery,
+  filters: Omit<AnalyticsQuery, "origin"> & {
+    origin?: AnalyticsQuery["origin"];
+  },
   now = new Date().toISOString(),
 ) {
+  // A workspace containing only imported responses should open populated. An
+  // explicitly selected origin (including an empty live cohort) always wins.
+  const origin =
+    filters.origin ??
+    (project.demo
+      ? "synthetic"
+      : ((
+          await db.query<{ origin: AnalyticsQuery["origin"] }>(
+            `select case when bool_or(origin='imported') and bool_or(origin='synthetic') then 'combined'
+                else (array_agg(origin order by observed_at desc))[1] end as origin
+              from (select origin,max(observed_at) as observed_at from marrai.visibility_responses where project_id=$1 group by origin) cohorts`,
+            [project.id],
+          )
+        ).rows[0]?.origin ?? "live"));
+  const query: AnalyticsQuery = { ...filters, origin };
   const brands = (
     await db.query<TrackedBrand>(
       "select id,domain,name,is_primary as own from marrai.tracked_brands where project_id=$1 and active order by is_primary desc,created_at,id",
@@ -215,10 +236,15 @@ export async function analytics(
       coalesce((select jsonb_agg(jsonb_build_object('url',s.url,'domain',s.domain,'type',s.source_type))
         from marrai.response_citations c join marrai.citation_sources s on s.project_id=c.project_id and s.id=c.source_id
         where c.project_id=r.project_id and c.response_id=r.id and c.kind='citation'),'[]') as citations
-    from marrai.visibility_responses r where r.project_id=$1 and r.origin=$2
+    from marrai.visibility_responses r where r.project_id=$1 and r.origin=any($2::text[])
       and r.observed_at >= ($3::date - ($4::int * 2 - 1))::timestamp at time zone 'UTC'
       and r.observed_at < ($3::date + 1)::timestamp at time zone 'UTC'`,
-      [project.id, query.origin, now.slice(0, 10), query.days],
+      [
+        project.id,
+        origin === "combined" ? ["imported", "synthetic"] : [origin],
+        now.slice(0, 10),
+        query.days,
+      ],
     )
   ).rows;
   return aggregateVisibility(

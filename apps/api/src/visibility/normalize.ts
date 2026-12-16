@@ -166,14 +166,15 @@ export function observationFromEntry(
     citationsObserved: completed && capture?.citationsObserved !== false,
     mentions: completed
       ? brands.flatMap((brand) => {
-          const count = text
-            ? occurrences(prose, [
-                brand.domain,
-                brand.domain.split(".")[0],
-                brand.name,
-                ...(brand.aliases ?? []),
-              ])
-            : (counts[brand.domain] ?? 0);
+          const count =
+            text && !(row.origin === "imported" && b.importDetails)
+              ? occurrences(prose, [
+                  brand.domain,
+                  brand.domain.split(".")[0],
+                  brand.name,
+                  ...(brand.aliases ?? []),
+                ])
+              : (counts[brand.domain] ?? 0);
           return count > 0
             ? [
                 {

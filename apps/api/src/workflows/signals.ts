@@ -77,8 +77,8 @@ export function signalRoutes(app: FastifyInstance, scope: Scope) {
           .optional(),
         promptId: z.uuid().optional(),
         origin: z
-          .enum(["live", "imported", "synthetic"])
-          .default(s.project.demo ? "synthetic" : "live"),
+          .enum(["live", "imported", "synthetic", "combined"])
+          .optional(),
       })
       .parse(r.query);
     return analytics(s.db, s.project, query);

@@ -28,7 +28,7 @@ export interface AnalyticsQuery {
   platform?: string;
   country?: string;
   promptId?: string;
-  origin: AnalyticsOrigin;
+  origin: AnalyticsOrigin | "combined"; // Query only: imported + simulated, never a stored origin.
 }
 export interface AnalyticsMetric {
   value: number | null;
@@ -109,6 +109,9 @@ const labels: Record<string, string> = {
   chatgpt: "ChatGPT",
   gemini: "Gemini",
   google_ai_mode: "Google AI Mode",
+  google_ai_overviews: "Google AI Overviews",
+  claude: "Claude",
+  perplexity: "Perplexity",
 };
 export const platformLabel = (id: string) => labels[id] ?? id;
 const ratio = (n: number, d: number) => (d ? n / d : null);
@@ -133,7 +136,7 @@ export function aggregateVisibility(
   const start = end - query.days * dayMs;
   const previousStart = start - query.days * dayMs;
   const own = brands.find((b) => b.own)?.id;
-  const eligible = observations.filter((r) => r.origin === query.origin);
+  const eligible = observations.filter((r) => query.origin === 'combined' ? r.origin === 'imported' || r.origin === 'synthetic' : r.origin === query.origin);
   const selected = eligible.filter(
     (r) =>
       (!query.platform || r.platform === query.platform) &&
