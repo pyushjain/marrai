@@ -1,0 +1,10 @@
+rung,key,label,definition
+1,negative,Negative mention,The brand is named and the judge read the sentiment toward it as negative (linked or not). The worst outcome.
+2,absent,Not present,The brand is not named in the answer and the answer has no link to the brand's website.
+3,citation,Citation only,The answer links to the brand's website but never names the brand in the visible text (a 'ghost citation').
+4,mention,"Passing mention, no link, neutral","The brand is named in passing, without a link to its site, with neutral sentiment, not recommended."
+5,mention_pos,"Passing mention, no link, positive","The brand is named with positive sentiment but not recommended, and without a link."
+6,mention_link,"Passing mention with link, neutral","The brand is named and the answer links to its site, neutral sentiment, not recommended."
+7,mention_link_pos,"Passing mention with link, positive","The brand is named with a link and positive sentiment, but not recommended."
+8,rec,"Recommended, no link","The answer recommends the brand (advice, praise or a ranked position) but has no link to the brand's site."
+9,rec_link,Recommended with link,The answer recommends the brand and links to the brand's website. The best outcome.

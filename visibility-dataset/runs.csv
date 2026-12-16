@@ -1,0 +1,4 @@
+run,capture_date,answers,judged,no_answer,judge_method,judge_model
+1,2026-12-04,3000,2997,3,ladder-v2,claude-sonnet-5-5
+2,2026-12-06,3000,2990,10,ladder-v2,claude-sonnet-5-5
+3,2026-12-07,3000,2990,10,ladder-v2,claude-sonnet-5-5

@@ -1,0 +1,516 @@
+industry,brand_key,brand,domains,roster_order
+crm,salesforce,Salesforce,salesforce.com,1
+crm,hubspot,HubSpot,hubspot.com,2
+crm,zoho-crm,Zoho CRM,zoho.com,3
+crm,pipedrive,Pipedrive,pipedrive.com,4
+crm,freshsales,Freshsales,freshworks.com,5
+crm,monday-crm,monday CRM,monday.com,6
+crm,insightly,Insightly,insightly.com,7
+crm,less-annoying-crm,Less Annoying CRM,lessannoyingcrm.com,8
+crm,copper,Copper,copper.com,9
+crm,nimble,Nimble,nimble.com,10
+crm,keap,Keap,keap.com,11
+crm,activecampaign,ActiveCampaign,activecampaign.com,12
+crm,capsule,Capsule,capsulecrm.com,13
+crm,close,Close,close.com,14
+crm,nutshell,Nutshell,nutshell.com,15
+crm,microsoft-dynamics-365,Microsoft Dynamics 365,microsoft.com;dynamics.microsoft.com,16
+crm,sugarcrm,SugarCRM,sugarcrm.com,17
+crm,zendesk-sell,Zendesk Sell,zendesk.com,18
+crm,bigin,Bigin,bigin.com;bigin.zoho.com,19
+crm,attio,Attio,attio.com,20
+crm,folk,folk,folk.app,21
+crm,streak,Streak,streak.com,22
+crm,agile-crm,Agile CRM,agilecrm.com,23
+crm,bitrix24,Bitrix24,bitrix24.com,24
+crm,engagebay,EngageBay,engagebay.com,25
+crm,brevo,Brevo,brevo.com,26
+crm,odoo,Odoo,odoo.com,27
+crm,vtiger,Vtiger,vtiger.com,28
+crm,apptivo,Apptivo,apptivo.com,29
+crm,zendesk,Zendesk,zendesk.com,30
+crm,freshworks,Freshworks,freshworks.com,31
+crm,oracle-netsuite,Oracle NetSuite,netsuite.com;oracle.com,32
+crm,sap,SAP,sap.com,33
+crm,creatio,Creatio,creatio.com,34
+crm,pipeline-crm,Pipeline CRM,pipelinecrm.com,35
+crm,salesflare,Salesflare,salesflare.com,36
+crm,onepagecrm,OnePageCRM,onepagecrm.com,37
+crm,really-simple-systems,Really Simple Systems,reallysimplesystems.com,38
+crm,zoho,Zoho,zoho.com,39
+crm,monday-com,Monday.com,monday.com,40
+crm,notion,Notion,notion.so;notion.com,41
+crm,airtable,Airtable,airtable.com,42
+crm,clay,Clay,clay.com,43
+project-management,asana,Asana,asana.com,1
+project-management,monday-com,monday.com,monday.com,2
+project-management,trello,Trello,trello.com,3
+project-management,clickup,ClickUp,clickup.com,4
+project-management,jira,Jira,atlassian.com,5
+project-management,notion,Notion,notion.so;notion.com,6
+project-management,basecamp,Basecamp,basecamp.com,7
+project-management,wrike,Wrike,wrike.com,8
+project-management,smartsheet,Smartsheet,smartsheet.com,9
+project-management,teamwork,Teamwork,teamwork.com,10
+project-management,airtable,Airtable,airtable.com,11
+project-management,microsoft-project,Microsoft Project,microsoft.com,12
+project-management,zoho-projects,Zoho Projects,zoho.com,13
+project-management,linear,Linear,linear.app,14
+project-management,hive,Hive,hive.com,15
+project-management,ntask,nTask,ntaskmanager.com,16
+email-marketing,mailchimp,Mailchimp,mailchimp.com,1
+email-marketing,klaviyo,Klaviyo,klaviyo.com,2
+email-marketing,brevo,Brevo,brevo.com,3
+email-marketing,activecampaign,ActiveCampaign,activecampaign.com,4
+email-marketing,constant-contact,Constant Contact,constantcontact.com,5
+email-marketing,convertkit,ConvertKit,kit.com;convertkit.com,6
+email-marketing,kit,Kit,kit.com,7
+email-marketing,omnisend,Omnisend,omnisend.com,8
+email-marketing,mailerlite,MailerLite,mailerlite.com,9
+email-marketing,getresponse,GetResponse,getresponse.com,10
+email-marketing,aweber,AWeber,aweber.com,11
+email-marketing,drip,Drip,drip.com,12
+email-marketing,hubspot,HubSpot,hubspot.com,13
+email-marketing,campaign-monitor,Campaign Monitor,campaignmonitor.com,14
+email-marketing,moosend,Moosend,moosend.com,15
+email-marketing,beehiiv,Beehiiv,beehiiv.com,16
+accounting-software,quickbooks,QuickBooks,quickbooks.intuit.com;intuit.com,1
+accounting-software,xero,Xero,xero.com,2
+accounting-software,freshbooks,FreshBooks,freshbooks.com,3
+accounting-software,wave,Wave,waveapps.com,4
+accounting-software,zoho-books,Zoho Books,zoho.com,5
+accounting-software,sage,Sage,sage.com,6
+accounting-software,netsuite,NetSuite,netsuite.com,7
+accounting-software,freeagent,FreeAgent,freeagent.com,8
+accounting-software,kashoo,Kashoo,kashoo.com,9
+accounting-software,zipbooks,ZipBooks,zipbooks.com,10
+accounting-software,bench,Bench,bench.co,11
+accounting-software,puzzle,Puzzle,puzzle.io,12
+accounting-software,odoo,Odoo,odoo.com,13
+accounting-software,bonsai,Bonsai,hellobonsai.com,14
+accounting-software,patriot,Patriot,patriotsoftware.com,15
+payroll,gusto,Gusto,gusto.com,1
+payroll,adp,ADP,adp.com,2
+payroll,paychex,Paychex,paychex.com,3
+payroll,rippling,Rippling,rippling.com,4
+payroll,onpay,OnPay,onpay.com,5
+payroll,quickbooks-payroll,QuickBooks Payroll,quickbooks.intuit.com;intuit.com,6
+payroll,justworks,Justworks,justworks.com,7
+payroll,paycor,Paycor,paycor.com,8
+payroll,patriot-payroll,Patriot Payroll,patriotsoftware.com,9
+payroll,surepayroll,SurePayroll,surepayroll.com,10
+payroll,square-payroll,Square Payroll,squareup.com,11
+payroll,deel,Deel,deel.com,12
+payroll,remote,Remote,remote.com,13
+payroll,paylocity,Paylocity,paylocity.com,14
+payroll,trinet,TriNet,trinet.com,15
+payroll,wave-payroll,Wave Payroll,waveapps.com,16
+payroll,homebase,Homebase,joinhomebase.com,17
+payroll,papaya-global,Papaya Global,papayaglobal.com,18
+hr-software,bamboohr,BambooHR,bamboohr.com,1
+hr-software,rippling,Rippling,rippling.com,2
+hr-software,gusto,Gusto,gusto.com,3
+hr-software,workday,Workday,workday.com,4
+hr-software,deel,Deel,deel.com,5
+hr-software,hibob,HiBob,hibob.com,6
+hr-software,paycor,Paycor,paycor.com,7
+hr-software,paylocity,Paylocity,paylocity.com,8
+hr-software,namely,Namely,namely.com,9
+hr-software,zenefits,Zenefits,zenefits.com;trinet.com,10
+hr-software,adp-workforce-now,ADP Workforce Now,adp.com,11
+hr-software,ukg,UKG,ukg.com,12
+hr-software,personio,Personio,personio.com,13
+hr-software,justworks,Justworks,justworks.com,14
+hr-software,lattice,Lattice,lattice.com,15
+hr-software,zoho-people,Zoho People,zoho.com,16
+hr-software,goco,GoCo,goco.io,17
+hr-software,factorial,Factorial,factorialhr.com,18
+hr-software,sage-hr,Sage HR,sage.com,19
+ecommerce-platforms,shopify,Shopify,shopify.com,1
+ecommerce-platforms,woocommerce,WooCommerce,woocommerce.com,2
+ecommerce-platforms,bigcommerce,BigCommerce,bigcommerce.com,3
+ecommerce-platforms,wix,Wix,wix.com,4
+ecommerce-platforms,squarespace,Squarespace,squarespace.com,5
+ecommerce-platforms,adobe-commerce,Adobe Commerce,business.adobe.com;magento.com,6
+ecommerce-platforms,square-online,Square Online,squareup.com,7
+ecommerce-platforms,ecwid,Ecwid,ecwid.com,8
+ecommerce-platforms,shift4shop,Shift4Shop,shift4shop.com,9
+ecommerce-platforms,prestashop,PrestaShop,prestashop.com,10
+ecommerce-platforms,salesforce-commerce-cloud,Salesforce Commerce Cloud,salesforce.com,11
+ecommerce-platforms,commercetools,commercetools,commercetools.com,12
+ecommerce-platforms,volusion,Volusion,volusion.com,13
+ecommerce-platforms,webflow,Webflow,webflow.com,14
+ecommerce-platforms,sellfy,Sellfy,sellfy.com,15
+ecommerce-platforms,big-cartel,Big Cartel,bigcartel.com,16
+ecommerce-platforms,godaddy,GoDaddy,godaddy.com,17
+ecommerce-platforms,shopware,Shopware,shopware.com,18
+password-managers,1password,1Password,1password.com,1
+password-managers,bitwarden,Bitwarden,bitwarden.com,2
+password-managers,lastpass,LastPass,lastpass.com,3
+password-managers,dashlane,Dashlane,dashlane.com,4
+password-managers,keeper,Keeper,keepersecurity.com,5
+password-managers,nordpass,NordPass,nordpass.com,6
+password-managers,proton-pass,Proton Pass,proton.me,7
+password-managers,roboform,RoboForm,roboform.com,8
+password-managers,enpass,Enpass,enpass.io,9
+password-managers,keepass,KeePass,keepass.info,10
+password-managers,keepassxc,KeePassXC,keepassxc.org,11
+password-managers,zoho-vault,Zoho Vault,zoho.com,12
+password-managers,apple-passwords,Apple Passwords,apple.com,13
+password-managers,google-password-manager,Google Password Manager,passwords.google.com;google.com,14
+password-managers,microsoft-authenticator,Microsoft Authenticator,microsoft.com,15
+password-managers,passbolt,Passbolt,passbolt.com,16
+password-managers,psono,Psono,psono.com,17
+running-shoes,nike,Nike,nike.com,1
+running-shoes,brooks,Brooks,brooksrunning.com,2
+running-shoes,asics,ASICS,asics.com,3
+running-shoes,hoka,Hoka,hoka.com,4
+running-shoes,new-balance,New Balance,newbalance.com,5
+running-shoes,saucony,Saucony,saucony.com,6
+running-shoes,adidas,Adidas,adidas.com,7
+running-shoes,on,On,on.com;on-running.com,8
+running-shoes,mizuno,Mizuno,mizuno.com;mizunousa.com,9
+running-shoes,altra,Altra,altrarunning.com,10
+running-shoes,puma,Puma,puma.com,11
+running-shoes,under-armour,Under Armour,underarmour.com,12
+running-shoes,reebok,Reebok,reebok.com,13
+running-shoes,skechers,Skechers,skechers.com,14
+running-shoes,salomon,Salomon,salomon.com,15
+running-shoes,topo-athletic,Topo Athletic,topoathletic.com,16
+running-shoes,karhu,Karhu,karhu.com,17
+running-shoes,diadora,Diadora,diadora.com,18
+running-shoes,newton,Newton,newtonrunning.com,19
+running-shoes,361-degrees,361 Degrees,361usa.com,20
+running-shoes,xero-shoes,Xero Shoes,xeroshoes.com,21
+running-shoes,merrell,Merrell,merrell.com,22
+running-shoes,nnormal,Nnormal,nnormal.com,23
+running-shoes,craft,Craft,craftsportswear.com,24
+running-shoes,tracksmith,Tracksmith,tracksmith.com,25
+running-shoes,allbirds,Allbirds,allbirds.com,26
+running-shoes,li-ning,Li-Ning,lining.com,27
+running-shoes,anta,Anta,anta.com,28
+running-shoes,zappos,Zappos,zappos.com,29
+running-shoes,running-warehouse,Running Warehouse,runningwarehouse.com,30
+running-shoes,fleet-feet,Fleet Feet,fleetfeet.com,31
+running-shoes,rei,REI,rei.com,32
+running-shoes,road-runner-sports,Road Runner Sports,roadrunnersports.com,33
+running-shoes,dick-s-sporting-goods,Dick's Sporting Goods,dickssportinggoods.com,34
+running-shoes,holabird-sports,Holabird Sports,holabirdsports.com,35
+running-shoes,nordstrom,Nordstrom,nordstrom.com,36
+running-shoes,foot-locker,Foot Locker,footlocker.com,37
+running-shoes,finish-line,Finish Line,finishline.com,38
+running-shoes,amazon,Amazon,amazon.com,39
+running-shoes,backcountry,Backcountry,backcountry.com,40
+mattresses,casper,Casper,casper.com,1
+mattresses,purple,Purple,purple.com,2
+mattresses,tempur-pedic,Tempur-Pedic,tempurpedic.com,3
+mattresses,saatva,Saatva,saatva.com,4
+mattresses,helix,Helix,helixsleep.com,5
+mattresses,nectar,Nectar,nectarsleep.com,6
+mattresses,tuft-needle,Tuft & Needle,tuftandneedle.com,7
+mattresses,leesa,Leesa,leesa.com,8
+mattresses,avocado,Avocado,avocadogreenmattress.com,9
+mattresses,winkbed,WinkBed,winkbeds.com,10
+mattresses,dreamcloud,DreamCloud,dreamcloudsleep.com,11
+mattresses,bear,Bear,bearmattress.com,12
+mattresses,brooklyn-bedding,Brooklyn Bedding,brooklynbedding.com,13
+mattresses,sealy,Sealy,sealy.com,14
+mattresses,serta,Serta,serta.com,15
+mattresses,beautyrest,Beautyrest,beautyrest.com,16
+mattresses,sleep-number,Sleep Number,sleepnumber.com,17
+mattresses,mattress-firm,Mattress Firm,mattressfirm.com,18
+mattresses,costco,Costco,costco.com,19
+mattresses,amazon,Amazon,amazon.com,20
+mattresses,wayfair,Wayfair,wayfair.com,21
+mattresses,macy-s,Macy's,macys.com,22
+mattresses,ashley,Ashley,ashleyfurniture.com,23
+mattresses,raymour-flanigan,Raymour & Flanigan,raymourflanigan.com,24
+mattresses,bob-s-discount-furniture,Bob's Discount Furniture,mybobs.com,25
+mattresses,sam-s-club,Sam's Club,samsclub.com,26
+mattresses,walmart,Walmart,walmart.com,27
+mattresses,sleep-outfitters,Sleep Outfitters,sleepoutfitters.com,28
+mattresses,rooms-to-go,Rooms To Go,roomstogo.com,29
+robot-vacuums,irobot-roomba,iRobot Roomba,irobot.com,1
+robot-vacuums,irobot,iRobot,irobot.com,2
+robot-vacuums,roomba,Roomba,irobot.com,3
+robot-vacuums,roborock,Roborock,roborock.com,4
+robot-vacuums,eufy,Eufy,eufy.com,5
+robot-vacuums,shark,Shark,sharkclean.com,6
+robot-vacuums,ecovacs,Ecovacs,ecovacs.com,7
+robot-vacuums,dreame,Dreame,dreametech.com,8
+robot-vacuums,narwal,Narwal,narwal.com,9
+robot-vacuums,samsung,Samsung,samsung.com,10
+robot-vacuums,dyson,Dyson,dyson.com,11
+robot-vacuums,eureka,Eureka,eureka.com,12
+robot-vacuums,yeedi,Yeedi,yeedi.com,13
+robot-vacuums,ilife,iLife,iliferobot.com,14
+robot-vacuums,bissell,Bissell,bissell.com,15
+robot-vacuums,lefant,Lefant,lefant.com,16
+air-purifiers,coway,Coway,cowaymega.com;coway.com,1
+air-purifiers,levoit,Levoit,levoit.com,2
+air-purifiers,blueair,Blueair,blueair.com,3
+air-purifiers,dyson,Dyson,dyson.com,4
+air-purifiers,winix,Winix,winixamerica.com,5
+air-purifiers,honeywell,Honeywell,honeywellpluggedin.com;honeywell.com,6
+air-purifiers,molekule,Molekule,molekule.com,7
+air-purifiers,iqair,IQAir,iqair.com,8
+air-purifiers,rabbit-air,Rabbit Air,rabbitair.com,9
+air-purifiers,alen,Alen,alen.com,10
+air-purifiers,austin-air,Austin Air,austinair.com,11
+air-purifiers,shark,Shark,sharkclean.com,12
+air-purifiers,medify-air,Medify Air,medifyair.com,13
+air-purifiers,mila,Mila,milacares.com,14
+air-purifiers,smart-air,Smart Air,smartairfilters.com,15
+air-purifiers,airdoctor,AirDoctor,airdoctorpro.com,16
+air-purifiers,philips,Philips,philips.com,17
+air-purifiers,germguardian,GermGuardian,guardiantechnologies.com,18
+headphones,sony,Sony,sony.com;electronics.sony.com,1
+headphones,bose,Bose,bose.com,2
+headphones,apple-airpods,Apple AirPods,apple.com,3
+headphones,sennheiser,Sennheiser,sennheiser-hearing.com;sennheiser.com,4
+headphones,beats,Beats,beatsbydre.com,5
+headphones,bowers-wilkins,Bowers & Wilkins,bowerswilkins.com,6
+headphones,jabra,Jabra,jabra.com,7
+headphones,anker-soundcore,Anker Soundcore,soundcore.com,8
+headphones,jbl,JBL,jbl.com,9
+headphones,samsung-galaxy-buds,Samsung Galaxy Buds,samsung.com,10
+headphones,google-pixel-buds,Google Pixel Buds,store.google.com,11
+headphones,technics,Technics,technics.com,12
+headphones,bang-olufsen,Bang & Olufsen,bang-olufsen.com,13
+headphones,focal,Focal,focal.com,14
+headphones,shure,Shure,shure.com,15
+headphones,sonos,Sonos,sonos.com,16
+headphones,nothing,Nothing,nothing.tech,17
+headphones,1more,1More,usa.1more.com;1more.com,18
+electric-toothbrushes,oral-b,Oral-B,oralb.com,1
+electric-toothbrushes,philips-sonicare,Philips Sonicare,usa.philips.com;philips.com,2
+electric-toothbrushes,quip,Quip,getquip.com,3
+electric-toothbrushes,colgate,Colgate,colgate.com;shop.colgate.com,4
+electric-toothbrushes,burst,Burst,burstoralcare.com,5
+electric-toothbrushes,waterpik,Waterpik,waterpik.com,6
+electric-toothbrushes,spotlight-oral-care,Spotlight Oral Care,spotlightoralcare.com,7
+electric-toothbrushes,bitvae,Bitvae,bitvae.com,8
+electric-toothbrushes,fairywill,Fairywill,fairywill.com,9
+electric-toothbrushes,suri,Suri,trysuri.com,10
+electric-toothbrushes,goby,Goby,goby.co,11
+electric-toothbrushes,aquasonic,Aquasonic,aquasonic.com,12
+electric-toothbrushes,hum-by-colgate,Hum by Colgate,colgate.com,13
+electric-toothbrushes,foreo,Foreo,foreo.com,14
+electric-toothbrushes,boka,Boka,boka.com,15
+electric-toothbrushes,laifen,Laifen,laifentech.com,16
+meal-kits,hellofresh,HelloFresh,hellofresh.com,1
+meal-kits,blue-apron,Blue Apron,blueapron.com,2
+meal-kits,home-chef,Home Chef,homechef.com,3
+meal-kits,everyplate,EveryPlate,everyplate.com,4
+meal-kits,sunbasket,Sunbasket,sunbasket.com,5
+meal-kits,green-chef,Green Chef,greenchef.com,6
+meal-kits,dinnerly,Dinnerly,dinnerly.com,7
+meal-kits,marley-spoon,Marley Spoon,marleyspoon.com,8
+meal-kits,factor,Factor,factor75.com,9
+meal-kits,purple-carrot,Purple Carrot,purplecarrot.com,10
+meal-kits,hungryroot,Hungryroot,hungryroot.com,11
+meal-kits,gobble,Gobble,gobble.com,12
+meal-kits,cookunity,CookUnity,cookunity.com,13
+meal-kits,daily-harvest,Daily Harvest,daily-harvest.com,14
+meal-kits,trifecta,Trifecta,trifectanutrition.com,15
+vpns,nordvpn,NordVPN,nordvpn.com,1
+vpns,expressvpn,ExpressVPN,expressvpn.com,2
+vpns,surfshark,Surfshark,surfshark.com,3
+vpns,proton-vpn,Proton VPN,protonvpn.com;proton.me,4
+vpns,cyberghost,CyberGhost,cyberghostvpn.com,5
+vpns,private-internet-access,Private Internet Access,privateinternetaccess.com,6
+vpns,pia,PIA,privateinternetaccess.com,7
+vpns,mullvad,Mullvad,mullvad.net,8
+vpns,ipvanish,IPVanish,ipvanish.com,9
+vpns,windscribe,Windscribe,windscribe.com,10
+vpns,hotspot-shield,Hotspot Shield,hotspotshield.com,11
+vpns,tunnelbear,TunnelBear,tunnelbear.com,12
+vpns,privadovpn,PrivadoVPN,privadovpn.com,13
+vpns,norton-vpn,Norton VPN,norton.com,14
+vpns,hide-me,Hide.me,hide.me,15
+travel-credit-cards,chase-sapphire-preferred,Chase Sapphire Preferred,chase.com;creditcards.chase.com,1
+travel-credit-cards,chase-sapphire-reserve,Chase Sapphire Reserve,chase.com;creditcards.chase.com,2
+travel-credit-cards,chase-freedom-unlimited,Chase Freedom Unlimited,chase.com;creditcards.chase.com,3
+travel-credit-cards,chase,Chase,chase.com;creditcards.chase.com,4
+travel-credit-cards,capital-one-venture-x,Capital One Venture X,capitalone.com,5
+travel-credit-cards,capital-one-venture,Capital One Venture,capitalone.com,6
+travel-credit-cards,capital-one-ventureone,Capital One VentureOne,capitalone.com,7
+travel-credit-cards,capital-one,Capital One,capitalone.com,8
+travel-credit-cards,american-express-platinum,American Express Platinum,americanexpress.com,9
+travel-credit-cards,american-express-gold,American Express Gold,americanexpress.com,10
+travel-credit-cards,american-express-green,American Express Green,americanexpress.com,11
+travel-credit-cards,amex-platinum,Amex Platinum,americanexpress.com,12
+travel-credit-cards,amex-gold,Amex Gold,americanexpress.com,13
+travel-credit-cards,american-express,American Express,americanexpress.com,14
+travel-credit-cards,citi-strata-premier,Citi Strata Premier,citi.com,15
+travel-credit-cards,citi-strata-elite,Citi Strata Elite,citi.com,16
+travel-credit-cards,citi,Citi,citi.com,17
+travel-credit-cards,bilt,Bilt,biltrewards.com;bilt.com,18
+travel-credit-cards,wells-fargo-autograph,Wells Fargo Autograph,wellsfargo.com,19
+travel-credit-cards,wells-fargo-autograph-journey,Wells Fargo Autograph Journey,wellsfargo.com,20
+travel-credit-cards,wells-fargo,Wells Fargo,wellsfargo.com,21
+travel-credit-cards,bank-of-america-travel-rewards,Bank of America Travel Rewards,bankofamerica.com,22
+travel-credit-cards,bank-of-america-premium-rewards,Bank of America Premium Rewards,bankofamerica.com,23
+travel-credit-cards,bank-of-america,Bank of America,bankofamerica.com,24
+travel-credit-cards,discover-it-miles,Discover it Miles,discover.com,25
+travel-credit-cards,discover,Discover,discover.com,26
+travel-credit-cards,u-s-bank-altitude-reserve,U.S. Bank Altitude Reserve,usbank.com,27
+travel-credit-cards,u-s-bank-altitude-connect,U.S. Bank Altitude Connect,usbank.com,28
+travel-credit-cards,u-s-bank,U.S. Bank,usbank.com,29
+travel-credit-cards,barclays,Barclays,barclaysus.com;cards.barclaysus.com,30
+travel-credit-cards,chase-ink,Chase Ink,chase.com,31
+travel-credit-cards,marriott-bonvoy,Marriott Bonvoy,marriott.com,32
+travel-credit-cards,hilton-honors,Hilton Honors,hilton.com,33
+travel-credit-cards,delta-skymiles,Delta SkyMiles,delta.com,34
+travel-credit-cards,united-explorer,United Explorer,united.com,35
+travel-credit-cards,southwest-rapid-rewards,Southwest Rapid Rewards,southwest.com,36
+travel-credit-cards,robinhood-gold-card,Robinhood Gold Card,robinhood.com,37
+travel-credit-cards,robinhood,Robinhood,robinhood.com,38
+travel-credit-cards,penfed,PenFed,penfed.org,39
+travel-credit-cards,navy-federal,Navy Federal,navyfederal.org,40
+home-insurance,state-farm,State Farm,statefarm.com,1
+home-insurance,allstate,Allstate,allstate.com,2
+home-insurance,usaa,USAA,usaa.com,3
+home-insurance,amica,Amica,amica.com,4
+home-insurance,lemonade,Lemonade,lemonade.com,5
+home-insurance,nationwide,Nationwide,nationwide.com,6
+home-insurance,liberty-mutual,Liberty Mutual,libertymutual.com,7
+home-insurance,farmers,Farmers,farmers.com,8
+home-insurance,travelers,Travelers,travelers.com,9
+home-insurance,progressive,Progressive,progressive.com,10
+home-insurance,erie-insurance,Erie Insurance,erieinsurance.com,11
+home-insurance,chubb,Chubb,chubb.com,12
+home-insurance,hippo,Hippo,hippo.com,13
+home-insurance,american-family,American Family,amfam.com,14
+home-insurance,auto-owners,Auto-Owners,auto-owners.com,15
+home-insurance,country-financial,Country Financial,countryfinancial.com,16
+online-therapy,betterhelp,BetterHelp,betterhelp.com,1
+online-therapy,talkspace,Talkspace,talkspace.com,2
+online-therapy,cerebral,Cerebral,cerebral.com,3
+online-therapy,brightside,Brightside,brightside.com,4
+online-therapy,amwell,Amwell,amwell.com,5
+online-therapy,mdlive,MDLIVE,mdlive.com,6
+online-therapy,teladoc,Teladoc,teladoc.com;teladochealth.com,7
+online-therapy,headspace,Headspace,headspace.com,8
+online-therapy,calmerry,Calmerry,calmerry.com,9
+online-therapy,regain,ReGain,regain.us,10
+online-therapy,online-therapy-com,Online-Therapy.com,online-therapy.com,11
+online-therapy,grow-therapy,Grow Therapy,growtherapy.com,12
+online-therapy,alma,Alma,helloalma.com,13
+online-therapy,rula,Rula,rula.com,14
+online-therapy,thriveworks,Thriveworks,thriveworks.com,15
+online-therapy,7-cups,7 Cups,7cups.com,16
+online-therapy,zocdoc,Zocdoc,zocdoc.com,17
+web-hosting,bluehost,Bluehost,bluehost.com,1
+web-hosting,siteground,SiteGround,siteground.com,2
+web-hosting,hostinger,Hostinger,hostinger.com,3
+web-hosting,wp-engine,WP Engine,wpengine.com,4
+web-hosting,kinsta,Kinsta,kinsta.com,5
+web-hosting,dreamhost,DreamHost,dreamhost.com,6
+web-hosting,hostgator,HostGator,hostgator.com,7
+web-hosting,godaddy,GoDaddy,godaddy.com,8
+web-hosting,a2-hosting,A2 Hosting,a2hosting.com,9
+web-hosting,inmotion-hosting,InMotion Hosting,inmotionhosting.com,10
+web-hosting,cloudways,Cloudways,cloudways.com,11
+web-hosting,flywheel,Flywheel,getflywheel.com,12
+web-hosting,namecheap,Namecheap,namecheap.com,13
+web-hosting,ionos,IONOS,ionos.com,14
+web-hosting,pressable,Pressable,pressable.com,15
+web-hosting,wordpress-com,WordPress.com,wordpress.com,16
+web-hosting,rocket-net,Rocket.net,rocket.net,17
+web-hosting,liquid-web,Liquid Web,liquidweb.com,18
+pet-insurance,lemonade,Lemonade,lemonade.com,1
+pet-insurance,healthy-paws,Healthy Paws,healthypawspetinsurance.com,2
+pet-insurance,trupanion,Trupanion,trupanion.com,3
+pet-insurance,embrace,Embrace,embracepetinsurance.com,4
+pet-insurance,spot,Spot,spotpetins.com,5
+pet-insurance,aspca-pet-health-insurance,ASPCA Pet Health Insurance,aspcapetinsurance.com,6
+pet-insurance,pets-best,Pets Best,petsbest.com,7
+pet-insurance,figo,Figo,figopetinsurance.com,8
+pet-insurance,nationwide,Nationwide,petinsurance.com;nationwide.com,9
+pet-insurance,fetch,Fetch,fetchpet.com,10
+pet-insurance,metlife,MetLife,metlifepetinsurance.com;metlife.com,11
+pet-insurance,pumpkin,Pumpkin,pumpkin.care,12
+pet-insurance,paw-protect,Paw Protect,pawprotect.com,13
+pet-insurance,odie,Odie,odiepetinsurance.com,14
+pet-insurance,manypets,ManyPets,manypets.com,15
+pet-insurance,chewy-careplus,Chewy CarePlus,chewy.com,16
+pet-insurance,wagmo,Wagmo,wagmo.io,17
+car-insurance,geico,GEICO,geico.com,1
+car-insurance,progressive,Progressive,progressive.com,2
+car-insurance,state-farm,State Farm,statefarm.com,3
+car-insurance,allstate,Allstate,allstate.com,4
+car-insurance,usaa,USAA,usaa.com,5
+car-insurance,liberty-mutual,Liberty Mutual,libertymutual.com,6
+car-insurance,nationwide,Nationwide,nationwide.com,7
+car-insurance,farmers,Farmers,farmers.com,8
+car-insurance,travelers,Travelers,travelers.com,9
+car-insurance,american-family,American Family,amfam.com,10
+car-insurance,erie-insurance,Erie Insurance,erieinsurance.com,11
+car-insurance,auto-owners,Auto-Owners,auto-owners.com,12
+car-insurance,root,Root,joinroot.com,13
+car-insurance,lemonade,Lemonade,lemonade.com,14
+car-insurance,the-hartford,The Hartford,thehartford.com,15
+car-insurance,amica,Amica,amica.com,16
+car-insurance,mercury,Mercury,mercuryinsurance.com,17
+car-insurance,safeco,Safeco,safeco.com,18
+car-insurance,esurance,Esurance,esurance.com,19
+car-insurance,the-general,The General,thegeneral.com,20
+car-insurance,clearcover,Clearcover,clearcover.com,21
+car-insurance,country-financial,Country Financial,countryfinancial.com,22
+tax-software,turbotax,TurboTax,turbotax.intuit.com;intuit.com,1
+tax-software,h-r-block,H&R Block,hrblock.com,2
+tax-software,taxact,TaxAct,taxact.com,3
+tax-software,taxslayer,TaxSlayer,taxslayer.com,4
+tax-software,freetaxusa,FreeTaxUSA,freetaxusa.com,5
+tax-software,cash-app-taxes,Cash App Taxes,cash.app,6
+tax-software,jackson-hewitt,Jackson Hewitt,jacksonhewitt.com,7
+tax-software,irs-free-file,IRS Free File,irs.gov,8
+tax-software,irs-direct-file,IRS Direct File,directfile.irs.gov;irs.gov,9
+tax-software,liberty-tax,Liberty Tax,libertytax.com,10
+tax-software,eztaxreturn,ezTaxReturn,eztaxreturn.com,11
+tax-software,olt,OLT,olt.com,12
+tax-software,keeper,Keeper,keepertax.com,13
+tax-software,expatfile,Expatfile,expatfile.tax,14
+tax-software,myexpattaxes,MyExpatTaxes,myexpattaxes.com,15
+tax-software,greenback-expat-tax-services,Greenback Expat Tax Services,greenbacktaxservices.com,16
+tax-software,taxes-for-expats,Taxes for Expats,taxesforexpats.com,17
+tax-software,1040-com,1040.com,1040.com,18
+budgeting-apps,ynab,YNAB,ynab.com,1
+budgeting-apps,monarch-money,Monarch Money,monarchmoney.com,2
+budgeting-apps,copilot,Copilot,copilot.money,3
+budgeting-apps,rocket-money,Rocket Money,rocketmoney.com,4
+budgeting-apps,everydollar,EveryDollar,ramseysolutions.com,5
+budgeting-apps,goodbudget,Goodbudget,goodbudget.com,6
+budgeting-apps,pocketguard,PocketGuard,pocketguard.com,7
+budgeting-apps,quicken-simplifi,Quicken Simplifi,quicken.com,8
+budgeting-apps,honeydue,Honeydue,honeydue.com,9
+budgeting-apps,empower,Empower,empower.com,10
+budgeting-apps,tiller,Tiller,tillerhq.com,11
+budgeting-apps,lunch-money,Lunch Money,lunchmoney.app,12
+budgeting-apps,origin,Origin,useorigin.com,13
+budgeting-apps,zeta,Zeta,askzeta.com,14
+budgeting-apps,fudget,Fudget,fudget.com,15
+budgeting-apps,nerdwallet,NerdWallet,nerdwallet.com,16
+budgeting-apps,credit-karma,Credit Karma,creditkarma.com,17
+budgeting-apps,actual-budget,Actual Budget,actualbudget.org,18
+language-apps,duolingo,Duolingo,duolingo.com,1
+language-apps,babbel,Babbel,babbel.com,2
+language-apps,rosetta-stone,Rosetta Stone,rosettastone.com,3
+language-apps,pimsleur,Pimsleur,pimsleur.com,4
+language-apps,busuu,Busuu,busuu.com,5
+language-apps,memrise,Memrise,memrise.com,6
+language-apps,italki,italki,italki.com,7
+language-apps,preply,Preply,preply.com,8
+language-apps,lingoda,Lingoda,lingoda.com,9
+language-apps,mondly,Mondly,mondly.com,10
+language-apps,drops,Drops,languagedrops.com,11
+language-apps,lingq,LingQ,lingq.com,12
+language-apps,speak,Speak,speak.com,13
+language-apps,mango-languages,Mango Languages,mangolanguages.com,14
+language-apps,anki,Anki,apps.ankiweb.net;ankiweb.net,15
+language-apps,lingopie,Lingopie,lingopie.com,16
+language-apps,clozemaster,Clozemaster,clozemaster.com,17
+language-apps,hellotalk,HelloTalk,hellotalk.com,18
+language-apps,tandem,Tandem,tandem.net,19
+language-apps,fluentu,FluentU,fluentu.com,20

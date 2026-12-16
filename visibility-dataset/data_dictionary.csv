@@ -1,0 +1,28 @@
+file,column,meaning
+industries.csv,industry,Industry id used as a key in every other file.
+industries.csv,kind,"B2B software, consumer products, consumer services or financial products."
+industries.csv,roster_brands,Number of brands on the industry's roster (the brands scored in every answer).
+brands.csv,brand_key,Stable key for the brand within its industry; joins brand_cells.csv.
+brands.csv,domains,"Website domains that count as a link to the brand, separated by ';'. A link to a subdomain counts too."
+brands.csv,roster_order,Position on the roster as drafted (1 = first). Every brand is scored the same way; order carries no weight.
+prompts.csv,prompt_type,"best_options = asks which products or services are best (plain, or with a use-case modifier); informational = asks a question about the category without asking for a pick."
+prompts.csv,modifier,"plain, use_case or informational wording variant."
+prompts.csv,review,kept or changed in the human review before collection; original_prompt holds the pre-review text when changed.
+runs.csv,capture_date,Date the answers were collected (US Eastern). Each run asked every prompt once on every engine.
+answers.csv,status,judged = scored; no_answer = the engine returned nothing (Google showed no AI Overview); judge_error = scoring failed.
+answers.csv,links_shown,"Number of links visible in the answer (inline links, numbered sources, Google reference links). Retrieved-but-unshown pages are not counted."
+answers.csv,roster_brands_named,How many roster brands the answer names in its visible text.
+answers.csv,roster_brands_linked,How many roster brands have a link to their own website in the answer.
+answers.csv,roster_brands_recommended,How many roster brands the judge marked as recommended (rungs 8 and 9).
+answers.csv,nobody_named,1 when a judged answer names no roster brand at all; blank otherwise.
+brand_cells.csv,named,1 if the brand is named in the visible answer text (alias match confirmed by the judge).
+brand_cells.csv,linked,1 if the answer shows a link whose host is one of the brand's domains.
+brand_cells.csv,recommended,"1 if the judge read advice, praise or a ranked position attached to the brand. Being listed in a comma list or table is a mention, not a recommendation."
+brand_cells.csv,sentiment,"pos, neu or neg as read by the judge; blank when the brand is not named."
+brand_cells.csv,rung,"1-9 on the ladder, in order of how good the outcome is for the brand: 1 = negative mention, 2 = not present, 9 = recommended with link; see rungs.csv."
+brand_cells.csv,matched_phrase,The text that matched the brand name.
+brand_cells.csv,brand_link,"The first link in the answer to the brand's own site, if any."
+brand_cells.csv,judge_evidence,The judge's short note on why it labelled the brand as it did.
+brand_cells.csv,linked_via_named_sibling,"1 when the brand is linked but not named AND another roster brand that shares its website domain (Zoho / Zoho CRM) is named in the same answer. These are roster artefacts, not real ghost citations; the report leaves them out of ghost counts."
+links.csv,roster_brand_domain,"brand_key of the roster brand whose domain the link points to, blank for every other link."
+answer_text.csv,answer_text,Full visible text of the answer as returned by the engine (markdown).

@@ -1,0 +1,26 @@
+industry,industry_name,kind,roster_brands,prompts
+crm,CRM,B2B software,43,20
+project-management,Project management,B2B software,16,20
+email-marketing,Email marketing,B2B software,16,20
+accounting-software,Accounting software,B2B software,15,20
+payroll,Payroll services,B2B software,18,20
+hr-software,HR software,B2B software,19,20
+ecommerce-platforms,Ecommerce platforms,B2B software,18,20
+password-managers,Password managers,B2B software,17,20
+running-shoes,Running shoes,Consumer products,40,20
+mattresses,Mattresses,Consumer products,29,20
+robot-vacuums,Robot vacuums,Consumer products,16,20
+air-purifiers,Air purifiers,Consumer products,18,20
+headphones,Noise-cancelling headphones,Consumer products,18,20
+electric-toothbrushes,Electric toothbrushes,Consumer products,16,20
+meal-kits,Meal kits,Consumer services,15,20
+vpns,VPNs,Consumer services,15,20
+travel-credit-cards,Credit cards,Consumer services,40,20
+home-insurance,Home insurance,Consumer services,16,20
+online-therapy,Online therapy,Consumer services,17,20
+web-hosting,Web hosting,Consumer services,18,20
+pet-insurance,Pet insurance,Consumer services,17,20
+car-insurance,Car insurance,Consumer services,22,20
+tax-software,Online tax filing,Consumer services,18,20
+budgeting-apps,Budgeting apps,Consumer services,18,20
+language-apps,Language learning apps,Consumer services,20,20
