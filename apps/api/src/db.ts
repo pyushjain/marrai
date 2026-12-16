@@ -1,5 +1,5 @@
 import pg from "pg";
-import type { Entry, Origin, Project } from "@marrai/contracts";
+import type { bootstrap, Entry, Origin, Project } from "@marrai/contracts";
 import { config } from "./config.ts";
 import { ApiError, missing } from "./errors.ts";
 
@@ -45,21 +45,55 @@ export async function openProject(org: string) {
 }
 export async function syncProject(
   org: string,
-  data: { domain: string; competitors: string[] },
-) {
-  return (
-    await database().query<Project>(
-      `insert into marrai.projects(org_id,domain,competitors,demo) values($1,$2,$3,$4) on conflict(org_id) do update set org_id=excluded.org_id returning *`,
-      [
-        org,
-        data.domain,
-        data.competitors,
-        config.DEMO_MODE &&
-          config.DEMO_ORG_ID === org &&
-          data.domain === "relaynest.example",
-      ],
-    )
-  ).rows[0];
+  data: ReturnType<typeof bootstrap.parse>,
+  client?: pg.PoolClient,
+): Promise<Project> {
+  if (!client) return transaction((c) => syncProject(org, data, c));
+  const inserted = await client.query<Project>(
+    `insert into marrai.projects(org_id,domain,competitors,demo,profile)
+     values($1,$2,$3,$4,$5) on conflict(org_id) do nothing returning *`,
+    [
+      org,
+      data.domain,
+      data.competitors,
+      config.DEMO_MODE &&
+        config.DEMO_ORG_ID === org &&
+        data.domain === "relaynest.example",
+      data.initialProfile ?? {},
+    ],
+  );
+  const project = inserted.rows[0];
+  if (!project)
+    return (
+      await client.query<Project>(
+        "select * from marrai.projects where org_id=$1",
+        [org],
+      )
+    ).rows[0];
+  const store = new Store(project, client);
+  if (data.initialProfile) {
+    const profile = data.initialProfile;
+    const context = await store.add({
+      kind: "context",
+      title: "Organization profile confirmed",
+      body: profile,
+    });
+    await store.enqueue(context.id, "retain", {
+      sourceId: context.id,
+      category: "business_context",
+      text: `Confirmed organization profile: ${JSON.stringify(profile)}`,
+      at: new Date(context.observed_at).toISOString(),
+      origin: context.origin,
+    });
+  }
+  if (data.initialPrompt)
+    await store.add({
+      kind: "prompt",
+      status: "active",
+      title: data.initialPrompt,
+      body: { prompt: data.initialPrompt },
+    });
+  return project;
 }
 export type NewEntry = {
   kind: string;

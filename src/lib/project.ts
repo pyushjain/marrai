@@ -3,29 +3,36 @@ export type Project = {
   competitors: string[];
 };
 
-export const competitorFields = ["competitor1", "competitor2", "competitor3"] as const;
+export const competitorFields = [
+  "competitor1",
+  "competitor2",
+  "competitor3",
+] as const;
 export type ProjectField = "domain" | (typeof competitorFields)[number];
 
-export type ProjectFormState = {
-  errors?: Partial<Record<ProjectField, string>>;
-  error?: string;
-};
+const domainPattern =
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/;
 
-const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/;
-
-function normalizeDomain(value: string) {
+export function normalizeDomain(value: string) {
   if (!value || value.length > 2048 || /\s/.test(value)) {
     return null;
   }
 
   try {
     const url = new URL(value.includes("://") ? value : `https://${value}`);
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.port) {
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.port
+    ) {
       return null;
     }
 
     const hostname = url.hostname.replace(/\.$/, "").replace(/^www\./, "");
-    return hostname.length <= 253 && domainPattern.test(hostname) ? hostname : null;
+    return hostname.length <= 253 && domainPattern.test(hostname)
+      ? hostname
+      : null;
   } catch {
     return null;
   }
@@ -34,7 +41,8 @@ function normalizeDomain(value: string) {
 export function parseProjectForm(form: FormData) {
   const errors: Partial<Record<ProjectField, string>> = {};
   const rawDomain = form.get("domain");
-  const domain = typeof rawDomain === "string" ? normalizeDomain(rawDomain.trim()) : null;
+  const domain =
+    typeof rawDomain === "string" ? normalizeDomain(rawDomain.trim()) : null;
 
   if (!domain) {
     errors.domain = "Enter a valid domain, such as example.com.";
@@ -47,11 +55,12 @@ export function parseProjectForm(form: FormData) {
       continue;
     }
 
-    const competitor = typeof value === "string" ? normalizeDomain(value.trim()) : null;
+    const competitor =
+      typeof value === "string" ? normalizeDomain(value.trim()) : null;
     if (!competitor) {
       errors[field] = "Enter a valid competitor domain.";
     } else if (competitor === domain) {
-      errors[field] = "Use a different domain from your project.";
+      errors[field] = "Use a different domain from your organization.";
     } else if (competitors.has(competitor)) {
       errors[field] = "You already added this competitor.";
     } else {
@@ -67,15 +76,24 @@ export function parseProjectForm(form: FormData) {
 }
 
 export function readProject(value: unknown): Project | null {
-  if (typeof value !== "object" || value === null || !("domain" in value) || !("competitors" in value)) {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("domain" in value) ||
+    !("competitors" in value)
+  ) {
     return null;
   }
 
-  if (typeof value.domain !== "string" || !Array.isArray(value.competitors) ||
-      !value.competitors.every((competitor): competitor is string => typeof competitor === "string")) {
+  if (
+    typeof value.domain !== "string" ||
+    !Array.isArray(value.competitors) ||
+    !value.competitors.every(
+      (competitor): competitor is string => typeof competitor === "string",
+    )
+  ) {
     return null;
   }
 
   return { domain: value.domain, competitors: value.competitors };
 }
-

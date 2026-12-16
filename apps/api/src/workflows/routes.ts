@@ -32,7 +32,7 @@ export function learningRoutes(app: FastifyInstance, scope: Scope) {
       throw new ApiError(
         409,
         "audit_needed",
-        "Run a website audit in Visibility first.",
+        "Run a site audit first.",
       );
     return {
       ...(await suggestProfile(s.project.domain, scan.body.pages)),

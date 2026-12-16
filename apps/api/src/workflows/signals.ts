@@ -1,10 +1,10 @@
-import type {
-  Entry,
-  Project,
-  SignalReport,
-  Visibility,
+import {
+  question,
+  type Entry,
+  type ImportSnapshot,
+  type Visibility,
 } from "@marrai/contracts";
-import { question } from "@marrai/contracts";
+import { reports } from "./reports.ts";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { config } from "../config.ts";
@@ -15,7 +15,7 @@ import { SearchConsoleCsvProvider } from "../providers/rankings.ts";
 import { AzureSearchVisibilityProvider } from "../providers/visibility.ts";
 import { keyOf, rid } from "./routes.ts";
 import { hash } from "./learning.ts";
-import type { ImportSnapshot } from "@marrai/contracts";
+export { reports };
 
 // Only compare the same query on two explicitly dated observations. Undated exports have unknown windows.
 export function keywordChanges(imports: Entry<ImportSnapshot>[]) {
@@ -52,123 +52,6 @@ export function keywordChanges(imports: Entry<ImportSnapshot>[]) {
     .slice(0, 100);
 }
 
-const owns = (host: string, d: string) => host === d || host.endsWith("." + d);
-export function reports(
-  p: Project,
-  records: Entry<Visibility>[],
-): SignalReport[] {
-  const groups = Map.groupBy(records, (r) =>
-    JSON.stringify([r.body.provider, r.body.model, r.origin]),
-  );
-  return [...groups.values()]
-    .filter((rows) => rows[0].body.provider)
-    .map((rows) => {
-      const samples = rows
-        .filter((r) => r.status === "completed")
-        .sort(
-          (a, b) =>
-            new Date(a.observed_at).getTime() -
-            new Date(b.observed_at).getTime(),
-        );
-      const n = samples.length,
-        rec = samples.filter((r) => r.body.recommended !== null);
-      const cites = new Map<string, SignalReport["citations"][number]>(),
-        last = new Map<string, Entry<Visibility>>(),
-        changes: SignalReport["changes"] = [],
-        days = new Map<
-          string,
-          { at: string; mentions: number; responses: number }
-        >();
-      for (const r of samples) {
-        for (const source of r.body.citations) {
-          const c = cites.get(source.url) ?? {
-            source,
-            count: 0,
-            firstParty: owns(source.domain, p.domain),
-            recordIds: [],
-          };
-          c.count++;
-          c.recordIds.push(r.id);
-          cites.set(source.url, c);
-        }
-        const prev = last.get(r.body.promptId);
-        if (prev) {
-          const a = new Set(prev.body.citations.map((c) => c.url)),
-            b = new Set(r.body.citations.map((c) => c.url));
-          changes.push({
-            prompt: r.body.prompt,
-            id: r.id,
-            previousId: prev.id,
-            gained: [...b].filter((u) => !a.has(u)),
-            lost: [...a].filter((u) => !b.has(u)),
-          });
-        }
-        last.set(r.body.promptId, r);
-        const day = new Date(r.observed_at).toISOString().slice(0, 10);
-        const d = days.get(day) ?? { at: day, mentions: 0, responses: 0 };
-        d.responses++;
-        if (r.body.counts[p.domain] > 0) d.mentions++;
-        days.set(day, d);
-      }
-      const total = samples.reduce(
-        (a, r) => a + Object.values(r.body.counts).reduce((a, b) => a + b, 0),
-        0,
-      );
-      return {
-        provider: rows[0].body.provider,
-        model: rows[0].body.model,
-        origin: rows[0].origin,
-        n,
-        attempted: rows.length,
-        from: new Date(
-          samples[0]?.observed_at ?? rows[0].observed_at,
-        ).toISOString(),
-        to: new Date(
-          samples.at(-1)?.observed_at ?? rows[0].observed_at,
-        ).toISOString(),
-        visibility: n
-          ? samples.filter((r) => r.body.counts[p.domain] > 0).length / n
-          : null,
-        recommendation: rec.length
-          ? rec.filter((r) => r.body.recommended).length / rec.length
-          : null,
-        eligibleRecommendations: rec.length,
-        gaps: samples
-          .filter(
-            (r) => !r.body.citations.some((c) => owns(c.domain, p.domain)),
-          )
-          .flatMap((r) =>
-            r.body.citations
-              .filter((c) => p.competitors.some((d) => owns(c.domain, d)))
-              .map((c) => ({
-                domain: c.domain,
-                prompt: r.body.prompt,
-                recordId: r.id,
-                url: c.original,
-              })),
-          )
-          .slice(-25)
-          .reverse(),
-        competitors: [p.domain, ...p.competitors].map((domain) => {
-          const mentions = samples.reduce(
-            (a, r) => a + (r.body.counts[domain] ?? 0),
-            0,
-          );
-          return {
-            domain,
-            mentions,
-            share: total ? mentions / total : null,
-            citedResponses: samples.filter((r) =>
-              r.body.citations.some((c) => owns(c.domain, domain)),
-            ).length,
-          };
-        }),
-        citations: [...cites.values()].sort((a, b) => b.count - a.count),
-        changes: changes.reverse(),
-        trend: [...days.values()],
-      };
-    });
-}
 const root = "/v1/projects/:org";
 export function signalRoutes(app: FastifyInstance, scope: Scope) {
   handlers.visibility = async (s, p) =>

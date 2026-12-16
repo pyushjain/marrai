@@ -6,6 +6,14 @@ One backend runs bounded workflows. Observations are timestamped records. A reco
 
 Demo projects use a dedicated namespace and explicit synthetic provenance. Missing keys are capability failures, never an instruction to switch to fixtures.
 
+## Organization enrollment
+
+`GET /v1/onboarding` checks the signed-in user’s verified primary email. A recognized shared or disposable provider gets a private workspace. Other domains match exactly, including subdomains. The API checks a server-written Clerk `companyDomain` marker against the tracked domain before offering a team. An old project or a website entered by a personal account cannot claim access to a company.
+
+`POST /v1/onboarding` checks membership and the email again. PostgreSQL advisory locks serialize setup per user and work domain. The API stores the name and job function in private Clerk user metadata. The first team member creates the organization. Later members confirm the match and receive the standard member role. The chosen job function never determines permissions. Everyone with a verified email at that domain can join, so shared providers missing from the bundled domain list must be excluded before use. The app selects the earliest Marrai membership across all Clerk pages for both dashboard and API access.
+
+Clerk writes are external to PostgreSQL. The organization’s private metadata carries the original profile and prompt so opening the workspace can retry a failed database bootstrap. Only the first insert initializes those values. Profile, memory job and prompt are committed together. No search runs automatically.
+
 ## Runtime boundaries
 
 ```text

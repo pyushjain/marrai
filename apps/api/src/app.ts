@@ -1,3 +1,4 @@
+import { onboardingRoutes } from "./onboarding.ts";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
@@ -63,6 +64,7 @@ export async function buildApp(auth: Identity = identity) {
       return res.code(503).send({ status: "database_unavailable" });
     }
   });
+  onboardingRoutes(app, auth);
   const scope = projectRoutes(app, auth);
   learningRoutes(app, scope);
   scanRoutes(app, scope);

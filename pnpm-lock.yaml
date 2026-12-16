@@ -297,6 +297,9 @@ importers:
       fastify:
         specifier: ^5.6.0
         version: 5.12.9
+      free-email-domains:
+        specifier: 1.16.15
+        version: 1.16.15
       ipaddr.js:
         specifier: ^2.5.0
         version: 2.5.0
@@ -3081,6 +3084,10 @@ packages:
         optional: true
       react-dom:
         optional: true
+
+  free-email-domains@1.16.15:
+    resolution: {integrity: sha512-Vx5KW9YPuC9CfJRbnpAO3N4A75g+MXAIW435/DMmjhNvqVR94OFrpQUNLjKsGX9aB5Is0XyEz2RgvjtgtrTnIw==}
+    engines: {node: '>= 18'}
 
   fresh@2.0.0:
     resolution: {integrity: sha512-Rx/WycZ60HOaqLKAi6cHRKKI7zxWbJ31MhntmtwMoaTeF7XFH9hhBp8vITaMidfljRQ6eYWCKkaTK+ykVJHP2A==}
@@ -7783,6 +7790,8 @@ snapshots:
     optionalDependencies:
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
+
+  free-email-domains@1.16.15: {}
 
   fresh@2.0.0: {}
 

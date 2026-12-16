@@ -1,5 +1,5 @@
 import { createClerkClient, verifyToken } from "@clerk/backend";
-import { bootstrap, orgId } from "@marrai/contracts";
+import { bootstrap, orgId, primaryOrganization } from "@marrai/contracts";
 import { config } from "./config.ts";
 import { ApiError, missing } from "./errors.ts";
 
@@ -9,7 +9,7 @@ export interface Identity {
   metadata: (org: string) => Promise<ReturnType<typeof bootstrap.parse>>;
   organizations: (user: string) => Promise<string[]>;
 }
-const clerk = () =>
+export const clerk = () =>
   createClerkClient({
     secretKey: config.CLERK_SECRET_KEY ?? missing("CLERK_SECRET_KEY"),
   });
@@ -47,12 +47,7 @@ export const identity: Identity = {
   },
   async member(user, org) {
     orgId.parse(org);
-    const { data } = await clerk().organizations.getOrganizationMembershipList({
-      organizationId: org,
-      userId: [user],
-      limit: 1,
-    });
-    if (!data.some((m) => m.publicUserData?.userId === user))
+    if ((await workspaceFor(user)) !== org)
       throw new ApiError(403, "forbidden", "Workspace membership required.");
   },
   async metadata(org) {
@@ -64,13 +59,14 @@ export const identity: Identity = {
     return bootstrap.parse(o.privateMetadata.project);
   },
   async organizations(user) {
-    return (
-      await clerk().users.getOrganizationMembershipList({
-        userId: user,
-        limit: 100,
-      })
-    ).data
-      .filter((m) => m.organization.publicMetadata?.marraiProject === true)
-      .map((m) => m.organization.id);
+    const org = await workspaceFor(user);
+    return org ? [org] : [];
   },
 };
+
+export function workspaceFor(userId: string) {
+  const { users } = clerk();
+  return primaryOrganization((offset) =>
+    users.getOrganizationMembershipList({ userId, limit: 100, offset }),
+  );
+}

@@ -5,10 +5,6 @@ export const domain = z
   .hostname()
   .max(253)
   .refine((v) => v.includes(".") && !/^\d+\.\d+\.\d+\.\d+$/.test(v));
-export const bootstrap = z.strictObject({
-  domain,
-  competitors: z.array(domain).max(3),
-});
 export const origin = z.enum(["live", "imported", "synthetic"]);
 export const category = z.enum([
   "business_context",
@@ -34,6 +30,74 @@ export const profile = z.strictObject({
   keywords: z.array(z.string().trim().min(1).max(120)).max(30),
 });
 export type Profile = z.infer<typeof profile>;
+export const bootstrap = z.strictObject({
+  domain,
+  competitors: z.array(domain).max(3),
+  initialProfile: profile.optional(),
+  initialPrompt: question.optional(),
+});
+export const roles = [
+  "Founder",
+  "Marketing",
+  "SEO",
+  "Content",
+  "Product",
+  "Other",
+] as const;
+export const objectives = [
+  "Grow AI visibility",
+  "Earn more citations",
+  "Compare competitors",
+] as const;
+const personalDetails = z.object({
+  name: z.string().trim().min(1).max(100),
+  role: z.enum(roles),
+});
+export const enrollment = z.discriminatedUnion("mode", [
+  personalDetails.extend({ mode: z.literal("join") }).strict(),
+  personalDetails
+    .extend({
+      mode: z.literal("create"),
+      organization: z.string().trim().min(1).max(100),
+      domain,
+      competitors: z.array(domain).max(3),
+      goal: z.enum(objectives),
+      prompt: question.optional(),
+    })
+    .strict(),
+]);
+export type Enrollment = z.infer<typeof enrollment>;
+export type CompanyMatch = {
+  domain: string | null;
+  organization: string | null;
+};
+
+// The first Marrai membership remains the workspace for legacy multi-project accounts.
+type Membership = {
+  createdAt: number;
+  organization: {
+    id: string;
+    publicMetadata: { marraiProject?: unknown } | null;
+  };
+};
+export async function primaryOrganization(
+  list: (offset: number) => Promise<{ data: Membership[]; totalCount: number }>,
+) {
+  const memberships: Membership[] = [];
+  while (true) {
+    const { data, totalCount } = await list(memberships.length);
+    memberships.push(...data);
+    if (!data.length || memberships.length >= totalCount) break;
+  }
+  return memberships
+    .filter((m) => m.organization.publicMetadata?.marraiProject === true)
+    .sort(
+      (a, b) =>
+        a.createdAt - b.createdAt ||
+        a.organization.id.localeCompare(b.organization.id),
+    )[0]?.organization.id;
+}
+
 export interface Project {
   id: string;
   org_id: string;
@@ -248,5 +312,14 @@ export interface SignalReport {
     gained: string[];
     lost: string[];
   }[];
-  trend: { at: string; mentions: number; responses: number }[];
+  trend: {
+    at: string;
+    mentions: number;
+    responses: number;
+    cited: number;
+    brandCount: number;
+    totalCount: number;
+    recommended: number;
+    classified: number;
+  }[];
 }

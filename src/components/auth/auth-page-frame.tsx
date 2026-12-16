@@ -3,12 +3,14 @@ import { Suspense, type ReactNode } from "react";
 const copy = {
   "sign-in": {
     title: "Back to your workspace.",
-    description: "Open a saved project or set up a new website.",
+    description:
+      "Continue tracking your organization’s visibility in AI search.",
     loading: "Loading sign in…",
   },
   "sign-up": {
-    title: "Start with your domain.",
-    description: "Create your account, then add a website and up to three competitors.",
+    title: "Meet your search team.",
+    description:
+      "Use your work email to find your organization or create its workspace.",
     loading: "Loading sign up…",
   },
 } as const;
@@ -49,7 +51,10 @@ export function AuthPageFrame({
         <div className="mx-auto w-full min-w-0 max-w-md">
           <Suspense
             fallback={
-              <p role="status" className="py-10 text-center text-body text-muted-foreground">
+              <p
+                role="status"
+                className="py-10 text-center text-body text-muted-foreground"
+              >
                 {content.loading}
               </p>
             }

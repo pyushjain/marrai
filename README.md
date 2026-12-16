@@ -8,10 +8,15 @@ SEO teams can usually see a drop in citations. It is harder to answer *“What d
 
 ## The product
 
+With the frontend running, open [the read-only workspace preview](http://localhost:3000/demo) without signing in. Its fictional responses, memories and scripted comparison illustrate the interface. It never calls a model or accesses a project. Use the signed-in workspace for the live demonstration.
+
 | Workspace screen | What you can do |
 |---|---|
-| Overview | Confirm a business profile, review a draft from an audit, see measured trends and open source records from the timeline. |
-| Visibility | Audit up to three pages, compare scans, import Search Console CSVs, track prompts, run web search and inspect provider-returned citations. |
+| Overview | Review AI visibility, first-party citation rate, share of voice and recommendation rate. Select a chart date to prepare a Strategist question. |
+| Visibility | Track prompts, run web search, filter answers by prompt, inspect citations and import Search Console CSVs. |
+| Site audit | Audit up to three pages and compare findings with the previous scan. |
+| Activity | Open the source record for a recent observation or decision. |
+| Settings | Review a draft from an audit or confirm a business profile. |
 | Competitors | Compare observed mentions, cited responses, citation gaps and public page audits for up to three competitors. |
 | Experiments | Propose from a recommendation, approve, start, evaluate, classify results and record confounders. |
 | Memory | Inspect source IDs and sync status, retry failed retention, recall actual units and reflect on history. |
@@ -39,14 +44,18 @@ pnpm dev:api       # terminal 1: Fastify + persistent worker
 pnpm dev:web       # terminal 2: Next.js (pnpm dev is also supported)
 ```
 
-Open `http://localhost:3000/onboarding`. Create or reuse an organization-backed project. `GET http://localhost:4000/ready` checks the migrated database; `/health` checks liveness. `pnpm providers:check` checks configured integrations (can consume provider quota). Missing services are labeled rather than simulated.
+Open [onboarding](http://localhost:3000/onboarding) to enter your name and role. People with a verified work email can join their exact domain’s Marrai organization. The first member creates it, picks a goal and can add up to three competitors and an editable first prompt. The goal enters the memory queue and the prompt waits for a manual search. Recognized personal email providers get separate workspaces. You can [preview setup](http://localhost:3000/demo/onboarding) without creating an account.
+
+Each user opens one workspace. For accounts with multiple previous memberships, the earliest Marrai membership is used. No existing memberships are removed. Legacy organizations without a verified company association remain membership-only.
+
+`GET http://localhost:4000/ready` checks the migrated database; `/health` checks liveness. `pnpm providers:check` checks configured integrations (can consume provider quota). Missing services are labeled rather than simulated.
 
 ## Verification
 
 ```sh
 pnpm lint
 pnpm typecheck
-pnpm test                     # offline; three database tests skipped unless enabled
+pnpm test                     # offline; database tests skipped unless enabled
 pnpm build                    # independent API + production frontend
 pnpm exec playwright install chromium
 pnpm test:browser             # production web build required

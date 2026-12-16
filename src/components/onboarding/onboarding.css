@@ -1,0 +1,227 @@
+.setup {
+  --border: #e4e7ea;
+  --ink: #17211f;
+  display: grid;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  letter-spacing: -0.012em;
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+}
+.setup > section {
+  padding: clamp(20px, 3vw, 44px) clamp(22px, 5vw, 84px) 32px;
+}
+.setup svg {
+  flex-shrink: 0;
+}
+.setup ol li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  color: #777f86;
+  font-size: 12px;
+  font-weight: 500;
+}
+.setup ol li:not(:first-child) {
+  flex: 1;
+}
+.setup ol li:not(:first-child)::before {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #e0e5e6;
+  margin: 0 5px 0 14px;
+}
+.setup ol span {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 100%;
+  background: #f0f2f3;
+  font-size: 11px;
+}
+.setup ol .reached {
+  color: #067557;
+}
+.setup .reached span {
+  background: #ddf5ea;
+}
+.setup li[aria-current] span {
+  background: #07865f;
+  color: white;
+}
+.setup label,
+.setup legend,
+.setup button {
+  font-weight: 500;
+}
+.setup button,
+.setup .choice {
+  cursor: pointer;
+}
+.setup button:disabled {
+  opacity: 0.75;
+  cursor: wait;
+}
+.setup :is(input:not([type="radio"]), textarea, .choice) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 12px 14px;
+  border: 1px solid #dce1e4;
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 1px 2px #16352d08;
+  color: #26312f;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.setup :is(input:not([type="radio"]), textarea) {
+  margin-top: 8px;
+  font-weight: 400;
+}
+.setup input:read-only:not([type="radio"]) {
+  background: #f6f8f9;
+  color: #505b60;
+  padding-right: 38px;
+}
+.setup .choice {
+  font-size: 13px;
+  min-height: 50px;
+  color: #465251;
+}
+.setup .choice svg {
+  color: #707c7b;
+  stroke-width: 1.7;
+}
+.setup .choice:hover {
+  border-color: #87b7aa;
+}
+.setup .choice:has(:checked) {
+  background: #ecfbf4;
+  border-color: #16a578;
+  color: #006847;
+}
+.setup .choice:has(:checked) svg {
+  color: #008962;
+}
+.setup :is(input:not([type="radio"]), textarea):focus,
+.setup .choice:has(:focus-visible),
+.setup button:focus-visible {
+  outline: 3px solid #06a3721c;
+  border-color: #159b75;
+}
+.setup input[aria-invalid="true"] {
+  border-color: #cc3350;
+}
+.setup [role="alert"] {
+  font-size: 13px;
+  color: #b32346;
+  margin-top: 7px;
+}
+.setup .continue {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  background: var(--ink);
+  border-radius: 10px;
+  color: #fff;
+  min-height: 46px;
+  box-shadow:
+    inset 0 1px 0 #ffffff25,
+    0 2px 4px #06180e12;
+}
+.setup .continue:hover {
+  background: #284038;
+}
+.setup .canvas {
+  display: none;
+}
+@media (min-width: 980px) {
+  .setup {
+    grid-template-columns: 1.05fr 1fr;
+  }
+  .setup .canvas {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    isolation: isolate;
+    position: relative;
+    margin: 16px 16px 16px 0;
+    padding: 72px clamp(42px, 6vw, 100px) 132px;
+    border-radius: 24px;
+    background:
+      radial-gradient(90% 70% at 96% 20%, #acedd5, transparent),
+      radial-gradient(120% 62% at 20% 85%, #b9e6f5, transparent), #eaf7ef;
+  }
+  .setup .canvas::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(#467e7540 0.85px, transparent 1px) 0 0 / 14px
+      14px;
+    mask-image: linear-gradient(145deg, #000a, transparent 52%, #0008);
+  }
+  .setup .weave {
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 185%;
+    max-width: none;
+    opacity: 0.73;
+  }
+  .setup .preview-window,
+  .setup .floating {
+    background: #fffffffa;
+    border: 1px solid #fff;
+    box-shadow:
+      0 30px 70px -28px #335f6350,
+      0 4px 14px #4164600d,
+      0 0 0 6px #ffffff48;
+    border-radius: 20px;
+  }
+  .setup .floating {
+    display: flex;
+    position: absolute;
+    align-items: center;
+    gap: 12px;
+    right: -9%;
+    width: 96%;
+    top: calc(100% + 14px);
+    padding: 15px 18px;
+    border-radius: 15px;
+    box-shadow:
+      0 18px 45px -18px #28566245,
+      0 1px 6px #41646010;
+  }
+}
+@media (max-width: 639px) {
+  .setup ol li {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .setup ol li:not(:first-child)::before {
+    margin: 0 2px 0 7px;
+  }
+  .setup :is(input, textarea) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 365px) {
+  .setup ol li:not(.reached) {
+    font-size: 0;
+    gap: 0;
+  }
+}

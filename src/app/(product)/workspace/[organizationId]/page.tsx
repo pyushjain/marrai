@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { Workspace } from "@/components/workspace/workspace";
 import { isClerkConfigured } from "@/lib/clerk-config";
+import { workspaceFor } from "@/lib/project-organizations";
 import { readProject } from "@/lib/project";
 
 export const metadata: Metadata = { title: "Workspace" };
@@ -28,20 +29,28 @@ export default async function WorkspacePage({
   }
 
   const clerk = await clerkClient();
-  const { data } = await clerk.organizations.getOrganizationMembershipList({
-    organizationId,
-    userId: [userId],
-    limit: 1,
-  });
-  if (!data.length) {
-    notFound();
-  }
-
-  const organization = await clerk.organizations.getOrganization({ organizationId });
+  if ((await workspaceFor(userId)) !== organizationId) notFound();
+  const [organization, user] = await Promise.all([
+    clerk.organizations.getOrganization({ organizationId }),
+    clerk.users.getUser(userId),
+  ]);
+  const profile = user.privateMetadata.marrai as
+    { name?: string; role?: string } | undefined;
   const project = readProject(organization.privateMetadata.project);
   if (!project) {
     notFound();
   }
 
-  return <Workspace org={organizationId} domain={project.domain} />;
+  return (
+    <Workspace
+      key={organizationId}
+      org={organizationId}
+      domain={project.domain}
+      member={{
+        name: profile?.name || user.fullName || "",
+        role: profile?.role || "",
+        organization: organization.name,
+      }}
+    />
+  );
 }

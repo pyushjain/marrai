@@ -25,7 +25,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612150001_work
 
 ## 2 · Clerk and providers
 
-Enable Clerk Organizations. Use keys from the same instance on web/API. Configure sign-in/up URLs and the production origin in Clerk. Set `CLERK_ISSUER` to the exact issuer, `FRONTEND_ORIGINS` to comma-separated explicit HTTPS origins, and `CLERK_AUDIENCE` only if you configure a matching audience in the default session token. The browser sends this session token directly as `Authorization: Bearer …`. The API checks it and verifies current organization membership against Clerk. It never creates a Clerk organization.
+Enable Clerk Organizations. Use keys from the same instance on web/API. Configure sign-in/up URLs and the production origin in Clerk. Set `CLERK_ISSUER` to the exact issuer, `FRONTEND_ORIGINS` to comma-separated explicit HTTPS origins, and `CLERK_AUDIENCE` only if you configure a matching audience in the default session token. The browser sends this session token directly as `Authorization: Bearer …`. The API checks it and verifies current organization membership against Clerk. Allow sign-in before organization enrollment, enable email verification and keep the standard `org:member` role available. The API creates a Clerk organization or joins the matching team during onboarding. Deploy the API and web changes together.
 
 Copy settings from `apps/api/.env.example` into your container host's secret/environment settings. For Hindsight Cloud use the service-provided base URL and key. Use a **different bank prefix for each environment**. For Azure, set `AZURE_RESOURCE_NAME` or `AZURE_OPENAI_BASE_URL` and supply the actual model deployment identifiers. Reasoning and web search are independent capabilities. Set `DEMO_MODE=false` for customer instances.
 
@@ -51,7 +51,7 @@ Worker claims use `FOR UPDATE SKIP LOCKED`, a six-minute lease and fenced final 
 1. Import this repository/branch into Vercel; framework preset **Next.js**, root directory `.`, Node **24.x**. Enable the project package manager version (`pnpm@12.28.0`; Corepack if necessary).
 2. Set install command `pnpm install --frozen-lockfile`. Set build command `pnpm exec next build` for the frontend; the install lifecycle builds shared contracts. Keep Next.js output defaults. `pnpm build` is also supported for a full monorepo check.
 3. Set **only** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `NEXT_PUBLIC_API_BASE_URL=https://<your-api-host>`. Set the API URL **before** building; Next.js inlines public variables. Redeploy if it changes.
-4. Add the final Vercel origin to both Clerk and API `FRONTEND_ORIGINS`. Configure preview environments separately; do not use wildcard origins. Open `/onboarding`, sign in, create/open a project, confirm context and check the memory ledger. Run the [demo](DEMO.md) on a dedicated development organization.
+4. Add the final Vercel origin to both Clerk and API `FRONTEND_ORIGINS`. Configure preview environments separately; do not use wildcard origins. Open `/onboarding`, sign in, complete organization setup, confirm context and check the memory ledger. Run the [demo](DEMO.md) on a dedicated development organization.
 
 ## Release gates
 

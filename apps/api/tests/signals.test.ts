@@ -37,12 +37,18 @@ test("provider-specific denominators exclude failed responses and ambiguous reco
     provider: "probe",
     model: "one",
     counts: { "a.test": 1, "b.test": 3 },
-    citations: [],
+    citations: [
+      { url: "https://a.test", domain: "a.test" },
+      { url: "https://a.test/article", domain: "a.test" },
+    ],
     recommended: null,
   };
   const rows = [
     { body: base, status: "completed" },
-    { body: { ...base, recommended: false, counts: {} }, status: "completed" },
+    {
+      body: { ...base, recommended: false, counts: {}, citations: [] },
+      status: "completed",
+    },
     { body: { provider: "probe", model: "one" }, status: "failed" },
   ].map((r) => ({
     ...r,
@@ -56,4 +62,16 @@ test("provider-specific denominators exclude failed responses and ambiguous reco
   assert.equal(g.recommendation, 0);
   assert.equal(g.eligibleRecommendations, 1);
   assert.equal(g.competitors[1].share, 0.75);
+  assert.deepEqual(g.trend, [
+    {
+      at: "2026-01-01",
+      mentions: 1,
+      responses: 2,
+      cited: 1,
+      brandCount: 1,
+      totalCount: 4,
+      classified: 1,
+      recommended: 0,
+    },
+  ]);
 });

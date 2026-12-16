@@ -2,10 +2,12 @@
 
 **Opening line:** “A citation decline is easy to spot. The harder decision is whether to repeat a metadata rewrite that already failed. Watch Marrai retrieve the actual outcome before it proposes the next experiment.”
 
+For a quick UI rehearsal, open [the read-only preview](http://localhost:3000/demo). Its separate 14-day illustration uses scripted answers and no Hindsight calls. Use the authenticated seven-week project below for the live demonstration.
+
 ## Prepare once
 
 1. Use a development Supabase database, Clerk instance, Hindsight Cloud bank prefix and reasoning deployment. Start the API/worker and frontend as in the [README](../README.md). Check `pnpm providers:check`. The demo needs working Hindsight and a reasoning model; it does not need a web-search deployment or Firecrawl.
-2. Sign in at `/onboarding`. Create a **new, empty** project for `relaynest.example` and open it. Take its `org_…` ID from the workspace URL. Do not confirm any profile or create records yet.
+2. Sign in at `/onboarding` with a fresh verified personal email account. Name the organization RelayNest and enter the reserved website `relaynest.example`. It starts empty for seeding. Take its `org_…` ID from the workspace URL. Do not confirm any profile or create records yet.
 3. In `apps/api/.env` set `DEMO_MODE=true`, `DEMO_ORG_ID=<that org ID>` and a dedicated `HINDSIGHT_BANK_PREFIX` (e.g. `marrai-judging`). Restart `pnpm dev:api`.
 
    ```sh
@@ -13,16 +15,16 @@
    pnpm demo:seed-memory   # explicitly queue the seven historical experiences
    ```
 
-   Seeding requires the configured organization and reserved fictional domain. Only an empty matching project can be initialized as a demo. Its namespace is separate from all customer banks. Reload the workspace. **Synthetic demonstration workspace** must be visible. Expect seven weekly panels, 35 responses, five prompts, three competitors, three historical experiments, a rejection, prior/current budget constraints, and a competitor event. No real company performance is represented.
+   Seeding requires the configured organization and reserved fictional domain. Only an empty matching project can be initialized as a demo. Its namespace is separate from all customer banks. Reload the workspace. **Synthetic demo** must be visible. Expect seven weekly panels, 35 responses, five prompts, three competitors, three historical experiments, a rejection, prior/current budget constraints, and a competitor event. No real company performance is represented.
 4. In **Memory**, wait for ingestion confirmations. `pnpm hindsight:verify` exercises retain, recall and reflect with the actual provider, requiring a real retrieved source ID. A failed or unconfigured integration is a blocker, not a reason to show a fixture as live.
 
 ## First 60 seconds
 
 | Time | Show | What matters |
 |---|---|---|
-| 0–10s | Overview → seven-week Synthetic panel | Visibility declined in this fixed fictional prompt panel. This is an observation, not an explanation. |
-| 10–30s | Strategist → “Which experiment should we prioritize next within our budget?” → **Compare memory off / on** | Identical current observations and model. Only one arm retrieves past experience. Pre-run one real pair before judging if model latency is high. |
-| 30–45s | Expand the returned memories and supporting IDs | Find the metadata failure, promising comparison content or four-hour constraint. Compare against actual source records in Memory/Experiments. Do not claim an outcome the model did not cite. |
+| 0–10s | Overview → select the last date on the seven-week Synthetic panel → **Investigate** | Visibility declined in this fixed fictional prompt panel. This is an observation, not an explanation. |
+| 10–30s | Strategist → review the question with the two sample counts → **Compare memory off / on** | Identical current observations and model. Only one arm retrieves past experience. Pre-run one real pair before judging if model latency is high. |
+| 30–45s | Open a source from Retrieved memories and check the supporting IDs | Find the metadata failure, promising comparison content or four-hour constraint. Compare against actual source records in Memory/Experiments. Do not claim an outcome the model did not cite. |
 | 45–60s | Show the proposed change, uncertainty and success criteria | The recommendation is actionable and testable; the site is never changed automatically. |
 
 ## Close the learning loop
