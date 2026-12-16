@@ -9,6 +9,14 @@ import type {
   Visibility,
 } from "@marrai/contracts";
 import { reports } from "../../../apps/api/src/workflows/reports";
+import {
+  aggregateVisibility,
+  type VisibilityPlatform,
+} from "@marrai/contracts";
+import {
+  observationFromEntry,
+  projectBrands,
+} from "../../../apps/api/src/visibility/normalize";
 
 // Standalone fictional example. Never load credentials, customer projects or live agents here.
 const project: Project = {
@@ -57,46 +65,93 @@ const prompts = [
   ...entry("prompt", "prompt-" + i, title, { prompt: title }, 1),
   status: "active",
 }));
-const visibility: Entry<Visibility>[] = [
-  4, 5, 5, 7, 6, 8, 7, 7, 9, 8, 6, 7, 5, 4,
-]
-  .flatMap((mentions, i) =>
-    Array.from({ length: 10 }, (_, j) => {
-      const prompt = prompts[j % 5],
-        mentioned = j < mentions;
-      const cited = j < [2, 3, 2, 3, 4, 4, 3, 5, 6, 5, 4, 3, 3, 1][i];
-      const rival = project.competitors[((j + i) % 5) % 3];
-      const domains = [rival, ...(cited ? [project.domain] : [])];
-      const day = i + 1;
-      const text = `${rival} offers a shared inbox for support teams.${mentioned ? " RelayNest includes a handoff checklist." : ""}`;
+const demoBrands = projectBrands(project).map((b, i) => ({
+  ...b,
+  name: ["RelayNest", "QueueFern", "ThreadBay", "DeskQuill"][i],
+}));
+export const demoVisibility: Entry<Visibility>[] = Array.from(
+  { length: 60 },
+  (_, day) =>
+    Array.from({ length: 15 }, (_, j) => {
+      const prompt = prompts[j % 5];
+      const platform: VisibilityPlatform = (
+        ["chatgpt", "gemini", "google_ai_mode"] as const
+      )[Math.floor(j / 5)];
+      const included = demoBrands.filter(
+        (_, b) =>
+          (day * 7 + j * 13 + b * 19) % 100 <
+          [42 + day * 0.55, 82 - day * 0.12, 69 - day * 0.2, 38 + day * 0.14][
+            b
+          ],
+      );
+      const ranked = [...included].sort(
+        (a, b) =>
+          ((demoBrands.indexOf(a) * 17 + day * 3 + j * 11) % 53) -
+          ((demoBrands.indexOf(b) * 17 + day * 3 + j * 11) % 53),
+      );
+      const text = `For a small support team, compare handoff workflows, integrations, and total cost. Here are the options worth considering:\n\n${ranked.map((b, i) => `${i + 1}. **${b.name}** — ${b.own ? "A shared inbox with clear handoff checklists and straightforward pricing." : "A support platform with team inboxes, reporting, and workflow automation."}`).join("\n\n")}\n\nThe right choice depends on your team size and the integrations you use. Check each vendor’s current documentation before choosing a plan.`;
       const sample = entry(
         "visibility",
         `sample-${day}-${j}`,
         prompt.title,
         {},
-        day,
+        16 - 59 + day,
       );
+      const urls = [
+        ...ranked
+          .filter((b) => !b.own || (day + j) % 4 !== 0)
+          .slice(0, 3)
+          .map((b) => `https://${b.domain}/${j % 2 ? "compare" : "pricing"}`),
+        ...(j % 3 === 0
+          ? [
+              "https://www.reddit.com/r/customer_success/comments/example/shared_inbox_tools/",
+            ]
+          : []),
+        ...(j % 4 === 0 ? ["https://www.g2.com/categories/shared-inbox"] : []),
+        ...(j % 7 === 0
+          ? ["https://en.wikipedia.org/wiki/Help_desk_software"]
+          : []),
+      ];
       return {
         ...sample,
+        provider: "Bright Data",
         body: {
           promptId: prompt.id,
           prompt: prompt.title,
-          provider: sample.provider,
-          model: "demo-v1",
+          provider: "Bright Data",
+          model: "Web interface",
           at: sample.observed_at,
           text,
-          summary: text,
-          counts: { [rival]: 1, [project.domain]: Number(mentioned) },
-          recommended: mentioned && j < (i % 3) + 2,
-          citations: domains.map((domain) => {
-            const url = `https://${domain}/${j % 2 ? "compare" : "pricing"}`;
-            return { domain, url, original: url };
-          }),
+          summary: `${ranked.length} brands appeared in this illustrative answer.`,
+          counts: Object.fromEntries(
+            demoBrands.map((b) => [b.domain, Number(included.includes(b))]),
+          ),
+          recommended: null,
+          capture: {
+            platform,
+            country: platform === "gemini" ? undefined : "US",
+            snapshotId: `synthetic-${day}-${j}`,
+            citationsObserved: true,
+          },
+          citations: urls.map((url) => ({
+            url,
+            original: url,
+            domain: new URL(url).hostname.replace(/^www\./, ""),
+          })),
         },
       };
     }),
-  )
+)
+  .flat()
   .reverse();
+const visibility = demoVisibility;
+const analyticsPreview = {
+  brands: demoBrands,
+  observations: visibility.map((row) =>
+    observationFromEntry(row as unknown as Entry, demoBrands),
+  ),
+  now: "2026-12-16T18:00:00.000Z",
+};
 const plan = {
   title: "Test a sourced comparison table",
   hypothesis:
@@ -415,12 +470,28 @@ const audit: AuditSnapshot = {
   },
 };
 export const preview: Snapshot = {
+  analyticsPreview,
+  analytics: aggregateVisibility(
+    demoBrands,
+    analyticsPreview.observations,
+    { days: 30, origin: "synthetic" },
+    analyticsPreview.now,
+  ),
   project,
   experiments,
   runs,
   prompts,
-  visibility: visibility.slice(0, 25),
+  visibility: visibility.slice(0, 50),
   reports: reports(project, visibility),
+  promptReports: Object.fromEntries(
+    prompts.map((prompt) => [
+      prompt.id,
+      reports(
+        project,
+        visibility.filter((row) => row.body.promptId === prompt.id),
+      ),
+    ]),
+  ),
   benchmarks: [
     entry("benchmark", "comparison", task, {
       task,

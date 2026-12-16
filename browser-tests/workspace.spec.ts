@@ -11,7 +11,7 @@ test("marketing landing is visible and unauthenticated visitors cannot open a wo
   ).toHaveCount(0);
 });
 
-test("preview connects a chart observation to a question and a memory source", async ({
+test("visibility analytics filters, exports, and opens captured evidence", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -22,28 +22,80 @@ test("preview connects a chart observation to a question and a memory source", a
   });
   await page.goto("/demo");
   await expect(page.getByText("Synthetic preview · Read only")).toBeVisible();
-  await expect(page.getByText("62.9%")).toBeVisible();
-  const legend = page.getByRole("button", { name: "Citation rate" });
+  await expect(
+    page.getByText("450 completed answers", { exact: false }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.screenshot({
+    path: "/tmp/opencode/visibility-revamp-desktop.png",
+    fullPage: true,
+  });
+  const legend = page.getByRole("button", {
+    name: "RelayNest You",
+    exact: true,
+  });
   await legend.click();
   await expect(legend).toHaveAttribute("aria-pressed", "false");
   await legend.click();
-  await page.locator("rect.cursor-crosshair").click();
-  const dates = page.getByRole("combobox", { name: "Inspect sample date" });
-  await expect(dates).not.toHaveValue("");
-  await dates.selectOption("2026-12-14");
-  await page.getByRole("button", { name: "Investigate" }).click();
+  await page
+    .getByRole("combobox", { name: "Filter by platform" })
+    .selectOption("chatgpt");
   await expect(
-    page.getByText(/On 2026-12-14, 4 of 10 responses/),
+    page.getByText("150 completed answers", { exact: false }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Memory off" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Memory on" })).toBeVisible();
-  await page.getByRole("button", { name: "Source title-test" }).first().click();
+  await page.getByRole("combobox", { name: "Date range" }).selectOption("7");
+  await expect(
+    page.getByText("35 completed answers", { exact: false }),
+  ).toBeVisible();
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe(
+    "visibility-2026-12-10-2026-12-16.csv",
+  );
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk));
+  expect(Buffer.concat(chunks).toString()).toContain('"chatgpt","All markets"');
+  await page.getByRole("button", { name: "Position", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Search citation sources" })
+    .fill("reddit");
+  await expect(page.locator(".source-link")).toHaveCount(1);
+  await page
+    .getByRole("button", {
+      name: "Inspect answers: Which shared inbox tools work for small teams?",
+      exact: true,
+    })
+    .click();
+  const answers = page.getByRole("region", { name: "Recent answers" });
+  await expect(answers.locator("tbody tr")).toHaveCount(7);
+  await answers
+    .getByRole("button", {
+      name: "Which shared inbox tools work for small teams?",
+      exact: true,
+    })
+    .first()
+    .click();
   const source = page.getByRole("dialog");
-  await expect(source).toContainText("unsuccessful");
+  await expect(
+    source.getByRole("heading", { name: "Captured answer" }),
+  ).toBeVisible();
+  await expect(
+    source.getByRole("heading", { name: /Citations/ }),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(source).toHaveCount(0);
-  await page.getByRole("button", { name: /Sessions \(/ }).click();
-  await expect(page.getByText("Retest the comparison table")).toBeVisible();
+  await page.getByRole("button", { name: "Back to overview" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Visibility over time" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Filter by platform" }),
+  ).toHaveValue("chatgpt");
+  await expect(
+    page.getByRole("combobox", { name: "Filter by prompt" }),
+  ).toHaveValue("prompt-0");
   expect(calls).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -76,12 +128,49 @@ test("workspace navigation fits a narrow screen and filters responses", async ({
       name,
     ).toBeLessThanOrEqual(375);
   }
+  await page.screenshot({
+    path: "/tmp/opencode/visibility-revamp-mobile.png",
+    fullPage: true,
+  });
   await page
     .getByRole("combobox", { name: "Filter by prompt" })
     .selectOption("prompt-0");
+  await page.getByRole("button", { name: "Responses", exact: true }).click();
   await expect(
-    page.locator("summary").filter({ hasText: "Which shared inbox tools" }),
-  ).toHaveCount(5);
+    page
+      .getByRole("region", { name: "Recent answers" })
+      .locator("tbody tr")
+      .filter({ hasText: "Which shared inbox tools" }),
+  ).toHaveCount(25);
+});
+
+test("workspace tabs survive reload and follow browser history", async ({
+  page,
+}) => {
+  await page.goto("/demo?ref=workspace");
+  const nav = page.getByRole("navigation", { name: "Workspace screens" });
+  const heading = (name: string) =>
+    page.getByRole("heading", { name, level: 1 });
+
+  await nav.getByRole("button", { name: "Visibility", exact: true }).click();
+  await expect(page).toHaveURL(/\/demo\?ref=workspace&tab=visibility$/);
+  await page.reload();
+  await expect(heading("Visibility")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Visibility over time" }),
+  ).toBeVisible();
+
+  await nav.getByRole("button", { name: "Competitors", exact: true }).click();
+  await expect(page).toHaveURL(/tab=competitors$/);
+  await page.reload();
+  await expect(heading("Competitors")).toBeVisible();
+
+  await page.goBack();
+  await expect(heading("Visibility")).toBeVisible();
+  await page.goForward();
+  await expect(heading("Competitors")).toBeVisible();
+  await nav.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page).toHaveURL(/\/demo\?ref=workspace$/);
 });
 
 test("onboarding validates competitors, preserves edits and previews a first prompt", async ({

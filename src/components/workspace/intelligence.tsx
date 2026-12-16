@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Play, Plus } from "lucide-react";
-import type { Snapshot } from "@marrai/contracts";
+import { visibilityPlatforms, type Snapshot } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { JobState, input, panel, small, type Act } from "./learning";
 const pct = (n: number | null) =>
@@ -14,226 +13,80 @@ const date = (v: string) =>
     day: "numeric",
   });
 type Props = { s: Snapshot; act: Act };
-export function VisibilityScreen({ s, act }: Props) {
+export function SearchConsoleImports({ s, act }: Props) {
   const [fileError, setFileError] = useState("");
-  const [filter, setFilter] = useState("");
-  const samples = s.visibility.filter(
-    (r) => !filter || r.body.promptId === filter,
-  );
-  const active = s.prompts.filter((p) => p.status === "active");
   return (
-    <>
-      <section className={panel}>
-        <h3>
-          Tracked prompts <span className={small}>{active.length} / 5</span>
-        </h3>
-        {active.length < 5 && (
-          <form
-            className="flex gap-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const form = e.currentTarget;
-              if (
-                await act("/prompts", {
-                  prompt: new FormData(e.currentTarget).get("prompt"),
-                })
-              )
-                form.reset();
-            }}
-          >
-            <input
-              className={input}
-              name="prompt"
-              required
-              minLength={3}
-              maxLength={1000}
-              aria-label="New tracked prompt"
-              placeholder="Which tools would you recommend for…?"
-            />
-            <Button>
-              <Plus /> Add prompt
-            </Button>
-          </form>
-        )}
-        {active.map((p) => (
-          <div
-            key={p.id}
-            className="flex flex-wrap items-center gap-2 border-t pt-3"
-          >
-            <p className="mr-auto min-w-48 flex-1">{p.title}</p>
-            <Button
-              variant="outline"
-              onClick={() => act("/visibility/run", { promptId: p.id })}
-            >
-              <Play /> Run search
-            </Button>{" "}
-            <Button
-              variant="ghost"
-              onClick={() =>
-                act(`/prompts/${p.id}`, { status: "archived" }, "PATCH")
-              }
-            >
-              Archive
-            </Button>
-          </div>
-        ))}
-      </section>
-      <section className={panel}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3>Recent answers</h3>
-          <select
-            aria-label="Filter by prompt"
-            className={input + " w-full! sm:max-w-xs"}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option value="">All prompts</option>
-            {s.prompts.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
-        </div>
-        {!samples.length && (
-          <p className={small}>No recent responses for this selection.</p>
-        )}
-        {samples.map((r) => (
-          <details key={r.id}>
-            <summary>
-              {r.title}{" "}
-              <span className={small}>
-                · {date(r.observed_at)} · {r.status} · {r.origin}
-              </span>
-            </summary>
-            {r.status === "completed" ? (
-              <>
-                <p className={small}>
-                  {r.body.provider} · {r.body.model} · {date(r.body.at)}
-                </p>
-                <p className="whitespace-pre-wrap">{r.body.text}</p>
-                {r.body.citations.map((c) => (
-                  <a
-                    className="block underline"
-                    key={c.url}
-                    href={c.original}
-                    rel="noreferrer"
-                    target="_blank"
-                  >
-                    {c.domain}
-                  </a>
-                ))}
-              </>
-            ) : (
-              <JobState row={r} />
-            )}
-          </details>
-        ))}
-      </section>
-      {s.reports.map((g) => (
-        <section key={[g.provider, g.model, g.origin].join()} className={panel}>
-          <h3 className="font-semibold">
-            Citations · {g.provider} · {g.model} · {g.origin}
-          </h3>
-          <div className="divide-y">
-            {g.citations.map((c) => (
-              <p className="py-2" key={c.source.url}>
-                <a
-                  href={c.source.original}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="break-all underline"
-                >
-                  {c.source.url}
-                </a>{" "}
-                · {c.count} samples ·{" "}
-                {c.firstParty ? "first party" : "third party"}
-              </p>
-            ))}
-          </div>
-          {g.changes
-            .filter((c) => c.gained.length + c.lost.length)
-            .slice(0, 8)
-            .map((c) => (
-              <p className={small} key={c.id}>
-                {c.prompt} · gained: {c.gained.join(", ") || "none"} · lost:{" "}
-                {c.lost.join(", ") || "none"}
-              </p>
-            ))}
-        </section>
-      ))}
-      <section className={panel}>
-        <h3 className="font-semibold">Search Console imports</h3>
-        <p className={small}>
-          Average position ·{" "}
-          {s.imports[0]?.body.position?.toFixed(1) ?? "Unavailable"} · Latest
-          comparable, impression-weighted export
+    <section className={panel}>
+      <h3 className="font-semibold">Search Console imports</h3>
+      <p className={small}>
+        Average position ·{" "}
+        {s.imports[0]?.body.position?.toFixed(1) ?? "Unavailable"} · Latest
+        comparable, impression-weighted export
+      </p>
+      {s.keywordChanges.map((v) => (
+        <p key={v.query}>
+          {v.query}: avg. position {v.previousPosition} → {v.position}{" "}
+          <span className={small}>
+            ({v.previousDate} → {v.date})
+          </span>
         </p>
-        {s.keywordChanges.map((v) => (
-          <p key={v.query}>
-            {v.query}: avg. position {v.previousPosition} → {v.position}{" "}
-            <span className={small}>
-              ({v.previousDate} → {v.date})
-            </span>
-          </p>
-        ))}
-        <label className="block">
-          Import a query or date CSV
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            className={input}
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              if (f.size > 400000) {
-                setFileError("Limit: 400 KB per export.");
-                return;
-              }
-              setFileError("");
-              act("/keywords/import", { csv: await f.text() });
-            }}
-          />
-        </label>
-        {fileError && <p role="alert">{fileError}</p>}
-        {s.imports.map((r) => (
-          <details key={r.id}>
-            <summary>
-              {date(r.observed_at)} · {r.body.summary} · {r.origin}
-            </summary>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr>
-                    {[
-                      "Query / date",
-                      "Clicks",
-                      "Impressions",
-                      "Avg. position",
-                    ].map((v) => (
-                      <th key={v}>{v}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.body.rows.slice(0, 100).map((v, i) => (
-                    <tr key={i}>
-                      <td>{[v.query, v.date].filter(Boolean).join(" · ")}</td>
-                      <td>{v.clicks}</td>
-                      <td>{v.impressions}</td>
-                      <td>{v.position}</td>
-                    </tr>
+      ))}
+      <label className="block">
+        Import a query or date CSV
+        <input
+          type="file"
+          accept=".csv,text/csv"
+          className={input}
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            if (f.size > 400000) {
+              setFileError("Limit: 400 KB per export.");
+              return;
+            }
+            setFileError("");
+            act("/keywords/import", { csv: await f.text() });
+          }}
+        />
+      </label>
+      {fileError && <p role="alert">{fileError}</p>}
+      {s.imports.map((r) => (
+        <details key={r.id}>
+          <summary>
+            {date(r.observed_at)} · {r.body.summary} · {r.origin}
+          </summary>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  {[
+                    "Query / date",
+                    "Clicks",
+                    "Impressions",
+                    "Avg. position",
+                  ].map((v) => (
+                    <th key={v}>{v}</th>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <p className={small}>
-              First 100 rows · GSC average position, not live SERP rank.
-            </p>
-          </details>
-        ))}
-      </section>
-    </>
+                </tr>
+              </thead>
+              <tbody>
+                {r.body.rows.slice(0, 100).map((v, i) => (
+                  <tr key={i}>
+                    <td>{[v.query, v.date].filter(Boolean).join(" · ")}</td>
+                    <td>{v.clicks}</td>
+                    <td>{v.impressions}</td>
+                    <td>{v.position}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className={small}>
+            First 100 rows · GSC average position, not live SERP rank.
+          </p>
+        </details>
+      ))}
+    </section>
   );
 }
 export function Competitors({ s, act }: Props) {
@@ -289,9 +142,13 @@ export function Competitors({ s, act }: Props) {
         </p>
       )}
       {s.reports.map((g) => (
-        <section key={[g.provider, g.model, g.origin].join()} className={panel}>
+        <section
+          key={[g.provider, g.model, g.origin, g.platform, g.country].join()}
+          className={panel}
+        >
           <h3 className="font-semibold">
-            {g.provider} · {g.model}
+            {g.platform ? visibilityPlatforms[g.platform].label : g.provider} ·{" "}
+            {g.country ?? g.model}
           </h3>
           <p className={small}>
             {g.n} successful responses · {g.origin} · {date(g.from)} –{" "}

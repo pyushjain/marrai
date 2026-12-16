@@ -11,8 +11,10 @@ export const metadata: Metadata = { title: "Workspace" };
 
 export default async function WorkspacePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ organizationId: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { organizationId } = await params;
   if (!/^org_[a-zA-Z0-9]+$/.test(organizationId)) {
@@ -40,12 +42,14 @@ export default async function WorkspacePage({
   if (!project) {
     notFound();
   }
+  const { tab } = await searchParams;
 
   return (
     <Workspace
       key={organizationId}
       org={organizationId}
       domain={project.domain}
+      initialTab={Array.isArray(tab) ? tab[0] : tab}
       member={{
         name: profile?.name || user.fullName || "",
         role: profile?.role || "",

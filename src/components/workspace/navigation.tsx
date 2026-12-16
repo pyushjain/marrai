@@ -49,6 +49,11 @@ const groups = [
 export type Tab = (typeof groups)[number][1][number][0];
 export type Navigate = (tab: Tab) => void;
 
+const tabs = groups.flatMap(([, items]) => items.map(([name]) => name));
+export const tabSlug = (tab: Tab) => tab.toLowerCase().replaceAll(" ", "-");
+export const tabFromSlug = (slug?: string | null): Tab =>
+  tabs.find((name) => tabSlug(name) === slug) ?? "Overview";
+
 export function Sidebar({
   tab,
   go,

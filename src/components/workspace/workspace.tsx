@@ -6,6 +6,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -28,10 +29,12 @@ import {
   small,
   type Act,
 } from "./learning";
-import { VisibilityScreen, Competitors } from "./intelligence";
+import { Competitors } from "./intelligence";
+import { VisibilityScreen } from "./visibility";
+import type { LoadAnalytics } from "./analytics";
 import { Audit } from "./audit";
 import { Overview, ActivityList } from "./overview";
-import { Sidebar, type Tab } from "./navigation";
+import { Sidebar, tabFromSlug, tabSlug, type Tab } from "./navigation";
 import { Button } from "@/components/ui/button";
 import "./dashboard.css";
 
@@ -40,16 +43,27 @@ export function Workspace({
   org,
   domain,
   member,
+  initialTab,
 }: {
   org: string;
   domain: string;
   member: Member;
+  initialTab?: string;
 }) {
   const { getToken, isLoaded } = useAuth();
   const api = useMemo(() => apiClient(getToken), [getToken]);
   const root = `/v1/projects/${org}`;
   const [s, set] = useState<Snapshot>();
   const [error, setError] = useState("");
+  const loadAnalytics = useCallback<LoadAnalytics>(
+    (query) => {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(query))
+        if (value !== undefined) params.set(key, String(value));
+      return api(root + "/visibility/analytics?" + params);
+    },
+    [api, root],
+  );
   const load = useCallback(async () => {
     set(await api<Snapshot>(root + "/workspace"));
     setError("");
@@ -67,15 +81,16 @@ export function Workspace({
     };
   }, [api, org, isLoaded, load]);
   const pending =
-    s &&
-    [
-      ...s.runs,
-      ...s.benchmarks,
-      ...s.scans,
-      ...s.rivals,
-      ...s.visibility,
-      ...s.memory.events,
-    ].some((r) => ["queued", "running"].includes(r.status));
+    (s &&
+      [
+        ...s.runs,
+        ...s.benchmarks,
+        ...s.scans,
+        ...s.rivals,
+        ...s.visibility,
+        ...s.memory.events,
+      ].some((r) => ["queued", "running"].includes(r.status))) ||
+    Boolean(s?.analytics?.summary.pending);
   useEffect(() => {
     if (!pending) return;
     const timer = setInterval(
@@ -91,6 +106,8 @@ export function Workspace({
       error={error}
       pending={pending}
       member={member}
+      initialTab={initialTab}
+      loadAnalytics={loadAnalytics}
       account={<UserButton />}
       inspect={(id) => api<Entry>(root + "/records/" + id)}
       request={async (path, payload, method) => {
@@ -105,18 +122,34 @@ export function Workspace({
 }
 
 interface DashboardProps {
+  loadAnalytics?: LoadAnalytics;
   domain: string;
   s?: Snapshot;
   account?: ReactNode;
   member?: Member;
   pending?: boolean;
   error?: string;
+  initialTab?: string;
   request?: (
     path: string,
     payload: unknown,
     method: string,
   ) => Promise<Profile | undefined>;
   inspect?: (id: string) => Promise<Entry>;
+}
+
+const tabChange = "marrai:workspace-tab-change";
+function subscribeToTab(onChange: () => void) {
+  window.addEventListener("popstate", onChange);
+  // pushState does not dispatch popstate for workspace-initiated navigation.
+  window.addEventListener(tabChange, onChange);
+  return () => {
+    window.removeEventListener("popstate", onChange);
+    window.removeEventListener(tabChange, onChange);
+  };
+}
+function currentTab() {
+  return tabFromSlug(new URLSearchParams(window.location.search).get("tab"));
 }
 
 export function Dashboard({
@@ -126,12 +159,16 @@ export function Dashboard({
   member,
   pending,
   error,
+  initialTab,
   request,
   inspect,
+  loadAnalytics,
 }: DashboardProps) {
   const preview = !request;
   const [question, setQuestion] = useState("");
-  const [tab, setTab] = useState<Tab>("Overview");
+  const tab = useSyncExternalStore(subscribeToTab, currentTab, () =>
+    tabFromSlug(initialTab),
+  );
   const [collapsed, collapse] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
@@ -144,7 +181,13 @@ export function Dashboard({
     return () => clearTimeout(timer);
   }, [notice]);
   function go(next: Tab) {
-    setTab(next);
+    if (next !== currentTab()) {
+      const url = new URL(window.location.href);
+      if (next === "Overview") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", tabSlug(next));
+      window.history.pushState(null, "", url);
+      window.dispatchEvent(new Event(tabChange));
+    }
     if (next !== "Strategist") setQuestion("");
     setFailure("");
     window.scrollTo(0, 0);
@@ -181,7 +224,7 @@ export function Dashboard({
   };
   async function openRecord(id: string) {
     try {
-      const source = inspect
+      let source = inspect
         ? await inspect(id)
         : [
             ...(s?.visibility ?? []),
@@ -189,6 +232,10 @@ export function Dashboard({
             ...(s?.runs ?? []),
             ...(s?.prompts ?? []),
           ].find((x) => x.id === id);
+      if (!source && preview && s?.analyticsPreview) {
+        const response = await fetch(`/demo/answers/${encodeURIComponent(id)}`);
+        if (response.ok) source = await response.json();
+      }
       if (!source) throw Error("Source unavailable");
       setRecord(source as Entry);
     } catch (e) {
@@ -230,7 +277,7 @@ export function Dashboard({
                 {preview ? "Synthetic preview · Read only" : "Synthetic demo"}
               </span>
             )}
-            {status && (
+            {status && tab !== "Overview" && tab !== "Visibility" && (
               <button
                 className="hidden items-center gap-2 text-xs text-muted-foreground md:flex"
                 onClick={() => go("Memory")}
@@ -259,14 +306,25 @@ export function Dashboard({
         </header>
         <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-6 sm:px-7 xl:px-9 xl:py-8">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-[26px] font-semibold tracking-[-.04em]">
-              {tab}
-            </h1>
-            {tab !== "Strategist" && (
-              <Button onClick={() => go("Strategist")}>
-                <Sparkles /> {preview ? "View strategy" : "Ask Strategist"}
-              </Button>
-            )}
+            <div>
+              <h1 className="text-[24px] font-semibold tracking-[-.035em]">
+                {tab}
+              </h1>
+              {(tab === "Overview" || tab === "Visibility") && (
+                <p className="mt-1 text-[13px] text-muted-foreground">
+                  {tab === "Overview"
+                    ? "Your brand’s presence across AI search, at a glance."
+                    : "Measure how AI sees your brand. Explore the answers behind the numbers."}
+                </p>
+              )}
+            </div>
+            {tab !== "Strategist" &&
+              tab !== "Overview" &&
+              tab !== "Visibility" && (
+                <Button onClick={() => go("Strategist")}>
+                  <Sparkles /> {preview ? "View strategy" : "Ask Strategist"}
+                </Button>
+              )}
           </div>
           {(error || failure) && (
             <div
@@ -307,13 +365,18 @@ export function Dashboard({
                   s={s}
                   go={go}
                   inspect={openRecord}
-                  investigate={(q) => {
-                    setQuestion(q);
-                    go("Strategist");
-                  }}
+                  load={loadAnalytics}
                 />
               )}
-              {tab === "Visibility" && <VisibilityScreen s={s} act={act} />}
+              {tab === "Visibility" && (
+                <VisibilityScreen
+                  s={s}
+                  act={act}
+                  preview={preview}
+                  load={loadAnalytics}
+                  inspect={openRecord}
+                />
+              )}
               {tab === "Site audit" && (
                 <Audit s={s} act={act} preview={preview} />
               )}
@@ -448,7 +511,11 @@ export function Dashboard({
             </Dialog.Description>
             {record && (
               <>
-                <RecordSummary body={record.body} />
+                {record.kind === "visibility" ? (
+                  <VisibilityEvidence record={record} />
+                ) : (
+                  <RecordSummary body={record.body} />
+                )}
                 <details>
                   <summary>Full record</summary>
                   <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-4 text-xs leading-relaxed">
@@ -460,6 +527,160 @@ export function Dashboard({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+    </div>
+  );
+}
+
+function VisibilityEvidence({ record }: { record: Entry }) {
+  const body = record.body;
+  const capture = body.capture as
+    | { platform?: string; country?: string; citationsObserved?: boolean }
+    | undefined;
+  const sources = (Array.isArray(body.citations) ? body.citations : []) as {
+    url: string;
+    domain: string;
+  }[];
+  const links = (
+    Array.isArray(body.linkedSources) ? body.linkedSources : []
+  ) as { url: string; domain: string }[];
+  const measurements = body.measurements as
+    | {
+        domain: string;
+        count: number;
+        position: number | null;
+        evidence: string | null;
+      }[]
+    | undefined;
+  const counts = measurements
+    ? Object.fromEntries(measurements.map((m) => [m.domain, m.count]))
+    : (body.counts as Record<string, number> | undefined);
+  const safeUrl = (value: string) => {
+    try {
+      const u = new URL(value);
+      return ["http:", "https:"].includes(u.protocol) ? u.href : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+        <span className="rounded-md border px-2 py-1">
+          {capture?.platform?.replaceAll("_", " ") ||
+            String(body.provider || record.provider)}
+        </span>
+        <span className="rounded-md border px-2 py-1">
+          {capture?.country || "Provider default market"}
+        </span>
+        <span className="rounded-md border px-2 py-1">
+          {new Date(record.observed_at).toLocaleString("en-US", {
+            timeZone: "UTC",
+          })}{" "}
+          UTC
+        </span>
+      </div>
+      {record.status === "completed" ? (
+        <>
+          {counts && (
+            <div>
+              <h3 className="mb-2">Brand mentions</h3>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(counts).map(([brand, count]) => (
+                  <span
+                    key={brand}
+                    className={`rounded-md border px-2 py-1 text-xs ${count > 0 ? "border-emerald-100 bg-emerald-50 text-emerald-800" : "text-muted-foreground"}`}
+                  >
+                    {brand} · {count}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {measurements?.some((m) => m.position !== null) && (
+            <section>
+              <h3 className="mb-2">Observed rankings</h3>
+              {measurements
+                .filter((m) => m.position !== null)
+                .sort((a, b) => a.position! - b.position!)
+                .map((m) => (
+                  <p
+                    className="mb-1 rounded-md bg-muted px-3 py-2 text-xs"
+                    key={m.domain}
+                  >
+                    <strong>
+                      #{m.position} · {m.domain}
+                    </strong>
+                    <span className="mt-1 block text-muted-foreground">
+                      {m.evidence}
+                    </span>
+                  </p>
+                ))}
+            </section>
+          )}
+          <section>
+            <h3 className="mb-3">Captured answer</h3>
+            <p className="whitespace-pre-wrap rounded-lg border bg-[#fafbfc] p-4 text-[13px] leading-7">
+              {String(body.text || "Answer text unavailable")}
+            </p>
+          </section>
+          <section>
+            <h3 className="mb-2">
+              Citations{" "}
+              <span className="text-muted-foreground">{sources.length}</span>
+            </h3>
+            {sources.length ? (
+              <ol className="space-y-2">
+                {sources.map((c, i) => (
+                  <li key={`${c.url}-${i}`}>
+                    <a
+                      className="link break-all"
+                      href={safeUrl(c.url)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {i + 1}. {c.url}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {capture?.citationsObserved === false
+                  ? "Citation data was unavailable for this capture."
+                  : "No citations were present in this answer."}
+              </p>
+            )}
+          </section>
+          {!!links.length && (
+            <section>
+              <h3 className="mb-2">Other visible links</h3>
+              <p className="mb-2 text-xs text-muted-foreground">
+                These are not counted as citations.
+              </p>
+              {links.map((c) => (
+                <a
+                  className="link mb-1 block! break-all"
+                  key={c.url}
+                  href={safeUrl(c.url)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {c.url}
+                </a>
+              ))}
+            </section>
+          )}
+        </>
+      ) : (
+        <p className="rounded-lg bg-muted p-4 text-sm">
+          {String(
+            body.error ||
+              (record.status === "failed"
+                ? "Capture failed. Run the prompt again to retry."
+                : "This capture is still being processed."),
+          )}
+        </p>
+      )}
     </div>
   );
 }

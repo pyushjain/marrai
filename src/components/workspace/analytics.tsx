@@ -1,0 +1,1292 @@
+"use client";
+
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  Eye,
+  Globe2,
+  Info,
+  Link2,
+  ListOrdered,
+  MessageSquareText,
+  Radar,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
+import {
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  aggregateVisibility,
+  platformLabel,
+  type AnalyticsMetric,
+  type AnalyticsQuery,
+  type Snapshot,
+  type SourceType,
+  type VisibilityAnalytics,
+} from "@marrai/contracts";
+import { Button } from "@/components/ui/button";
+import { percent } from "./metrics";
+
+export type LoadAnalytics = (
+  query: AnalyticsQuery,
+) => Promise<VisibilityAnalytics>;
+const colors = ["#4d79e6", "#d6a653", "#73a79a", "#ba87b9", "#ea947a"];
+const types: Record<SourceType, { label: string; color: string }> = {
+  first_party: { label: "Your website", color: "#4d79e6" },
+  competitor: { label: "Competitors", color: "#ba87b9" },
+  community: { label: "Community", color: "#d6a653" },
+  reference: { label: "Reference", color: "#73a79a" },
+  other: { label: "Other websites", color: "#c8cdd6" },
+};
+const date = (at: string) =>
+  new Date(at).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+const position = (n: number | null) => (n === null ? "—" : n.toFixed(1));
+const country = (id: string) =>
+  id === "default"
+    ? "Provider default"
+    : new Intl.DisplayNames(["en"], { type: "region" }).of(id) || id;
+const queryKey = (q: AnalyticsQuery) =>
+  JSON.stringify([
+    q.days,
+    q.platform || "",
+    q.country || "",
+    q.promptId || "",
+    q.origin,
+  ]);
+
+function useAnalytics(
+  s: Snapshot,
+  query: AnalyticsQuery,
+  load?: LoadAnalytics,
+) {
+  const [remote, setRemote] = useState<{
+    key: string;
+    data?: VisibilityAnalytics;
+    error?: string;
+  }>();
+  const key = queryKey(query);
+  const initial =
+    s.analytics && queryKey(s.analytics.query) === key
+      ? s.analytics
+      : undefined;
+  const synthetic = useMemo(
+    () =>
+      s.analyticsPreview
+        ? aggregateVisibility(
+            s.analyticsPreview.brands,
+            s.analyticsPreview.observations,
+            query,
+            s.analyticsPreview.now,
+          )
+        : undefined,
+    [s.analyticsPreview, query],
+  );
+  useEffect(() => {
+    if (synthetic || initial || !load) return;
+    let active = true;
+    load(query)
+      .then((data) => {
+        if (active) setRemote({ key, data });
+      })
+      .catch((e: unknown) => {
+        if (active)
+          setRemote({
+            key,
+            error:
+              e instanceof Error
+                ? e.message
+                : "Could not load visibility data.",
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [load, key, query, synthetic, initial, s]);
+  return {
+    data:
+      synthetic ?? initial ?? (remote?.key === key ? remote.data : undefined),
+    error: remote?.key === key ? remote.error : undefined,
+  };
+}
+
+function Filter({
+  label,
+  icon,
+  value,
+  onChange,
+  children,
+}: {
+  label: string;
+  icon?: ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="analytics-filter">
+      {icon}
+      <span className="sr-only">{label}</span>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {children}
+      </select>
+      <ChevronDown size={12} aria-hidden="true" />
+    </label>
+  );
+}
+function Delta({
+  value,
+  inverse = false,
+  points = true,
+}: {
+  value: number | null;
+  inverse?: boolean;
+  points?: boolean;
+}) {
+  if (value === null)
+    return (
+      <span className="text-[11px] text-muted-foreground">No prior data</span>
+    );
+  if (Math.abs(value) < 0.0005)
+    return <span className="text-[11px] text-muted-foreground">No change</span>;
+  const Icon = value > 0 ? ArrowUp : ArrowDown;
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 text-[11px] font-medium tabular-nums ${value > 0 !== inverse ? "text-emerald-600" : "text-rose-500"}`}
+    >
+      <Icon size={11} />
+      {(Math.abs(value) * (points ? 100 : 1)).toFixed(1)}
+      {points ? " pp" : ""}
+    </span>
+  );
+}
+export function BrandMark({
+  name,
+  color,
+  small = false,
+}: {
+  name: string;
+  color: string;
+  small?: boolean;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`brand-mark ${small ? "small" : ""}`}
+      style={{ color, background: `${color}16` }}
+    >
+      {name.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+function Empty({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="analytics-empty">
+      <span className="grid size-11 place-items-center rounded-xl border bg-white">
+        <Radar size={20} />
+      </span>
+      <h3>{title}</h3>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+function exportCsv(data: VisibilityAnalytics) {
+  const rows: (string | number | null)[][] = [
+    [
+      "Brand",
+      "Domain",
+      "Visibility (%)",
+      "Share of voice (%)",
+      "Average position",
+      "Mentioned answers",
+      "Cited answers",
+      "Completed answers",
+      "From (UTC)",
+      "To (UTC)",
+      "Platform",
+      "Market",
+      "Prompt",
+      "Origin",
+    ],
+    ...data.brands.map((b) => [
+      b.name,
+      b.domain,
+      b.visibility === null ? null : b.visibility * 100,
+      b.shareOfVoice === null ? null : b.shareOfVoice * 100,
+      b.position,
+      b.mentionedAnswers,
+      b.citedAnswers,
+      data.summary.completed,
+      data.from,
+      data.to,
+      data.query.platform || "All platforms",
+      data.query.country || "All markets",
+      data.query.promptId || "All prompts",
+      data.query.origin,
+    ]),
+  ];
+  const csv = rows
+    .map((r) =>
+      r
+        .map((v) => {
+          const text = String(v ?? "");
+          return `"${(/^[=+\-@\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`;
+        })
+        .join(","),
+    )
+    .join("\r\n");
+  const url = URL.createObjectURL(
+    new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `visibility-${data.from}-${data.to}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function AnalyticsDashboard({
+  s,
+  load,
+  inspect,
+  mode = "overview",
+  promptManager,
+  onTrack,
+}: {
+  s: Snapshot;
+  load?: LoadAnalytics;
+  inspect: (id: string) => void;
+  mode?: "overview" | "visibility";
+  promptManager?: ReactNode;
+  onTrack?: () => void;
+}) {
+  const [query, setQuery] = useState<AnalyticsQuery>({
+    days: 30,
+    origin: s.project.demo ? "synthetic" : "live",
+  });
+  const [view, setView] = useState<"performance" | "prompts" | "answers">(
+    "performance",
+  );
+  const { data, error } = useAnalytics(s, query, load);
+  const options = data?.options ?? s.analytics?.options;
+  const change = (patch: Partial<AnalyticsQuery>) =>
+    setQuery((q) => ({ ...q, ...patch }));
+  const filterPrompt = (id: string) => {
+    change({ promptId: id || undefined });
+    setView("answers");
+  };
+  return (
+    <div className="analytics space-y-5">
+      <div className="analytics-toolbar">
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <Filter
+            label="Date range"
+            icon={<CalendarDays size={13} />}
+            value={String(query.days)}
+            onChange={(v) =>
+              change({ days: Number(v) as AnalyticsQuery["days"] })
+            }
+          >
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </Filter>
+          <Filter
+            label="Filter by platform"
+            icon={<Globe2 size={13} />}
+            value={query.platform || ""}
+            onChange={(v) => change({ platform: v || undefined })}
+          >
+            <option value="">All platforms</option>
+            {options?.platforms.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </Filter>
+          <Filter
+            label="Filter by market"
+            value={query.country || ""}
+            onChange={(v) => change({ country: v || undefined })}
+          >
+            <option value="">All markets</option>
+            {options?.countries.map((c) => (
+              <option key={c} value={c}>
+                {country(c)}
+              </option>
+            ))}
+          </Filter>
+          <Filter
+            label="Filter by prompt"
+            icon={<SlidersHorizontal size={13} />}
+            value={query.promptId || ""}
+            onChange={(v) => change({ promptId: v || undefined })}
+          >
+            <option value="">All prompts</option>
+            {s.prompts.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </Filter>
+          {!s.project.demo && (
+            <Filter
+              label="Data origin"
+              value={query.origin}
+              onChange={(v) =>
+                change({ origin: v as AnalyticsQuery["origin"] })
+              }
+            >
+              <option value="live">Live data</option>
+              <option value="imported">Imported data</option>
+            </Filter>
+          )}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!data?.summary.completed}
+          onClick={() => data && exportCsv(data)}
+        >
+          <Download size={13} />
+          Export
+        </Button>
+      </div>
+      {mode === "visibility" && (
+        <div className="analytics-tabs" aria-label="Visibility views">
+          {(
+            [
+              ["performance", "Performance", Eye],
+              ["prompts", "Prompts", MessageSquareText],
+              ["answers", "Responses", ListOrdered],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              aria-pressed={view === id}
+              onClick={() => setView(id)}
+            >
+              <Icon size={14} />
+              {label}
+              {id === "prompts" && (
+                <span>
+                  {s.prompts.filter((p) => p.status === "active").length}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-100 bg-red-50 p-4 text-red-800"
+        >
+          {error}
+          <button
+            className="ml-3 underline"
+            onClick={() => setQuery((q) => ({ ...q }))}
+          >
+            Try again
+          </button>
+        </div>
+      ) : !data ? (
+        <div role="status" className="space-y-4">
+          <span className="sr-only">Loading visibility analytics</span>
+          <div className="h-28 animate-pulse rounded-xl bg-muted" />
+          <div className="h-80 animate-pulse rounded-xl bg-muted" />
+        </div>
+      ) : (
+        <>
+          {view === "performance" && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className={`size-1.5 rounded-full ${data.summary.completed ? "bg-emerald-500" : "bg-zinc-300"}`}
+                  />
+                  {data.summary.completed.toLocaleString()} completed answers
+                  <span className="px-1 text-zinc-300">/</span>
+                  {date(data.from)} – {date(data.to)}
+                  <span className="text-zinc-400">UTC</span>
+                </span>
+                <span className="flex items-center gap-1">
+                  {data.summary.pending > 0 && (
+                    <>
+                      <button
+                        className="hover:underline"
+                        onClick={() => setView("answers")}
+                      >
+                        {data.summary.pending} capturing
+                      </button>
+                      ·
+                    </>
+                  )}
+                  {data.summary.failed > 0 && (
+                    <>
+                      <button
+                        className="hover:underline"
+                        onClick={() => setView("answers")}
+                      >
+                        {data.summary.failed} failed
+                      </button>
+                      ·
+                    </>
+                  )}
+                  {s.project.demo ? "Illustrative data" : "Observed answers"}
+                </span>
+              </div>
+              <Summary data={data} />
+              {data.summary.completed ? (
+                <>
+                  <div className="analytics-main-grid">
+                    <VisibilityTrend data={data} />
+                    <BrandRankings data={data} />
+                  </div>
+                  <div className="analytics-main-grid">
+                    <Sources data={data} />
+                    <SourceMix data={data} />
+                  </div>
+                  <div className="analytics-main-grid">
+                    <PromptPerformance data={data} onSelect={filterPrompt} />
+                    <Platforms
+                      data={data}
+                      onSelect={(platform) => change({ platform })}
+                    />
+                  </div>
+                </>
+              ) : (
+                <section className="analytics-card">
+                  <Empty title="Your AI visibility starts here">
+                    {query.promptId || query.platform || query.country
+                      ? "No completed answers match these filters. Try another selection or capture a new answer."
+                      : "Track the questions your customers ask. Your first capture will reveal the brands and sources AI recommends."}
+                  </Empty>
+                  <div className="mb-7 flex justify-center">
+                    <Button
+                      onClick={() =>
+                        mode === "visibility" ? setView("prompts") : onTrack?.()
+                      }
+                    >
+                      <MessageSquareText size={14} />
+                      Track prompts
+                    </Button>
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+          {view === "prompts" && promptManager}
+          {view === "answers" && (
+            <>
+              {mode === "overview" && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setView("performance")}
+                >
+                  <ArrowLeft size={14} />
+                  Back to overview
+                </Button>
+              )}
+              <Responses
+                data={data}
+                inspect={inspect}
+                onClear={() => change({ promptId: undefined })}
+              />
+            </>
+          )}
+          <details className="analytics-methodology">
+            <summary>
+              <Info size={13} />
+              How these metrics are calculated
+            </summary>
+            <div className="grid gap-3 text-xs leading-relaxed text-muted-foreground sm:grid-cols-2">
+              <p>
+                <strong>Visibility</strong> is the percentage of completed
+                answers that mention a tracked brand. Share of voice is the
+                brand’s share of all tracked brand mentions. Repeated mentions
+                count toward share of voice, not visibility.
+              </p>
+              <p>
+                <strong>Citation rate</strong> uses only answers with available
+                citation data. A cited page is counted once per answer. Other
+                visible links are stored separately and do not count as
+                citations.
+              </p>
+              <p>
+                <strong>Average position</strong> uses explicit numbered brand
+                lists only; prose order is never treated as a ranking. A dash
+                means no eligible observations, not zero.
+              </p>
+              <p>
+                <strong>Change</strong> compares the selected period with the
+                previous {query.days} days using the same filters. Rates are
+                sample-weighted across selected platforms and prompts. Samples
+                can vary between periods. Missing days remain gaps.
+              </p>
+            </div>
+          </details>
+        </>
+      )}
+      {mode === "visibility" && view === "performance" && (
+        <div className="flex items-center justify-between rounded-xl border border-dashed px-5 py-4">
+          <div>
+            <h3 className="text-sm!">Build your prompt coverage</h3>
+            <p className="text-xs text-muted-foreground">
+              Capture the questions that matter to your customers.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setView("prompts")}
+          >
+            Manage prompts
+            <ChevronRight size={13} />
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Summary({ data }: { data: VisibilityAnalytics }) {
+  const s = data.summary;
+  const items: {
+    label: string;
+    icon: ReactNode;
+    metric: AnalyticsMetric;
+    hint: string;
+    rank?: boolean;
+  }[] = [
+    {
+      label: "Visibility",
+      icon: <Eye size={14} />,
+      metric: s.visibility,
+      hint: `${s.mentionedAnswers} of ${s.completed} answers mention your brand`,
+    },
+    {
+      label: "Share of voice",
+      icon: <MessageSquareText size={14} />,
+      metric: s.shareOfVoice,
+      hint: "Your share of tracked brand mentions",
+    },
+    {
+      label: "Citation rate",
+      icon: <Link2 size={14} />,
+      metric: s.citationRate,
+      hint: `${s.citedAnswers} of ${s.citationSamples} citation-eligible answers`,
+    },
+    {
+      label: "Average position",
+      icon: <ListOrdered size={14} />,
+      metric: s.position,
+      hint: `${s.rankedAnswers} explicitly ranked answers · lower is better`,
+      rank: true,
+    },
+  ];
+  return (
+    <section className="analytics-summary" aria-label="Visibility metrics">
+      {items.map((item) => (
+        <div className="analytics-stat" key={item.label}>
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {item.icon}
+            {item.label}
+            <span title={item.hint} tabIndex={0}>
+              <Info size={11} className="text-zinc-400" />
+            </span>
+          </span>
+          <div className="my-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <strong>
+              {item.rank
+                ? position(item.metric.value)
+                : percent(item.metric.value)}
+            </strong>
+            <Delta
+              value={item.metric.delta}
+              inverse={item.rank}
+              points={!item.rank}
+            />
+          </div>
+          <p className="text-[11px] text-muted-foreground">{item.hint}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function VisibilityTrend({ data }: { data: VisibilityAnalytics }) {
+  const [metric, setMetric] = useState<"visibility" | "position">("visibility");
+  const [hidden, setHidden] = useState<string[]>([]);
+  const brands = [...data.brands].sort(
+    (a, b) => Number(b.own) - Number(a.own) || a.domain.localeCompare(b.domain),
+  );
+  const plotted = data.trend.map((p) => ({
+    at: p.at,
+    ...Object.fromEntries(brands.map((b, i) => [`brand${i}`, p[metric][b.id]])),
+  }));
+  const hasRanks = data.brands.some((b) => b.rankedAnswers);
+  return (
+    <section
+      className="analytics-card trend-card"
+      aria-label="Visibility over time"
+    >
+      <div className="analytics-card-head">
+        <div>
+          <h3>Visibility over time</h3>
+          <p>How often AI puts your brand in the conversation</p>
+        </div>
+        <div className="analytics-segment">
+          {(["visibility", "position"] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => setMetric(m)}
+              aria-pressed={metric === m}
+            >
+              {m === "visibility" ? "Visibility" : "Position"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {metric === "position" && !hasRanks ? (
+        <Empty title="No explicit rankings yet">
+          Positions appear when a captured answer includes a numbered list of
+          brands.
+        </Empty>
+      ) : (
+        <div className="analytics-chart">
+          <ResponsiveContainer width="100%" height={248}>
+            <LineChart
+              data={plotted}
+              margin={{ top: 15, right: 16, bottom: 0, left: 0 }}
+            >
+              <CartesianGrid
+                vertical={false}
+                stroke="#edf0f3"
+                strokeDasharray="3 4"
+              />
+              <XAxis
+                dataKey="at"
+                tickFormatter={date}
+                axisLine={false}
+                tickLine={false}
+                minTickGap={40}
+                tickMargin={12}
+                tick={{ fontSize: 10, fill: "#8a9099" }}
+                interval="preserveStartEnd"
+              />
+              <YAxis
+                width={43}
+                domain={metric === "visibility" ? [0, 1] : [1, "dataMax"]}
+                reversed={metric === "position"}
+                tickFormatter={
+                  metric === "visibility" ? percent : (n) => String(n)
+                }
+                tickLine={false}
+                axisLine={false}
+                tick={{ fontSize: 10, fill: "#8a9099" }}
+              />
+              <Tooltip
+                labelFormatter={(at) => date(String(at))}
+                formatter={(v) =>
+                  typeof v === "number"
+                    ? metric === "visibility"
+                      ? percent(v)
+                      : v.toFixed(1)
+                    : "—"
+                }
+                contentStyle={{
+                  background: "#24272d",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: 8,
+                  fontSize: 11,
+                  padding: "12px 14px",
+                  boxShadow: "0 8px 30px #0002",
+                }}
+                itemStyle={{ padding: "3px 0" }}
+                labelStyle={{ color: "#b9bec7", marginBottom: 6 }}
+              />
+              {brands.map((b, i) => (
+                <Line
+                  key={b.id}
+                  name={b.name}
+                  dataKey={`brand${i}`}
+                  type="linear"
+                  stroke={colors[i % colors.length]}
+                  strokeWidth={b.own ? 2.4 : 1.6}
+                  hide={hidden.includes(b.id)}
+                  dot={
+                    data.trend.filter((p) => p.responses).length < 4
+                      ? { r: 3 }
+                      : false
+                  }
+                  activeDot={{ r: 4, strokeWidth: 3, stroke: "#fff" }}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+      <div className="analytics-legend">
+        {brands.map((b, i) => (
+          <button
+            key={b.id}
+            aria-pressed={!hidden.includes(b.id)}
+            onClick={() =>
+              setHidden((h) =>
+                h.includes(b.id) ? h.filter((v) => v !== b.id) : [...h, b.id],
+              )
+            }
+          >
+            <span style={{ background: colors[i % colors.length] }} />
+            {b.name}
+            {b.own && <em>You</em>}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function BrandRankings({ data }: { data: VisibilityAnalytics }) {
+  const [sort, setSort] = useState<"visibility" | "position">("visibility");
+  const palette = [...data.brands].sort(
+    (a, b) => Number(b.own) - Number(a.own) || a.domain.localeCompare(b.domain),
+  );
+  const rows = [...data.brands].sort((a, b) =>
+    sort === "position"
+      ? (a.position ?? Infinity) - (b.position ?? Infinity)
+      : (b.visibility ?? -1) - (a.visibility ?? -1),
+  );
+  return (
+    <section className="analytics-card">
+      <div className="analytics-card-head">
+        <div>
+          <h3>Competitive landscape</h3>
+          <p>Your brand alongside tracked competitors</p>
+        </div>
+        <span className="analytics-count">{rows.length} brands</span>
+      </div>
+      <div className="analytics-table-scroll">
+        <table className="analytics-table brand-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Brand</th>
+              <th>
+                <button
+                  onClick={() => setSort("visibility")}
+                  aria-label="Sort brands by visibility"
+                >
+                  Visibility{sort === "visibility" && <ChevronDown size={11} />}
+                </button>
+              </th>
+              <th>
+                <button
+                  onClick={() => setSort("position")}
+                  aria-label="Sort brands by position"
+                >
+                  Position{sort === "position" && <ChevronDown size={11} />}
+                </button>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((b, i) => (
+              <tr key={b.id} className={b.own ? "is-own" : ""}>
+                <td className="text-muted-foreground">{i + 1}</td>
+                <td>
+                  <span className="flex items-center gap-2">
+                    <BrandMark
+                      small
+                      name={b.name}
+                      color={
+                        colors[
+                          palette.findIndex((p) => p.id === b.id) %
+                            colors.length
+                        ]
+                      }
+                    />
+                    <span className="max-w-32 truncate" title={b.domain}>
+                      {b.name}
+                    </span>
+                    {b.own && <span className="you-tag">You</span>}
+                  </span>
+                </td>
+                <td>
+                  <span className="font-semibold">{percent(b.visibility)}</span>
+                  <span className="mt-0.5 block">
+                    <Delta value={b.delta} />
+                  </span>
+                </td>
+                <td title={`${b.rankedAnswers} explicitly ranked answers`}>
+                  {position(b.position)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="analytics-footnote">
+        Position is measured within explicit AI answer rankings.
+      </p>
+    </section>
+  );
+}
+
+function Sources({ data }: { data: VisibilityAnalytics }) {
+  const [view, setView] = useState<"domains" | "pages">("domains");
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const rows = (view === "domains" ? data.sources : data.pages).filter((r) =>
+    ("url" in r ? r.url : r.domain)
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+  return (
+    <section className="analytics-card">
+      <div className="analytics-card-head">
+        <div>
+          <h3>Citation sources</h3>
+          <p>The websites shaping AI answers</p>
+        </div>
+        <div className="analytics-segment">
+          <button
+            aria-pressed={view === "domains"}
+            onClick={() => setView("domains")}
+          >
+            Domains
+          </button>
+          <button
+            aria-pressed={view === "pages"}
+            onClick={() => setView("pages")}
+          >
+            URLs
+          </button>
+        </div>
+      </div>
+      <label className="analytics-search">
+        <Search size={13} />
+        <input
+          aria-label="Search citation sources"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search sources…"
+        />
+      </label>
+      {rows.length ? (
+        <div className="analytics-table-scroll">
+          <table className="analytics-table">
+            <thead>
+              <tr>
+                <th>{view === "domains" ? "Domain" : "Source URL"}</th>
+                <th>Type</th>
+                <th>Used</th>
+                <th>Answers</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, expanded ? 100 : 5).map((r) => (
+                <tr key={"url" in r ? r.url : r.domain}>
+                  <td>
+                    <a
+                      href={"url" in r ? r.url : `https://${r.domain}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="source-link"
+                    >
+                      <BrandMark
+                        small
+                        name={r.domain}
+                        color={types[r.type].color}
+                      />
+                      <span title={"url" in r ? r.url : r.domain}>
+                        {"url" in r
+                          ? r.url.replace(/^https?:\/\//, "")
+                          : r.domain}
+                      </span>
+                      <ArrowUpRight size={11} />
+                    </a>
+                  </td>
+                  <td>
+                    <span
+                      className="source-type"
+                      style={{
+                        color: types[r.type].color,
+                        background: `${types[r.type].color}12`,
+                      }}
+                    >
+                      {types[r.type].label}
+                    </span>
+                  </td>
+                  <td className="font-medium">{percent(r.usage)}</td>
+                  <td className="text-muted-foreground">{r.answers}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="px-5 py-12 text-center text-xs text-muted-foreground">
+          {search
+            ? "No sources match your search."
+            : "No citations observed in these answers."}
+        </div>
+      )}
+      <div className="analytics-table-footer">
+        <span>
+          {rows.length} {view} · usage across {data.summary.citationSamples}{" "}
+          eligible answers
+        </span>
+        {rows.length > 5 && (
+          <button onClick={() => setExpanded(!expanded)}>
+            {expanded
+              ? "Show less"
+              : `View ${Math.min(rows.length, 100)} ${view}`}
+            <ChevronRight size={12} />
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function SourceMix({ data }: { data: VisibilityAnalytics }) {
+  const mix = Object.entries(types)
+    .map(([key, type]) => ({
+      ...type,
+      key,
+      count: data.sources
+        .filter((s) => s.type === key)
+        .reduce((n, s) => n + s.citations, 0),
+    }))
+    .filter((t) => t.count);
+  const total = mix.reduce((n, t) => n + t.count, 0);
+  return (
+    <section className="analytics-card">
+      <div className="analytics-card-head">
+        <div>
+          <h3>Sources by type</h3>
+          <p>Where the cited information comes from</p>
+        </div>
+        <Info size={13} className="text-zinc-400" />
+      </div>
+      <div className="source-mix">
+        <div className="relative h-44 w-44 shrink-0">
+          {total ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={mix}
+                  dataKey="count"
+                  nameKey="label"
+                  innerRadius={61}
+                  outerRadius={76}
+                  paddingAngle={3}
+                  stroke="none"
+                  isAnimationActive={false}
+                >
+                  {mix.map((m) => (
+                    <Cell key={m.key} fill={m.color} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  formatter={(v) => `${v} citations`}
+                  contentStyle={{ borderRadius: 8, fontSize: 11 }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="absolute inset-3 rounded-full border-15 border-muted" />
+          )}
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <strong className="text-[29px] font-medium tracking-tight">
+              {total}
+            </strong>
+            <span className="text-[10px] text-muted-foreground">Citations</span>
+          </div>
+        </div>
+        <div className="w-full space-y-3 px-1">
+          {mix.map((m) => (
+            <div key={m.key} className="flex items-center gap-2 text-xs">
+              <span
+                className="size-2 rounded-full"
+                style={{ background: m.color }}
+              />
+              <span className="text-muted-foreground">{m.label}</span>
+              <span className="ml-auto font-medium tabular-nums">
+                {percent(m.count / total)}
+              </span>
+            </div>
+          ))}
+          {!total && (
+            <p className="text-center text-xs text-muted-foreground">
+              Waiting for citation data
+            </p>
+          )}
+        </div>
+      </div>
+      <p className="analytics-footnote">
+        One citation per unique URL per answer.
+      </p>
+    </section>
+  );
+}
+
+function PromptPerformance({
+  data,
+  onSelect,
+}: {
+  data: VisibilityAnalytics;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <section className="analytics-card">
+      <div className="analytics-card-head">
+        <div>
+          <h3>Prompt performance</h3>
+          <p>Understand which conversations you’re part of</p>
+        </div>
+        <span className="analytics-count">{data.prompts.length} prompts</span>
+      </div>
+      <div className="analytics-table-scroll">
+        <table className="analytics-table">
+          <thead>
+            <tr>
+              <th>Prompt</th>
+              <th>Visibility</th>
+              <th>Answers</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {data.prompts.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <button
+                    className="prompt-link"
+                    onClick={() => onSelect(p.id)}
+                  >
+                    {p.prompt}
+                  </button>
+                </td>
+                <td className="font-medium">{percent(p.visibility)}</td>
+                <td className="text-muted-foreground">{p.answers}</td>
+                <td>
+                  <button
+                    aria-label={`Inspect answers: ${p.prompt}`}
+                    onClick={() => onSelect(p.id)}
+                  >
+                    <ArrowUpRight size={13} />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+function Platforms({
+  data,
+  onSelect,
+}: {
+  data: VisibilityAnalytics;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <section className="analytics-card">
+      <div className="analytics-card-head">
+        <div>
+          <h3>Platform breakdown</h3>
+          <p>Your visibility across AI search</p>
+        </div>
+      </div>
+      <div className="space-y-5 px-5 pb-5">
+        {data.platforms.map((p, i) => (
+          <button
+            className="block w-full text-left"
+            key={p.id}
+            onClick={() => onSelect(p.id)}
+          >
+            <span className="mb-2 flex items-center gap-2 text-xs">
+              <BrandMark small name={p.label} color={colors[i]} />
+              <span className="font-medium">{p.label}</span>
+              <span className="ml-auto font-semibold">
+                {percent(p.visibility)}
+              </span>
+              <ChevronRight size={12} className="text-muted-foreground" />
+            </span>
+            <span className="block h-1 overflow-hidden rounded-full bg-muted">
+              <span
+                className="block h-full rounded-full"
+                style={{
+                  width: `${(p.visibility ?? 0) * 100}%`,
+                  background: colors[i],
+                }}
+              />
+            </span>
+            <span className="mt-1.5 block text-[10px] text-muted-foreground">
+              {p.answers} answers · {percent(p.citationRate)} citation rate
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Responses({
+  data,
+  inspect,
+  onClear,
+}: {
+  data: VisibilityAnalytics;
+  inspect: (id: string) => void;
+  onClear: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const own = data.brands.find((b) => b.own)?.id;
+  const rows = data.recent.filter(
+    (r) =>
+      r.prompt.toLowerCase().includes(search.toLowerCase()) &&
+      (!status || r.status === status),
+  );
+  return (
+    <section className="analytics-card" aria-label="Recent answers">
+      <div className="analytics-card-head">
+        <div>
+          <h3>Recent answers</h3>
+          <p>Inspect captured responses and the evidence behind your metrics</p>
+        </div>
+        {data.query.promptId && (
+          <button
+            className="text-xs text-muted-foreground underline"
+            onClick={onClear}
+          >
+            Clear prompt
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
+        <label className="analytics-search m-0! flex-1">
+          <Search size={13} />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search responses…"
+            aria-label="Search responses"
+          />
+        </label>
+        <Filter label="Response status" value={status} onChange={setStatus}>
+          <option value="">All statuses</option>
+          {["completed", "queued", "running", "failed"].map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </Filter>
+      </div>
+      {rows.length ? (
+        <div className="analytics-table-scroll">
+          <table className="analytics-table response-table">
+            <thead>
+              <tr>
+                <th>Prompt</th>
+                <th>Platform</th>
+                <th>Brand</th>
+                <th>Citations</th>
+                <th>Captured</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <button
+                      className="prompt-link"
+                      onClick={() => inspect(r.id)}
+                    >
+                      {r.prompt}
+                      <ArrowUpRight size={12} />
+                    </button>
+                  </td>
+                  <td>
+                    <span className="block text-xs">
+                      {platformLabel(r.platform)}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {country(r.country)}
+                    </span>
+                  </td>
+                  <td>
+                    {r.status !== "completed" ? (
+                      "—"
+                    ) : r.mentions.some((m) => m.brandId === own) ? (
+                      <span className="inline-flex items-center gap-1 text-xs text-emerald-600">
+                        <Check size={12} />
+                        Mentioned
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        Absent
+                      </span>
+                    )}
+                  </td>
+                  <td>{r.citationsObserved ? r.citations.length : "—"}</td>
+                  <td className="text-xs text-muted-foreground">
+                    {date(r.at)}
+                  </td>
+                  <td>
+                    <span className={`response-status ${r.status}`}>
+                      {r.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty title="No matching responses">
+          Try another prompt, platform, date range, or status.
+        </Empty>
+      )}
+      <p className="analytics-footnote">
+        Showing up to 25 latest answers in this selection. Metrics include the
+        entire selected period.
+      </p>
+    </section>
+  );
+}
