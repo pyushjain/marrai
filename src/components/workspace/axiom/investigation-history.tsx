@@ -1,6 +1,17 @@
-import { useState, type RefObject } from "react";
-import { ArrowUpRight, Search, Star } from "lucide-react";
-import { Drawer } from "./drawer";
+import { useState } from "react";
+import {
+  Bookmark,
+  ChevronDown,
+  GitBranch,
+  GitCompareArrows,
+  Globe2,
+  ListFilter,
+  MessagesSquare,
+  Plus,
+  Search,
+  Telescope,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   dateLabel,
   isActive,
@@ -10,120 +21,185 @@ import {
   type Investigation,
 } from "./model";
 
-const filters = [
-  "All",
-  "Active",
-  "Completed",
-  "Failed",
-  "Saved",
-  "Awaiting approval",
-] as const;
-export type HistoryFilter = (typeof filters)[number];
-
 export function InvestigationHistory({
   rows,
   selected,
-  restore,
-  initialFilter,
-  close,
   select,
+  start,
+  compare,
+  workspace,
+  domain,
+  preparing,
 }: {
   rows: Investigation[];
   selected?: string;
-  restore: RefObject<HTMLElement | null>;
-  initialFilter: HistoryFilter;
-  close: () => void;
   select: (id: string) => void;
+  start?: () => void;
+  compare: () => void;
+  workspace?: string;
+  domain: string;
+  preparing: boolean;
 }) {
-  const [filter, setFilter] = useState(initialFilter);
-  const [query, setQuery] = useState("");
-  const visible = rows.filter((row) => {
-    const result = resultOf(row);
-    if (
-      !`${row.title} ${row.body.task ?? ""}`
+  const [saved, setSaved] = useState(false);
+  const [query, search] = useState("");
+  const [status, filter] = useState("All statuses");
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const visible = rows.filter(
+    (row) =>
+      (!saved || resultOf(row)?.saved) &&
+      `${row.title} ${row.body.task ?? ""}`
         .toLowerCase()
-        .includes(query.trim().toLowerCase())
-    )
-      return false;
-    switch (filter) {
-      case "Active":
-        return isActive(row);
-      case "Completed":
-        return row.status === "completed";
-      case "Failed":
-        return row.status === "failed";
-      case "Saved":
-        return result?.saved;
-      case "Awaiting approval":
-        return pendingOf(result).length > 0;
-      default:
-        return true;
+        .includes(query.trim().toLowerCase()) &&
+      (status === "All statuses" ||
+        (status === "Active"
+          ? isActive(row)
+          : status === "Awaiting approval"
+            ? !!pendingOf(resultOf(row)).length
+            : row.status === status.toLowerCase())),
+  );
+  // Follow only recorded parent links. Old standalone runs remain standalone.
+  const threads = new Map<string, Investigation[]>();
+  for (const row of visible) {
+    let root = row;
+    const seen = new Set([row.id]);
+    while (
+      root.body.parentId &&
+      byId.has(root.body.parentId) &&
+      !seen.has(root.body.parentId)
+    ) {
+      root = byId.get(root.body.parentId)!;
+      seen.add(root.id);
     }
-  });
+    if (!threads.has(root.id)) threads.set(root.id, []);
+    threads.get(root.id)!.push(row);
+  }
+  const rowButton = (row: Investigation, child = false) => (
+    <li key={row.id}>
+      <button
+        className="ax-library-row"
+        type="button"
+        aria-current={row.id === selected ? "page" : undefined}
+        title={row.title}
+        onClick={() => select(row.id)}
+      >
+        {child ? <GitBranch size={14} /> : <MessagesSquare size={14} />}
+        <span>
+          <strong>{row.title}</strong>
+          <small>
+            {statusOf(row)} · {dateLabel(row.observed_at, false)}
+          </small>
+        </span>
+        {resultOf(row)?.saved && (
+          <Bookmark className="ax-bookmarked" size={11} />
+        )}
+      </button>
+    </li>
+  );
   return (
-    <Drawer
-      open
-      close={close}
-      title="Investigation history"
-      description="Find and reopen work in this workspace."
-      side="left"
-      restore={restore}
-    >
+    <div className="ax-library-inner">
+      <div className="ax-library-heading">
+        <span className="ax-agent-mark">
+          <Telescope size={18} />
+        </span>
+        <strong>Investigations</strong>
+      </div>
+      {start && (
+        <Button
+          size="sm"
+          className="ax-new"
+          disabled={preparing}
+          onClick={start}
+        >
+          <Plus /> New investigation
+        </Button>
+      )}
       <label className="ax-search">
-        <Search size={16} />
+        <Search size={14} />
         <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
           aria-label="Search investigations"
-          placeholder="Search title or question…"
+          placeholder="Search investigations"
+          value={query}
+          onChange={(e) => search(e.target.value)}
         />
       </label>
-      <div className="ax-filters" aria-label="Filter investigations">
-        {filters.map((f) => (
-          <button
-            key={f}
-            type="button"
-            aria-pressed={f === filter}
-            onClick={() => setFilter(f)}
-          >
-            {f}
-          </button>
-        ))}
+      <div className="ax-library-switch">
+        <button aria-pressed={!saved} onClick={() => setSaved(false)}>
+          Recent
+        </button>
+        <button aria-pressed={saved} onClick={() => setSaved(true)}>
+          <Bookmark size={12} /> Saved
+        </button>
       </div>
-      <p className="ax-overline ax-muted" role="status">
-        {visible.length}{" "}
-        {visible.length === 1 ? "investigation" : "investigations"}
-      </p>
-      <ul className="ax-history-list">
-        {visible.map((row) => (
-          <li key={row.id}>
-            <button
-              type="button"
-              aria-current={row.id === selected ? "true" : undefined}
-              onClick={() => select(row.id)}
-            >
-              <span>
-                <strong>{row.title}</strong>
-                <small>
-                  {statusOf(row)} · {dateLabel(row.observed_at)}
-                </small>
-              </span>
-              {resultOf(row)?.saved ? (
-                <Star size={15} />
-              ) : (
-                <ArrowUpRight size={15} />
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {!visible.length && (
-        <p className="ax-muted">
-          {rows.length
-            ? "No investigations match these filters."
-            : "Investigations will appear here once you start one."}
-        </p>
-      )}
-    </Drawer>
+      <label className="ax-filter">
+        <ListFilter size={13} />
+        <select
+          aria-label="Filter investigations"
+          value={status}
+          onChange={(e) => filter(e.target.value)}
+        >
+          {[
+            "All statuses",
+            "Active",
+            "Completed",
+            "Failed",
+            "Awaiting approval",
+          ].map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+        <ChevronDown size={12} />
+      </label>
+      <nav className="ax-thread-list" aria-label="Conversations">
+        <ul>
+          {[...threads].map(([root, turns]) =>
+            turns.length === 1 ? (
+              rowButton(turns[0], !!turns[0].body.parentId)
+            ) : (
+              <li key={root}>
+                <details
+                  open={turns.some((r) => r.id === selected) || undefined}
+                >
+                  <summary>
+                    {byId.get(root)?.title} <small>{turns.length} turns</small>
+                  </summary>
+                  <ul>
+                    {[...turns]
+                      .sort((a, b) =>
+                        a.observed_at.localeCompare(b.observed_at),
+                      )
+                      .map((row) => rowButton(row, row.id !== root))}
+                  </ul>
+                </details>
+              </li>
+            ),
+          )}
+        </ul>
+        {!visible.length && (
+          <p className="ax-library-empty">
+            {query || status !== "All statuses"
+              ? "No investigations match these filters."
+              : saved
+                ? "Saved investigations appear here."
+                : "Your investigations will appear here."}
+          </p>
+        )}
+      </nav>
+      <div className="ax-library-footer">
+        <button
+          type="button"
+          onClick={compare}
+          aria-label="Compare memory off / on"
+        >
+          <GitCompareArrows size={15} /> Compare memory off / on
+        </button>
+        <div>
+          <Globe2 size={15} />
+          <span>
+            <strong>{workspace || domain}</strong>
+            <small>{domain}</small>
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -489,6 +489,7 @@ export const investigationEvidence = z.object({
   origin,
 });
 export const investigationResult = z.strictObject({
+  parentId: z.uuid().optional(),
   task: question,
   title: line,
   summary: z.string().max(4000),

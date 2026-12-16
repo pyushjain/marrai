@@ -1,31 +1,34 @@
 import { useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
-  ArrowRight,
   ArrowUpRight,
   CircleAlert,
-  Clock,
-  FileText,
+  Clock3,
+  GitBranch,
   History,
   LoaderCircle,
-  ShieldCheck,
+  LockKeyhole,
+  PanelRight,
+  Telescope,
 } from "lucide-react";
-import type { Entry, InvestigationSuggestion } from "@marrai/contracts";
+import type {
+  Entry,
+  InvestigationSuggestion,
+  VisibilityAnalytics,
+} from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import type { RequestApi } from "../client";
-import { AxiomToolbar } from "./axiom-toolbar";
 import { CommandComposer, Objectives } from "./command-composer";
 import type { CardContext } from "./card-renderer";
-import {
-  InvestigationHistory,
-  type HistoryFilter,
-} from "./investigation-history";
+import { InvestigationHistory } from "./investigation-history";
 import { InvestigationInspector } from "./investigation-inspector";
 import { InvestigationCanvas } from "./investigation-canvas";
-import { MemorySignal } from "./memory-panel";
+import { WorkspaceBaseline } from "./workspace-baseline";
+import { Drawer } from "./drawer";
+import { useMedia } from "./hooks/use-media";
 import {
   dateLabel,
   isActive,
-  pendingOf,
   resultOf,
   type Benchmark,
   type InspectorView,
@@ -48,7 +51,7 @@ function subscribe(update: () => void) {
 function chooseSelection(id: string) {
   const url = new URL(location.href);
   url.searchParams.set("investigation", id);
-  window.history.replaceState(null, "", url);
+  window.history.replaceState(window.history.state, "", url);
   window.dispatchEvent(new Event(selectionEvent));
 }
 
@@ -56,6 +59,7 @@ export function AxiomCommandCenter({
   investigations,
   suggestions,
   benchmarks,
+  analytics,
   domain,
   workspace,
   initialTask = "",
@@ -65,6 +69,7 @@ export function AxiomCommandCenter({
   investigations: Investigation[];
   suggestions: InvestigationSuggestion[];
   benchmarks: Benchmark[];
+  analytics?: VisibilityAnalytics;
   domain: string;
   workspace?: string;
   initialTask?: string;
@@ -72,50 +77,116 @@ export function AxiomCommandCenter({
   fetchRecord: (id: string) => Promise<Entry>;
 }) {
   const selection = useSyncExternalStore(subscribe, getSelection, () => null);
-  const [history, setHistory] = useState<HistoryFilter>();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const selected = selection
+    ? investigations.find((r) => r.id === selection)
+    : initialTask && request
+      ? undefined
+      : investigations[0];
+  // Remount per turn: drafts, selected sources and scroll position belong to that investigation.
+  return (
+    <InvestigationDesk
+      key={selection ?? selected?.id ?? "initial"}
+      {...{
+        selected,
+        investigations,
+        suggestions,
+        benchmarks,
+        analytics,
+        domain,
+        workspace,
+        request,
+        fetchRecord,
+      }}
+      drafts={drafts}
+      setDrafts={setDrafts}
+      initialTask={selection ? "" : initialTask}
+      missing={!!selection && selection !== "new" && !selected}
+    />
+  );
+}
+
+function InvestigationDesk({
+  selected,
+  investigations,
+  suggestions,
+  benchmarks,
+  analytics,
+  domain,
+  workspace,
+  initialTask,
+  request,
+  fetchRecord,
+  missing,
+  drafts,
+  setDrafts,
+}: Parameters<typeof AxiomCommandCenter>[0] & {
+  selected?: Investigation;
+  missing: boolean;
+  drafts: Record<string, string>;
+  setDrafts: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+}) {
+  const draftKey = selected?.id ?? "new";
+  const task = drafts[draftKey] ?? initialTask ?? "";
+  const setTask = (text: string) =>
+    setDrafts((current) => ({ ...current, [draftKey]: text }));
+  const [history, setHistory] = useState(false);
   const [view, setView] = useState<InspectorView>();
-  const [task, setTask] = useState(initialTask);
+  const [inspectorHidden, hideInspector] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
-  const lock = useRef(false);
-  const approvalLocks = useRef(new Set<string>());
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const restore = useRef<HTMLElement>(null);
-  const selected =
-    selection === "new"
-      ? undefined
-      : selection
-        ? investigations.find((r) => r.id === selection)
-        : initialTask && request
-          ? undefined
-          : investigations[0];
-  const result = resultOf(selected);
-  const pending = pendingOf(result);
-  const active = !!selected && isActive(selected);
-  const submittedQuestion = selected?.body.task || selected?.title || "";
-  const focusComposer = () =>
-    requestAnimationFrame(() => inputRef.current?.focus());
-  function open(next: InspectorView) {
-    if (!view)
-      restore.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
-    setView(next);
-  }
-  function showHistory(saved?: boolean) {
+  const lock = useRef(false),
+    approvalLocks = useRef(new Set<string>());
+  const inputRef = useRef<HTMLTextAreaElement>(null),
+    restore = useRef<HTMLElement>(null);
+  const libraryDock = useMedia("(min-width: 850px)"),
+    inspectorDock = useMedia("(min-width: 1200px)");
+  const result = resultOf(selected),
+    active = !!selected && isActive(selected);
+  const wide = view?.tab === "compare" || view?.tab === "focus";
+  const docked = inspectorDock && !inspectorHidden && !!selected;
+  const defaultView: InspectorView = { tab: result ? "evidence" : "activity" };
+  const submitted = selected?.body.task || selected?.title || "";
+  const rememberFocus = () => {
     restore.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    setHistory(saved ? "Saved" : "All");
-  }
-  function newInvestigation() {
-    chooseSelection("new");
-    setView(undefined);
-    setTask("");
+  };
+  const focusComposer = () =>
+    requestAnimationFrame(() =>
+      inputRef.current?.focus({ preventScroll: true }),
+    );
+  function draft(q: string) {
+    setTask(q.slice(0, 1000));
     setError("");
     focusComposer();
+  }
+  function open(next: InspectorView) {
+    rememberFocus();
+    setHistory(false);
+    hideInspector(false);
+    setView(next);
+  }
+  function close() {
+    setView(undefined);
+    hideInspector(!wide);
+    requestAnimationFrame(() => {
+      const target = restore.current?.isConnected
+        ? restore.current
+        : document.querySelector<HTMLButtonElement>(".ax-inspect-toggle");
+      target?.focus({ preventScroll: true });
+    });
+  }
+  function select(id: string) {
+    setHistory(false);
+    chooseSelection(id);
+  }
+  function newRun() {
+    setDrafts((current) => ({ ...current, new: "" }));
+    setError("");
+    select("new");
+    requestAnimationFrame(() => document.getElementById("axiom-task")?.focus());
   }
   async function run(
     question = task,
@@ -138,9 +209,7 @@ export function AxiomCommandCenter({
             trimmed.toLowerCase(),
       )
     ) {
-      setError(
-        "An investigation with this question is already active. You can open it from History.",
-      );
+      setError("This question is already running. Open it from Recent.");
       return;
     }
     lock.current = true;
@@ -151,11 +220,8 @@ export function AxiomCommandCenter({
         task: trimmed,
         ...(parentId ? { parentId } : {}),
       });
-      chooseSelection(created.id);
       setTask("");
-      setHistory(undefined);
-      setView(undefined);
-      window.scrollTo({ top: 0 });
+      select(created.id);
     } catch (e) {
       setError(
         e instanceof Error
@@ -189,289 +255,253 @@ export function AxiomCommandCenter({
     ? {
         result,
         domain,
-        inspect: (id, lane = "evidence") => open({ tab: lane, id }),
+        ownBrandId: analytics?.brands.find((b) => b.own)?.id,
+        inspect: (id, tab = "evidence") => open({ tab, id }),
         focus: (id) => open({ tab: "focus", id }),
 
-        decide: request ? decide : undefined,
+        decide: request && decide,
+        investigate:
+          request &&
+          ((title) => {
+            setView(undefined);
+            draft(`Investigate this recommendation: ${title}`);
+          }),
       }
     : undefined;
-  const composer = request && (
-    <CommandComposer
-      task={task}
-      setTask={setTask}
-      inputRef={inputRef}
-      run={() => void run()}
-      preparing={preparing}
-      active={active}
-      compact={!!selected}
-      followUp={!!result}
+  const library = (
+    <InvestigationHistory
+      rows={investigations}
+      selected={selected?.id}
+      start={request && newRun}
+      {...{ select, workspace, domain, preparing }}
+      compare={() => open({ tab: "compare" })}
     />
   );
-
+  const inspectorProps = {
+    context,
+    row: selected,
+    restore,
+    fetchRecord,
+    benchmarks,
+    request,
+    task: task || submitted,
+    close,
+    setView,
+  };
+  const parent = selected?.body.parentId
+    ? investigations.find((row) => row.id === selected.body.parentId)
+    : undefined;
   return (
-    <div className="ax-surface ax-command" aria-label="Axiom command center">
-      <AxiomToolbar
-        domain={domain}
-        workspace={workspace}
-        selected={selected}
-        preparing={preparing}
-        start={request && newInvestigation}
-        history={showHistory}
-        evidence={
-          selected &&
-          (() =>
-            view
-              ? setView(undefined)
-              : open({ tab: result ? "evidence" : "activity" }))
-        }
-        compare={() => open({ tab: "compare" })}
-      />
-      {!request && selected && (
-        <p className="ax-preview-label">
-          <strong>Command Center preview</strong> · Read-only example using
-          simulated workspace data
-        </p>
+    <div
+      className="ax-surface ax-command"
+      data-library={libraryDock}
+      data-inspector={docked}
+      aria-label="Axiom intelligence workspace"
+    >
+      {libraryDock && (
+        <aside className="ax-library" aria-label="Investigation library">
+          {library}
+        </aside>
       )}
-      {error && (
-        <p role="alert" className="ax-error ax-command-error">
-          <CircleAlert size={16} />
-          {error}
-        </p>
-      )}
-      {!selected ? (
-        <section className="ax-landing" aria-label="Start an investigation">
-          <div className="ax-landing-intro">
-            <p className="ax-overline">
-              {request ? "New investigation" : "Command Center preview"}
-            </p>
-            <h2>
-              {request
-                ? `What should we investigate for ${domain}?`
-                : "Explore your AI search performance"}
-            </h2>
-            <p>
-              {request
-                ? "Ask a business question. Axiom brings together measured visibility, competitive evidence and relevant past decisions to help you decide what to do next."
-                : "This workspace is read-only. In your own workspace, investigate brand visibility, inspect citations and review recommended actions."}
-            </p>
+      <div className="ax-desk">
+        <header className="ax-desk-heading">
+          <div className="ax-location">
+            {!libraryDock && (
+              <button
+                title="Investigation history"
+                aria-label="Investigation history"
+                onClick={() => {
+                  rememberFocus();
+                  setHistory(true);
+                }}
+              >
+                <History size={16} />
+              </button>
+            )}
+            <Telescope size={14} />
+            <span>{selected ? "Investigation" : "Analyst workspace"}</span>
+            {selected && (
+              <>
+                <b>/</b>
+                <span>{dateLabel(selected.observed_at)}</span>
+                <span
+                  className="ax-status"
+                  data-status={
+                    selected.status === "completed" ? "Completed" : undefined
+                  }
+                >
+                  <i />
+                  {selected.status}
+                </span>
+              </>
+            )}
+            {selected && (
+              <button
+                className="ax-inspect-toggle"
+                aria-label="Toggle investigation inspector"
+                title="Investigation inspector"
+                aria-expanded={docked || !!view}
+                onClick={() => (docked || view ? close() : open(defaultView))}
+              >
+                <PanelRight size={16} />
+              </button>
+            )}
           </div>
-          {composer}
-          {request && (
-            <Objectives
-              suggestions={suggestions}
-              choose={(prompt) => {
-                setTask(prompt);
-                focusComposer();
-              }}
-            />
+          <h2>
+            {selected?.title ??
+              (missing
+                ? "Investigation unavailable"
+                : "Start an investigation")}
+          </h2>
+          {selected ? (
+            parent && (
+              <div className="ax-run-meta">
+                <button onClick={() => select(parent.id)} title={parent.title}>
+                  <GitBranch size={12} /> Parent investigation
+                </button>
+              </div>
+            )
+          ) : (
+            <p>
+              {missing
+                ? "This investigation isn’t in the loaded workspace history."
+                : `Explore the evidence behind ${domain}’s search performance.`}
+            </p>
           )}
-          {investigations.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => showHistory()}>
-              <History /> Reopen an investigation <ArrowUpRight />
-            </Button>
-          )}
-        </section>
-      ) : (
-        <>
-          <header className="ax-run-header">
-            <div className="ax-run-title">
-              <p className="ax-overline">Investigation</p>
-              <h2>{selected.title}</h2>
-              {result && result.task !== selected.title && (
-                <p className="ax-run-question">{result.task}</p>
-              )}
-              <p className="ax-muted ax-small">
-                {result ? "Run recorded" : "Submitted"}{" "}
-                {dateLabel(
-                  result?.events.find((e) => e.kind === "completed")?.at ??
-                    selected.observed_at,
-                )}
-                {selected.origin === "synthetic" && " · Simulated workspace"}
-              </p>
-            </div>
-            {result && (
-              <div className="ax-run-signals">
-                <MemorySignal
-                  result={result}
-                  preview={!request}
-                  open={() => open({ tab: "memory" })}
-                />
-                <div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => open({ tab: "evidence" })}
-                  >
-                    <FileText /> {result.evidence.length}{" "}
-                    {result.evidence.length === 1 ? "source" : "sources"}
-                  </Button>
-                  {pending.length > 0 && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => open({ tab: "approvals" })}
-                    >
-                      <ShieldCheck /> {pending.length} awaiting approval
-                    </Button>
-                  )}
-                  {request && (
-                    <Button variant="ghost" size="sm" onClick={focusComposer}>
-                      <ArrowRight /> Follow up
-                    </Button>
+        </header>
+        {result && selected ? (
+          <InvestigationCanvas
+            key={selected.id}
+            row={selected}
+            result={result}
+            context={context!}
+            patch={
+              request &&
+              ((payload) =>
+                request(`/investigations/${selected.id}`, "PATCH", payload))
+            }
+          />
+        ) : (
+          <div className="ax-desk-scroll">
+            {selected ? (
+              <section className="ax-job" role="status">
+                <div className="ax-mark">
+                  {active ? (
+                    <LoaderCircle
+                      className="motion-safe:animate-spin"
+                      size={18}
+                    />
+                  ) : selected.status === "failed" ? (
+                    <CircleAlert size={18} />
+                  ) : (
+                    <Clock3 size={18} />
                   )}
                 </div>
-              </div>
-            )}
-          </header>
-          {result ? (
-            <InvestigationCanvas
-              key={selected.id}
-              row={selected}
-              result={result}
-              context={context!}
-              patch={
-                request &&
-                ((payload) =>
-                  request(`/investigations/${selected.id}`, "PATCH", payload))
-              }
-            />
-          ) : (
-            <section className="ax-job" role="status">
-              <div className="ax-mark">
-                {active || preparing ? (
-                  <LoaderCircle
-                    size={20}
-                    className="motion-safe:animate-spin"
-                  />
-                ) : selected.status === "failed" ? (
-                  <CircleAlert size={20} />
-                ) : (
-                  <Clock size={20} />
-                )}
-              </div>
-              <div>
-                <h3>
-                  {preparing
-                    ? "Preparing investigation"
-                    : selected.status === "queued"
-                      ? "Investigation queued"
-                      : selected.status === "running"
-                        ? "Investigation running"
-                        : selected.status === "failed"
-                          ? "Investigation couldn’t finish"
-                          : "Results unavailable"}
-                </h3>
-                <p>
-                  {active
-                    ? selected.status === "queued"
-                      ? "Waiting for the workspace worker. You can leave this page and return through History."
-                      : "Axiom is working on your question. Recorded analysis will appear when the run finishes."
-                    : selected.status === "failed"
-                      ? ("error" in selected.body && selected.body.error) ||
-                        "No result was saved. Reopen the question or try it again."
-                      : "Open History to choose another investigation."}
-                </p>
-                {selected.status === "failed" && request && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      disabled={preparing}
-                      onClick={() =>
-                        void run(
-                          submittedQuestion,
-                          "parentId" in selected.body
-                            ? selected.body.parentId
-                            : undefined,
-                        )
-                      }
-                    >
-                      Retry investigation <ArrowRight />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        chooseSelection("new");
-                        setTask(submittedQuestion);
-                        focusComposer();
-                      }}
-                    >
-                      Edit question
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-          {request && !active && result && (
-            <section
-              className="ax-followups"
-              aria-label="Continue investigating"
-            >
-              {composer}
-              {!!result.followUps.length && (
                 <div>
-                  <p className="ax-overline mb-2">Suggested follow-ups</p>
-                  <div className="ax-followup-choices">
-                    {result.followUps.map((q, i) => (
-                      <button
-                        key={`${q}-${i}`}
-                        type="button"
+                  <h3>
+                    {selected.status === "failed"
+                      ? "Investigation couldn’t finish"
+                      : active
+                        ? `Investigation ${selected.status}`
+                        : "Results unavailable"}
+                  </h3>
+                  <p>
+                    {active
+                      ? selected.status === "queued"
+                        ? "Waiting for the workspace worker."
+                        : "Gathering evidence. Results appear here when the run finishes."
+                      : ("error" in selected.body && selected.body.error) ||
+                        "No result was recorded."}
+                  </p>
+                  {request && selected.status === "failed" && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={preparing}
+                        onClick={() =>
+                          void run(submitted, selected.body.parentId)
+                        }
+                      >
+                        Retry investigation
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
                         onClick={() => {
-                          setTask(q);
-                          focusComposer();
+                          setDrafts((current) => ({
+                            ...current,
+                            new: submitted,
+                          }));
+                          select("new");
+                          requestAnimationFrame(() =>
+                            document.getElementById("axiom-task")?.focus(),
+                          );
                         }}
                       >
-                        {q}
-                        <ArrowUpRight size={13} />
-                      </button>
-                    ))}
-                  </div>
+                        Edit question
+                      </Button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </section>
+              </section>
+            ) : (
+              <>
+                {analytics && (
+                  <WorkspaceBaseline analytics={analytics} domain={domain} />
+                )}{" "}
+                {request && (
+                  <Objectives suggestions={suggestions} choose={draft} />
+                )}
+              </>
+            )}
+          </div>
+        )}
+        <footer className="ax-dock">
+          {error && (
+            <p className="ax-error" role="alert">
+              {error}
+            </p>
           )}
-        </>
-      )}
-      {preparing && !selected && (
-        <p className="sr-only" role="status">
-          Preparing investigation.
-        </p>
-      )}
-      {selection && selection !== "new" && !selected && (
-        <p className="ax-note">
-          That investigation isn’t in this workspace’s loaded history.
-        </p>
-      )}
-      {history && (
-        <InvestigationHistory
-          rows={investigations}
-          selected={selected?.id}
-          restore={restore}
-          initialFilter={history}
-          close={() => setHistory(undefined)}
-          select={(id) => {
-            chooseSelection(id);
-            setHistory(undefined);
-            setTask("");
-            setError("");
-            window.scrollTo({ top: 0 });
-          }}
-        />
-      )}
-      {view && (
+          {request ? (
+            <CommandComposer
+              {...{ task, setTask, inputRef, preparing, active }}
+              run={() => void run()}
+              followUp={!!result}
+              suggestions={result?.followUps ?? []}
+              choose={draft}
+            />
+          ) : (
+            <div className="ax-preview-footer">
+              <LockKeyhole size={14} />
+              <span>Read-only investigation</span>
+              <Link href="/onboarding">
+                Open your workspace <ArrowUpRight size={13} />
+              </Link>
+            </div>
+          )}
+        </footer>
+      </div>
+      {docked && (
         <InvestigationInspector
-          view={view}
-          setView={setView}
-          close={() => setView(undefined)}
-          restore={restore}
-          context={context}
-          row={selected}
-          fetchRecord={fetchRecord}
-          benchmarks={benchmarks}
-          request={request}
-          task={task || submittedQuestion}
+          {...inspectorProps}
+          docked
+          view={wide ? defaultView : (view ?? defaultView)}
         />
+      )}
+      {view && (wide || !docked) && (
+        <InvestigationInspector {...inspectorProps} view={view} />
+      )}
+      {history && !libraryDock && (
+        <Drawer
+          open
+          close={() => setHistory(false)}
+          title="Investigation history"
+          description="Conversations and saved investigations"
+          side="left"
+          restore={restore}
+        >
+          {library}
+        </Drawer>
       )}
     </div>
   );

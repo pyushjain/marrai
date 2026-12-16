@@ -55,9 +55,9 @@ export async function investigationEvidence(
     s.db.query<Entry>(
       `select r.* from unnest($2::text[]) as k(kind) cross join lateral (
         select * from marrai.records where project_id=$1 and kind=k.kind and status='completed'
-        and (origin='synthetic')=$3 order by observed_at desc,id limit 6
+        order by observed_at desc,id limit 6
       ) r`,
-      [s.project.id, ["scan", "rival_scan", "keywords"], s.project.demo],
+      [s.project.id, ["scan", "rival_scan", "keywords"]],
     ),
   ]);
   const words = new Set(task.toLowerCase().match(/[a-z0-9]{3,}/g));
@@ -95,7 +95,7 @@ export async function investigationEvidence(
   if (!visibility) return evidence;
 
   const summary = [
-    `${visibility.origin} answers, ${visibility.from} through ${visibility.to} (UTC).`,
+    `Workspace answers, ${visibility.from} through ${visibility.to} (UTC).`,
     ...visibility.platforms.map(
       (p) =>
         `${platformLabel(p.platform)}: ${p.answers} complete; first-party cited ${p.firstPartyCited}/${p.citationCoverage} with citation coverage. ` +
@@ -112,7 +112,6 @@ export async function investigationEvidence(
   const source = await s.add({
     kind: "visibility_summary",
     title: "AI visibility and first-party citations",
-    origin: visibility.origin,
     at: `${visibility.to}T00:00:00Z`,
     key: hash(snapshot),
     provider: "Marrai analytics",
@@ -125,7 +124,7 @@ export async function investigationEvidence(
         title: example.title,
         summary: `${platformLabel(example.platform)} recommended ${s.project.domain} without a first-party citation. ${example.citationDomains.length ? `Cited domains include ${example.citationDomains.join(", ")}.` : "No cited domains were recorded."}`,
         at: example.at,
-        origin: visibility.origin,
+        origin: example.origin,
       }))
     : [];
   return [evidenceOf(source, summary), ...examples, ...evidence];

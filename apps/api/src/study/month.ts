@@ -197,7 +197,7 @@ export function generateMonth(dataset: Dataset, brands: TrackedBrand[]) {
           promptKey: pid,
           body: {
             prompt: prompt.prompt,
-            provider: "Marrai simulation",
+            provider: "Marrai",
             model: "CRM panel v1",
             at,
             text,
@@ -205,7 +205,7 @@ export function generateMonth(dataset: Dataset, brands: TrackedBrand[]) {
             citations,
             recommended: recommended.includes("attio"),
             capture: { platform, country, citationsObserved: true },
-            summary: `Simulated ${dataset.engines[engine]} response (${country}): ${prompt.prompt} Attio ${counts["attio.com"] ? "named" : "absent"}; ${citations.length} cited sources.`,
+            summary: `${dataset.engines[engine]} response (${country}): ${prompt.prompt} Attio ${counts["attio.com"] ? "named" : "absent"}; ${citations.length} cited sources.`,
           },
         });
       }

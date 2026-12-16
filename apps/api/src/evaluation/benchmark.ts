@@ -1,7 +1,7 @@
-import type { Entry, StrategyResult } from "@marrai/contracts";
+import type { Entry, Evidence, StrategyResult } from "@marrai/contracts";
 import { question } from "@marrai/contracts";
 import { Store } from "../db.ts";
-import { evaluationEvidence, strategist } from "../workflows/strategy.ts";
+import { evaluationEvidence, investigationEvidence, strategist } from "../workflows/strategy.ts";
 import { handlers, submit } from "../jobs.ts";
 import type { FastifyInstance } from "fastify";
 import type { Scope } from "../routes.ts";
@@ -79,10 +79,10 @@ async function expectedSources(s: Store, task: string) {
     )
   ).rows.map((r) => r.id);
 }
-export async function paired(s: Store, task: string) {
-  const evidence = await evaluationEvidence(s);
-  const off = await strategist(s, task, false, evidence),
-    on = await strategist(s, task, true, evidence);
+export async function paired(s: Store, task: string, frozen?: Evidence[]) {
+  const observations = frozen ?? await investigationEvidence(s, task);
+  const off = await strategist(s, task, false, observations),
+    on = await strategist(s, task, true, observations);
   const expected = await expectedSources(s, task);
   return {
     task,
@@ -109,7 +109,7 @@ export function benchmarkRoutes(app: FastifyInstance, scope: Scope) {
 export async function suite(s: Store) {
   const results: Entry[] = [];
   for (const [task] of tasks) {
-    const b = await paired(s, task);
+    const b = await paired(s, task, await evaluationEvidence(s));
     results.push(
       await s.add({
         kind: "benchmark",

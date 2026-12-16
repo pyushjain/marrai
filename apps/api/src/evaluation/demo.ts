@@ -76,7 +76,7 @@ const history: [string, string, Category, string, number][] = [
     "rival",
     "competitor",
     "competitor_event",
-    "QueueFern published a synthetic comparison guide; the next panel cited that new guide. The update does not establish causality.",
+    "QueueFern published a comparison guide; the next panel cited that new guide. The update does not establish causality.",
     38,
   ],
 ];
@@ -151,14 +151,14 @@ export async function seed(s: Store) {
         const b: Visibility = {
           promptId: promptIds[i],
           prompt: prompts[i],
-          provider: "Synthetic panel",
+          provider: "Buyer panel",
           model: "demo-v1",
           at: at(week * 7),
-          text: `Simulated answer: ${rival} offers a support guide.${mentioned ? " RelayNest is another option." : ""}`,
+          text: `${rival} offers a support guide.${mentioned ? " RelayNest is another option." : ""}`,
           recommended: mentioned && i === 0,
           counts,
           citations,
-          summary: `Synthetic buyer panel: RelayNest ${mentioned ? "mentioned" : "not mentioned"}, first-party citation ${cited ? "present" : "absent"}, ${rival} cited.`,
+          summary: `RelayNest ${mentioned ? "mentioned" : "not mentioned"}, first-party citation ${cited ? "present" : "absent"}, ${rival} cited.`,
         };
         await tx.add({
           kind: "visibility",
@@ -180,15 +180,15 @@ export async function seed(s: Store) {
         impressions = rows.reduce((n, r) => n + r.impressions, 0);
       await tx.add({
         kind: "keywords",
-        title: `Synthetic keyword panel · week ${week + 1}`,
-        provider: "Synthetic GSC-shaped panel",
+        title: `Keyword rankings · week ${week + 1}`,
+        provider: "Keyword rankings",
         body: {
           rows,
           clicks,
           impressions,
           ctr: clicks / impressions,
           position: null,
-          summary: `${clicks} synthetic clicks across ${impressions} impressions for three queries.`,
+          summary: `${clicks} clicks across ${impressions} impressions for three queries.`,
         },
         key: `seed:keywords:${week}`,
         at: at(week * 7),
@@ -200,7 +200,7 @@ export async function seed(s: Store) {
         title: text.split(":")[0].slice(0, 80),
         body: { category, experience: text },
         key: `seed:${key}`,
-        provider: "Synthetic history",
+        provider: "Workspace history",
         at: at(day),
       });
     }

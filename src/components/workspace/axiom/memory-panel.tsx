@@ -1,12 +1,12 @@
 import { ArrowUpRight, BrainCircuit, GitCompareArrows } from "lucide-react";
 import type { InvestigationResult } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
+import { recordLabel } from "../record-details";
 import {
   dateLabel,
   humanize,
   memoryLinks,
   memoryState,
-  originLabel,
 } from "./model";
 
 const memoryLabels = {
@@ -42,16 +42,14 @@ export function MemorySignal({
       .map((m) => m.sourceId),
   ).size;
   return (
-    <button
-      className="ax-memory-signal"
-      type="button"
-      onClick={open}
-      aria-haspopup="dialog"
-    >
-      <BrainCircuit size={16} /> <strong>Hindsight</strong>
+    <button className="ax-memory-signal" type="button" onClick={open}>
+      <BrainCircuit size={16} />{" "}
+      <strong>
+        {result.memories.length ? "Retrieved experience" : "Recall status"}
+      </strong>
       <span>
         {result.memories.length
-          ? `${result.memories.length} ${preview ? "sample experiences" : "retrieved"} · ${cited ? `${cited} source${cited === 1 ? "" : "s"} cited` : "No sources cited"}`
+          ? `${result.memories.length} ${preview ? "in history" : "retrieved"} · ${cited ? `${cited} source${cited === 1 ? "" : "s"} cited` : "No sources cited"}`
           : memoryLabels[memoryState(result)]}
       </span>
       <ArrowUpRight size={13} />
@@ -83,10 +81,10 @@ export function MemoryPanel({
       <div className="ax-memory-intro">
         <BrainCircuit size={20} />
         <div>
-          <h3>{preview ? "Sample past experience" : memoryLabels[state]}</h3>
+          <h3>{preview ? "Past experience" : memoryLabels[state]}</h3>
           <p>
             {preview
-              ? "These fictional records illustrate how retrieved experience can be cited in a recommendation."
+              ? "Project history provides context for this recommendation."
               : descriptions[state]}
           </p>
         </div>
@@ -97,10 +95,10 @@ export function MemoryPanel({
         return (
           <section className="ax-inspector-item" key={m.id}>
             <p className="ax-overline">
-              {humanize(m.category)} · {originLabel(m.origin)} ·{" "}
+              {humanize(m.category)} ·{" "}
               {m.at ? dateLabel(m.at) : "Date not recorded"}
             </p>
-            <blockquote>{m.text}</blockquote>
+            <blockquote>{recordLabel(m.text)}</blockquote>
             {m.score != null && (
               <p className="ax-small ax-muted">
                 Recall relevance score: {m.score}

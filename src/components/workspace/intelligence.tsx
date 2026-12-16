@@ -22,9 +22,9 @@ export function SearchConsoleImports({ s, act }: Props) {
     <Card>
       <CardHead
         title="Google Search Console"
-        description="Import a query or date CSV and compare clicks, impressions and average position"
+        description="Compare clicks, impressions and average position over time"
         aside={
-          <span className="analytics-count">{s.imports.length} imports</span>
+          <span className="analytics-count">{s.imports.length} snapshots</span>
         }
       />
       <div className="analytics-card-body space-y-4">
@@ -42,7 +42,7 @@ export function SearchConsoleImports({ s, act }: Props) {
           </div>
           <label className="block">
             <span className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-              Import a query or date CSV
+              Upload a query or date CSV
             </span>
             <input
               type="file"
@@ -88,12 +88,12 @@ export function SearchConsoleImports({ s, act }: Props) {
       {s.imports.length > 0 && (
         <div className="border-t bg-[#fafbfc] px-5 py-3">
           <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-            Import history
+            Ranking history
           </p>
           {s.imports.map((r) => (
             <details key={r.id}>
               <summary className="text-[12.5px]">
-                {date(r.observed_at)} · {r.body.summary} · {r.origin}
+                {date(r.observed_at)} · {r.body.rows.length} keyword rows
               </summary>
               <div className="overflow-x-auto pb-2">
                 <table className="w-full text-left text-[12px]">
@@ -181,9 +181,9 @@ export function Integrations({
             icon: <Globe2 size={14} />,
           },
           {
-            label: "Search Console imports",
+            label: "Search Console snapshots",
             value: s.imports.length,
-            hint: "CSV exports analysed",
+            hint: "Ranking history",
             icon: <ScanSearch size={14} />,
           },
           {
@@ -255,7 +255,7 @@ export function Integrations({
         <Card>
           <CardHead
             title="Google Search Console"
-            description="Import a Search Console CSV in your workspace to compare clicks, impressions, and average position."
+            description="Compare clicks, impressions and average position in your workspace."
           />
         </Card>
       ) : (

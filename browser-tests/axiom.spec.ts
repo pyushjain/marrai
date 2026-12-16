@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test("read-only Axiom opens saved investigations, cited experience and its original source", async ({
+test("investigation desk preserves measurement scope, source drill-down and read-only boundaries", async ({
   page,
 }, info) => {
-  const requests: string[] = [];
-  const errors: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/v1/projects")) requests.push(request.method());
+  const requests: string[] = [],
+    errors: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/v1/projects")) requests.push(r.method());
   });
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/demo?tab=axiom");
   const canvas = page.getByRole("region", { name: "Investigation result" });
   const kpis = canvas.getByRole("region", { name: "Measured AI visibility" });
@@ -17,43 +18,37 @@ test("read-only Axiom opens saved investigations, cited experience and its origi
   await expect(
     page.getByRole("button", { name: "New investigation" }),
   ).toHaveCount(0);
-  await expect(
-    canvas.getByText("Approvals are read-only in preview."),
-  ).toBeVisible();
-  await expect(
-    canvas.getByRole("button", { name: "Approve audit", exact: true }),
-  ).toHaveCount(0);
-
-  for (const [width, height, dark] of [
-    [1440, 1000, false],
-    [1920, 1080, true],
-    [390, 844, false],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await page.evaluate(
-      (dark) => document.documentElement.classList.toggle("dark", dark),
-      dark,
-    );
-    await expect(
-      canvas.getByRole("heading", { name: "Executive conclusion" }),
-    ).toBeInViewport();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width);
-    await page.screenshot({
-      path: info.outputPath(`axiom-${width}-${dark ? "dark" : "light"}.png`),
-      fullPage: true,
-    });
-  }
-
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const memory = page.getByRole("button", {
-    name: /^Hindsight 2 sample experiences/,
+  const history = page.getByRole("complementary", {
+    name: "Investigation library",
   });
-  await memory.click();
-  const inspector = page.getByRole("dialog", {
+  await history.getByRole("button", { name: "Saved", exact: true }).click();
+  await history.getByRole("textbox").fill("unmatched investigation");
+  await expect(
+    history.getByText("No investigations match these filters."),
+  ).toBeVisible();
+  await history.getByRole("textbox").fill("citation opportunities");
+  await history
+    .getByRole("button", {
+      name: /RelayNest visibility and citation opportunities/,
+    })
+    .click();
+  await expect(page).toHaveURL(/investigation=relaynest-review/);
+  await page.reload();
+  const trend = canvas.getByRole("region", { name: "Visibility over time" });
+  await trend.getByRole("button", { name: "QueueFern" }).click();
+  await trend.getByRole("button", { name: "Trend Table" }).click();
+  await expect(
+    trend.getByRole("columnheader", { name: "QueueFern" }),
+  ).toHaveCount(0);
+  await expect(
+    trend.getByRole("columnheader", { name: "RelayNest" }),
+  ).toBeVisible();
+  await trend.getByRole("button", { name: "QueueFern" }).click();
+  await trend.getByRole("button", { name: "Trend Chart" }).click();
+  const inspector = page.getByRole("complementary", {
     name: "Investigation inspector",
   });
+  await inspector.getByRole("button", { name: "Memory", exact: true }).click();
   await expect(
     inspector.getByRole("button", { name: /Recommendation · Retest/ }).first(),
   ).toBeVisible();
@@ -64,43 +59,59 @@ test("read-only Axiom opens saved investigations, cited experience and its origi
   await expect(
     inspector.getByText("Title rewrites left citations unchanged at three in ten answers.", { exact: true }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(memory).toBeFocused();
-
-  await page.getByRole("button", { name: "Saved", exact: true }).click();
-  const history = page.getByRole("dialog", { name: "Investigation history" });
   await expect(
-    history.getByRole("button", { name: "Saved", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await history
-    .getByRole("textbox", { name: "Search investigations" })
-    .fill("missing investigation");
+    canvas.getByRole("button", { name: "Analysis", exact: true }),
+  ).toBeEnabled();
+  await canvas.getByRole("button", { name: "Actions", exact: true }).click();
   await expect(
-    history.getByText("No investigations match these filters."),
+    canvas.getByText("Approvals are read-only in preview."),
   ).toBeVisible();
+  await expect(
+    canvas.getByRole("button", { name: "Approve audit" }),
+  ).toHaveCount(0);
   await history
-    .getByRole("textbox", { name: "Search investigations" })
-    .fill("citation opportunities");
-  await history
-    .getByRole("button", {
-      name: /RelayNest visibility and citation opportunities/,
-    })
+    .getByRole("button", { name: "Compare memory off / on" })
     .click();
-  await expect(page).toHaveURL(/investigation=relaynest-review/);
-  await page.reload();
-  await expect(canvas).toBeVisible();
-
-  await page.getByRole("button", { name: "Compare memory off / on" }).click();
   const compare = page.getByRole("dialog", { name: "Compare memory off / on" });
-  await expect(
-    compare.getByRole("heading", { name: "Rewrite the comparison page title" }),
-  ).toBeVisible();
-  await expect(
-    compare.getByRole("heading", { name: "Retest the comparison table" }),
-  ).toBeVisible();
+  for (const name of [
+    "Rewrite the comparison page title",
+    "Retest the comparison table",
+  ])
+    await expect(compare.getByRole("heading", { name })).toBeVisible();
   await expect(
     compare.getByRole("button", { name: "Run comparison" }),
   ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await canvas.getByRole("button", { name: "Analysis", exact: true }).click();
+  for (const [width, height, dark] of [
+    [1440, 900, false],
+    [1920, 1080, true],
+    [390, 844, false],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(
+      (d) => document.documentElement.classList.toggle("dark", d),
+      dark,
+    );
+    await expect(kpis.getByText("66.2%", { exact: true })).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: info.outputPath(`axiom-${width}.png`) });
+  }
+  await page
+    .getByRole("button", { name: "Investigation history", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Investigation history" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "Toggle investigation inspector" })
+    .click();
+  const mobile = page.getByRole("dialog", { name: "Investigation inspector" });
+  await mobile.getByRole("button", { name: /Audit RelayNest/ }).click();
+  await expect(mobile.getByText("Source record details")).toBeVisible();
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });

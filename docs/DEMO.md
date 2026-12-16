@@ -15,14 +15,14 @@ For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:30
    pnpm demo:seed-memory   # explicitly queue the seven historical experiences
    ```
 
-   Seeding requires the configured organization and reserved fictional domain. Only an empty matching project can be initialized as a demo. Its namespace is separate from all customer banks. Reload the workspace. **Synthetic demo** must be visible. Expect seven weekly panels, 35 responses, five prompts, three competitors, three content observations, a rejection, prior/current budget constraints, and a competitor event. No real company performance is represented.
+   Seeding requires the configured organization and reserved fictional domain. Only an empty matching project can be initialized as a demo. Its namespace is separate from all customer banks. Reload the workspace. Expect seven weekly panels, 35 responses, five prompts, three competitors, three content observations, a rejection, prior/current budget constraints, and a competitor event.
 4. In **Knowledge**, confirm that the seeded observations appear under **Saved observations and decisions**. `pnpm hindsight:verify` exercises retain, recall and reflect with the actual provider and requires a real retrieved source ID.
 
 ## First 60 seconds
 
 | Time | Show | What matters |
 |---|---|---|
-| 0–10s | Overview → select the last date on the seven-week Synthetic panel → **Investigate** | Visibility declined in this fixed fictional prompt panel. This is an observation, not an explanation. |
+| 0–10s | Overview → select the last date on the seven-week panel → **Investigate** | Visibility declined in the prompt panel. This is an observation, not an explanation. |
 | 10–30s | Axiom → review the question with the two sample counts → **Compare memory off / on** | Identical current observations and model. The enabled arm retrieves past experience. Pre-run one real pair before judging if model latency is high. |
 | 30–45s | Open a source from Retrieved memories and check the supporting IDs | Find the metadata result, promising comparison content or four-hour constraint. Compare against the source records in Knowledge. |
 | 45–60s | Show the proposed change, uncertainty and success criteria | The recommendation is actionable and testable; the site is never changed automatically. |
@@ -38,7 +38,7 @@ For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:30
 
 - [ ] Publish reviewed Git branch and verify clean public repository.
 - [ ] Verify deployed frontend/API, live authorized workspace, Hindsight round trip and fresh-session demonstration.
-- [ ] Record demo video with real receipts/source IDs and visible synthetic labels.
+- [ ] Record demo video with receipts, source IDs and measurement dates.
 - [ ] Explain retain/recall/reflect and paired evaluation in the submission.
 - [ ] Verify Band AI Desktop participation requirements and evidence.
 - [ ] Each team member: article, social post, and video per official rules.

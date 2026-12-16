@@ -20,6 +20,7 @@ import {
 import { Dialog } from "radix-ui";
 import type { Entry, Snapshot, Profile } from "@marrai/contracts";
 import { apiClient, type RequestApi } from "./client";
+import { recordDetails, recordLabel } from "./record-details";
 import {
   Knowledge,
   ProfileForm,
@@ -57,6 +58,11 @@ export function Workspace({
   const [s, set] = useState<Snapshot>();
   const [error, setError] = useState("");
   const snapshotVersion = useRef(0);
+  const syncKey = `marrai:live-sync:${org}`;
+  const [liveSync, setLiveSync] = useState(() => {
+    try { return window.localStorage.getItem(syncKey) !== "off"; }
+    catch { return true; }
+  });
   const loadAnalytics = useCallback<LoadAnalytics>(
     (query) => {
       const params = new URLSearchParams();
@@ -66,10 +72,10 @@ export function Workspace({
     },
     [api, root],
   );
-  const load = useCallback(async () => {
+  const load = useCallback(async (active: () => boolean = () => true) => {
     const version = ++snapshotVersion.current;
     const next = await api<Snapshot>(root + "/workspace");
-    if (version === snapshotVersion.current) { set(next); setError(""); }
+    if (active() && version === snapshotVersion.current) { set(next); setError(""); }
   }, [api, root]);
   const axiomRequest: RequestApi = async <T,>(path: string, method = "GET", payload?: unknown) => {
     const value = await api<T>(root + path, method, payload);
@@ -114,19 +120,29 @@ export function Workspace({
       ].some((r) => ["queued", "running"].includes(r.status))) ||
     Boolean(s?.analytics?.summary.pending);
   useEffect(() => {
-    if (!pending) return;
-    const timer = setInterval(
-      () => load().catch((e) => setError(e.message)),
-      3500,
-    );
-    return () => clearInterval(timer);
-  }, [load, pending]);
+    if (!isLoaded || !liveSync || !s) return;
+    let active = true;
+    const delay = pending ? 3500 : 30_000;
+    let timer = setTimeout(poll, delay);
+    async function poll() {
+      try { await load(() => active); }
+      catch (e) { if (active) setError(e instanceof Error ? e.message : "Could not refresh workspace."); }
+      if (active) timer = setTimeout(poll, delay);
+    }
+    return () => { active = false; clearTimeout(timer); };
+  }, [isLoaded, load, liveSync, pending, s]);
   return (
     <Dashboard
       domain={domain}
       s={s}
       error={error}
       pending={pending}
+      liveSync={liveSync}
+      toggleSync={() => {
+        setLiveSync(!liveSync);
+        try { window.localStorage.setItem(syncKey, liveSync ? "off" : "on"); } catch { /* Session-only preference. */ }
+        if (!liveSync) void load().catch((e) => setError(e.message));
+      }}
       member={member}
       initialTab={initialTab}
       loadAnalytics={loadAnalytics}
@@ -151,6 +167,8 @@ interface DashboardProps {
   account?: ReactNode;
   member?: Member;
   pending?: boolean;
+  liveSync?: boolean;
+  toggleSync?: () => void;
   error?: string;
   initialTab?: string;
   request?: (
@@ -182,6 +200,8 @@ export function Dashboard({
   account,
   member,
   pending,
+  liveSync = false,
+  toggleSync,
   error,
   initialTab,
   request,
@@ -302,12 +322,18 @@ export function Dashboard({
             {domain}
           </button>
           <ChevronRight size={14} className="hidden text-zinc-400 sm:block" />
-          <span className="truncate font-medium">{tab}</span>
+          {tab === "Axiom" && s ? <h1 className="truncate font-semibold">Axiom</h1> : <span className="truncate font-medium">{tab}</span>}
           <div className="ml-auto flex items-center gap-3">
-            {s?.project.demo && (
-              <span className="rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
-                {preview ? "Synthetic preview · Read only" : "Synthetic demo"}
-              </span>
+            {s && (
+              <button type="button" role="switch" aria-label="Live sync" aria-checked={liveSync}
+                disabled={!toggleSync} onClick={toggleSync}
+                title={preview ? "Live sync is off in the read-only preview" : "Automatically refresh workspace data"}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded px-1 py-1 text-xs text-muted-foreground">
+                <span aria-hidden="true" className={`flex h-4 w-7 items-center rounded-full p-0.5 ${liveSync ? 'justify-end bg-emerald-600' : 'bg-zinc-300'}`}>
+                  <span className="size-3 rounded-full bg-white" />
+                </span>
+                Live sync {liveSync ? "on" : "off"}
+              </button>
             )}
             {!preview && s && (
               <button
@@ -325,7 +351,7 @@ export function Dashboard({
             {account}
           </div>
         </header>
-        <main className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-7 xl:px-9 xl:py-7">
+        <main className={tab === "Axiom" && s ? "ax-workspace-main" : "mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-7 xl:px-9 xl:py-7"}>
           {(tab !== "Axiom" || !s) && <div className="flex items-center justify-between gap-3">
             <div>
               <h1 className="text-[26px] font-semibold tracking-[-.04em]">
@@ -423,7 +449,8 @@ export function Dashboard({
                   initialTask={question}
                   investigations={s.investigations ?? []}
                   suggestions={s.investigationSuggestions ?? []}
-                  benchmarks={s.benchmarks}
+                   benchmarks={s.benchmarks}
+                   analytics={s.analytics}
                   domain={domain}
                   workspace={member?.organization ?? s.project.profile.brand}
                   request={axiomRequest}
@@ -466,7 +493,7 @@ export function Dashboard({
                         label: "Keyword snapshots",
                         value: s.timeline.filter((r) => r.kind === "keywords")
                           .length,
-                        hint: "Search Console imports",
+                        hint: "Search Console rankings",
                       },
                     ]}
                   />
@@ -594,10 +621,10 @@ export function Dashboard({
               </Dialog.Close>
             </div>
             <Dialog.Title className="text-lg font-semibold">
-              {record?.title}
+               {record && recordLabel(record.title)}
             </Dialog.Title>
             <Dialog.Description className={small}>
-              {record?.origin} · {record?.provider} · {record?.status}
+              {record?.status}
               <br />
               {record?.id}
             </Dialog.Description>
@@ -609,9 +636,9 @@ export function Dashboard({
                   <RecordSummary body={record.body} />
                 )}
                 <details>
-                  <summary>Full record</summary>
+                  <summary>Record details</summary>
                   <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-4 text-xs leading-relaxed">
-                    {JSON.stringify(record.body, null, 2)}
+                    {recordDetails(record.body)}
                   </pre>
                 </details>
               </>
@@ -659,7 +686,7 @@ function VisibilityEvidence({ record }: { record: Entry }) {
       <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
         <span className="rounded-md border px-2 py-1">
           {capture?.platform?.replaceAll("_", " ") ||
-            String(body.provider || record.provider)}
+             recordLabel(String(body.provider || record.provider))}
         </span>
         <span className="rounded-md border px-2 py-1">
           {capture?.country || "Provider default market"}
@@ -719,7 +746,7 @@ function VisibilityEvidence({ record }: { record: Entry }) {
           <section>
             <h3 className="mb-3">Captured answer</h3>
             <p className="whitespace-pre-wrap rounded-lg border bg-[#fafbfc] p-4 text-[13px] leading-7">
-              {String(body.text || "Answer text unavailable")}
+              {recordLabel(String(body.text || "Answer text unavailable"))}
             </p>
           </section>
           <section>
@@ -807,7 +834,7 @@ function RecordSummary({ body }: { body: Entry["body"] }) {
     <>
       {paragraphs.map((p, i) => (
         <p className="whitespace-pre-wrap" key={i}>
-          {p}
+          {recordLabel(p)}
         </p>
       ))}
     </>

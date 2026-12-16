@@ -135,10 +135,13 @@ test("combined analytics includes imported and simulated answers without reclass
     observation({ origin: "imported", status: "failed" }),
   ];
   const read = (
-    origin: "combined" | "imported" | "synthetic",
+    origin: "all" | "combined" | "imported" | "synthetic",
     country?: string,
   ) => aggregateVisibility(brands, rows, { days: 30, origin, country }, now);
   const combined = read("combined");
+  assert.equal(read("all").summary.completed, 3);
+  assert.equal(read("all").summary.failed, 1);
+  assert.equal(read("all", "US").summary.completed, 2);
   assert.equal(combined.summary.completed, 2);
   assert.equal(combined.summary.failed, 1);
   assert.deepEqual(
@@ -326,13 +329,14 @@ test(
         body: observed,
         at: now,
       });
-      await s.add({
+      const panelGap = await s.add({
         kind: "visibility",
         title: "Simulated visibility",
         body: observed,
         at: now,
         origin: "synthetic",
       });
+      await s.add({ kind: "visibility", title: prompt.title, origin: "imported", at: now, body });
       await s.add({
         kind: "visibility",
         title: "Unmeasured citations",
@@ -352,6 +356,7 @@ test(
         kind: "scan",
         title: "Audit Acme",
         body: { summary: "One page inspected" },
+        origin: "synthetic",
         at: now,
       });
       const evidence = await investigationEvidence(
@@ -362,9 +367,10 @@ test(
       assert.equal(snapshot.kind, "visibility_summary");
       assert.match(
         snapshot.summary,
-        /Recommended 2\/2 labeled; 1\/1 recommended answers with citation coverage had no first-party citation/,
+        /306 complete;.*Recommended 3\/3 labeled; 2\/2 recommended answers with citation coverage had no first-party citation/,
       );
-      assert.equal(example.id, gap.id);
+      assert.ok([gap.id, panelGap.id].includes(example.id));
+      assert.equal(example.origin, example.id === gap.id ? gap.origin : panelGap.origin);
       assert.ok(evidence.some((item) => item.id === audit.id));
       assert.equal(
         (
@@ -387,14 +393,15 @@ test(
         [],
       );
       const metrics = await analytics(s.db, p, { days: 30 }, now);
-      assert.equal(metrics.query.origin, "live");
+      assert.equal(metrics.query.origin, "all");
       assert.deepEqual(
         new Set(metrics.options.origins),
-        new Set(["live", "synthetic"]),
+        new Set(["live", "synthetic", "imported"]),
       );
-      assert.equal(metrics.summary.recommendedAnswers, 2);
-      assert.equal(metrics.summary.recommendedWithCitationCoverage, 1);
-      assert.equal(metrics.summary.recommendedWithoutFirstPartyCitation, 1);
+      assert.equal(metrics.summary.completed, 306);
+      assert.equal(metrics.summary.recommendedAnswers, 3);
+      assert.equal(metrics.summary.recommendedWithCitationCoverage, 2);
+      assert.equal(metrics.summary.recommendedWithoutFirstPartyCitation, 2);
 
       const otherStore = new Store(other);
       const tracked = await otherStore.add({
@@ -418,8 +425,8 @@ test(
         body: { ...body, promptId: tracked.id },
       });
       const historical = await analytics(s.db, other, { days: 30 }, now);
-      assert.equal(historical.query.origin, "imported");
-      assert.equal(historical.to, "2026-10-03");
+      assert.equal(historical.query.origin, "all");
+      assert.equal(historical.to, now.slice(0, 10));
       assert.equal(historical.summary.completed, 1);
       await s.update(prompt.id, "archived", prompt.body);
       assert.equal(

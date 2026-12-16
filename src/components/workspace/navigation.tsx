@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { ProductLogo } from "@/components/layout/product-logo";
 import type { Snapshot } from "@marrai/contracts";
 import { Dialog } from "radix-ui";
@@ -157,7 +158,13 @@ export function Sidebar({
   );
   return (
     <>
-      <aside className="sidebar hidden lg:block">{nav}</aside>
+      <aside className="sidebar hidden lg:block">
+        {tab === "Axiom" ? <div className="ax-app-rail">
+          <Link href="/" aria-label="Marrai home"><Image src="/brand/icon-mark-light.svg" alt="" width={36} height={36} /></Link>
+          <nav aria-label="Workspace screens">{groups.map(([label, items]) => <div key={label}>{items.map(([name, Icon]) => <button type="button" key={name} title={name} aria-label={name} aria-current={tab === name ? "page" : undefined} onClick={() => go(name)}><Icon size={18} /></button>)}</div>)}</nav>
+          <button type="button" title="Collapse sidebar" aria-label="Collapse sidebar" onClick={collapse}><PanelLeftClose size={16}/></button>
+        </div> : nav}
+      </aside>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Trigger
           aria-label="Open menu"

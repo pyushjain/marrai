@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { Entry } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
-import { dateLabel, humanize, originLabel } from "./model";
+import { dateLabel, humanize } from "./model";
+import { recordDetails, recordLabel } from "../record-details";
 
 type LoadState =
   { record: Entry; error?: never } | { record?: never; error: string };
@@ -81,10 +82,10 @@ export function RecordPreview({
   return (
     <section className="ax-inspector-item ax-record">
       <p className="ax-overline">
-        {humanize(record.kind)} · {originLabel(record.origin)} · Recorded{" "}
+        {humanize(recordLabel(record.kind))} · Recorded{" "}
         {dateLabel(record.observed_at)}
       </p>
-      <h3>{record.title}</h3>
+      <h3>{recordLabel(record.title)}</h3>
       {typeof body.from === "string" && typeof body.to === "string" && (
         <p className="ax-muted">
           Measurement period: {dateLabel(body.from)} – {dateLabel(body.to)}
@@ -101,7 +102,7 @@ export function RecordPreview({
         "error",
       ]).map((s) => (
         <p className="whitespace-pre-wrap" key={s}>
-          {s}
+          {recordLabel(s)}
         </p>
       ))}
       {record.kind === "decision" && typeof body.decision === "string" && (
@@ -130,8 +131,8 @@ export function RecordPreview({
         </Button>
       )}
       <details>
-        <summary>Full source record</summary>
-        <pre>{JSON.stringify(body, null, 2)}</pre>
+        <summary>Source record details</summary>
+        <pre>{recordDetails(body)}</pre>
       </details>
     </section>
   );

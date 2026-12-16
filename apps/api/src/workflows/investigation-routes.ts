@@ -74,6 +74,11 @@ export function investigationRoutes(app: FastifyInstance, scope: Scope) {
         parentId: z.uuid().optional(),
       })
       .parse(r.body);
+    if (body.parentId) {
+      const parent = await s.get<InvestigationResult>("investigation", body.parentId);
+      if (parent.status !== "completed" || !Array.isArray(parent.body.cards))
+        throw new ApiError(409, "not_ready", "Choose a completed investigation to follow up.");
+    }
     const payload = body.parentId
       ? { task: body.task, parentId: body.parentId }
       : { task: body.task };

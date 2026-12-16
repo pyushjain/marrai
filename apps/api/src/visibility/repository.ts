@@ -209,22 +209,16 @@ export async function analytics(
   }>(
     `select origin,to_char(max(observed_at) at time zone 'UTC','YYYY-MM-DD') as latest
      from marrai.visibility_responses where project_id=$1 and observed_at < ($2::date + 1)::timestamp at time zone 'UTC'
-     group by origin order by max(observed_at) filter(where status='completed') desc nulls last,max(observed_at) desc,origin`,
+      group by origin order by origin`,
     [project.id, now.slice(0, 10)],
   );
-  const origin =
-    filters.origin ??
-    (project.demo
-      ? "synthetic"
-      : (cohorts.find((cohort) => cohort.origin !== "synthetic")?.origin ??
-        cohorts[0]?.origin ??
-        "live"));
-  const origins = origin === "combined" ? ["imported", "synthetic"] : [origin];
+  const origin = filters.origin ?? "all";
+  const origins = origin === "all" ? null : origin === "combined" ? ["imported", "synthetic"] : [origin];
   const end =
-    origin === "live" || project.demo
+    origin === "live"
       ? now
       : (cohorts
-          .filter((cohort) => origins.includes(cohort.origin))
+          .filter((cohort) => !origins || origins.includes(cohort.origin))
           .map((cohort) => cohort.latest)
           .sort()
           .at(-1) ?? now);
@@ -247,7 +241,7 @@ export async function analytics(
       coalesce((select jsonb_agg(jsonb_build_object('url',s.url,'domain',s.domain,'type',s.source_type))
         from marrai.response_citations c join marrai.citation_sources s on s.project_id=c.project_id and s.id=c.source_id
         where c.project_id=r.project_id and c.response_id=r.id and c.kind='citation'),'[]') as citations
-    from marrai.visibility_responses r where r.project_id=$1 and r.origin=any($2::text[])
+    from marrai.visibility_responses r where r.project_id=$1 and ($2::text[] is null or r.origin=any($2))
       and r.observed_at >= ($3::date - ($4::int * 2 - 1))::timestamp at time zone 'UTC'
       and r.observed_at < ($3::date + 1)::timestamp at time zone 'UTC'`,
       [project.id, origins, end.slice(0, 10), query.days],
@@ -265,7 +259,6 @@ export async function analytics(
 
 const count = z.number().int().nonnegative();
 const investigationWindow = z.object({
-  origin: z.enum(["live", "imported", "synthetic"]),
   from: z.iso.date(),
   to: z.iso.date(),
   platforms: z.array(
@@ -292,6 +285,7 @@ const investigationWindow = z.object({
   examples: z.array(
     z.object({
       id: z.uuid(),
+      origin: z.enum(["live", "imported", "synthetic"]),
       platform: z.string(),
       title: z.string(),
       at: z.iso.datetime(),
@@ -302,20 +296,19 @@ const investigationWindow = z.object({
 
 export async function investigationVisibility(db: Database, project: Project) {
   const { rows } = await db.query(
-    `with cohort as (
-      select origin, (max(observed_at) at time zone 'UTC')::date as last_day
+    `with window_end as (
+      select (max(observed_at) at time zone 'UTC')::date as last_day
       from marrai.visibility_responses
-      where project_id=$1 and status='completed' and origin=any($2::text[])
-      group by origin order by array_position($2::text[],origin) limit 1
+      where project_id=$1 and status='completed'
     ), answers as (
-      select r.id,r.platform,r.prompt_text,r.observed_at,r.recommended,r.citations_observed,
+      select r.id,r.origin,r.platform,r.prompt_text,r.observed_at,r.recommended,r.citations_observed,
         r.citations_observed and exists (
           select 1 from marrai.response_citations c
           join marrai.citation_sources s on (s.project_id,s.id)=(c.project_id,c.source_id)
           where (c.project_id,c.response_id)=(r.project_id,r.id)
-            and c.kind='citation' and (s.domain=$3 or right(s.domain,length($3)+1)='.'||$3)
+            and c.kind='citation' and (s.domain=$2 or right(s.domain,length($2)+1)='.'||$2)
         ) as first_party_cited
-      from marrai.visibility_responses r join cohort c using(origin)
+      from marrai.visibility_responses r cross join window_end c
       where r.project_id=$1 and r.status='completed'
         and r.observed_at >= (c.last_day-29)::timestamp at time zone 'UTC'
         and r.observed_at < (c.last_day+1)::timestamp at time zone 'UTC'
@@ -328,7 +321,7 @@ export async function investigationVisibility(db: Database, project: Project) {
         count(*) filter(where recommended and citations_observed)::int as "recommendedWithCitationCoverage",
         count(*) filter(where recommended and citations_observed and not first_party_cited)::int
           as "recommendedWithoutFirstPartyCitation"
-      from answers group by platform order by answers desc,platform limit 8
+       from answers group by platform
     ), brand_stats as (
       select m.brand_id,count(*)::int as mentioned,
         count(r.position)::int as ranked,round(avg(r.position),1)::float8 as position
@@ -339,11 +332,11 @@ export async function investigationVisibility(db: Database, project: Project) {
       from marrai.tracked_brands b left join brand_stats s on s.brand_id=b.id
       where b.project_id=$1 and b.active order by b.is_primary desc,b.domain limit 4
     ), gap_examples as (
-      select distinct on(platform) id,platform,prompt_text,observed_at
+      select distinct on(platform) id,origin,platform,prompt_text,observed_at
       from answers where recommended and citations_observed and not first_party_cited
       order by platform,observed_at desc,id
     ), examples as (
-      select e.id,e.platform,e.prompt_text as title,
+      select e.id,e.origin,e.platform,e.prompt_text as title,
         to_char(e.observed_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at,
         array(select s.domain from marrai.response_citations c
           join marrai.citation_sources s on (s.project_id,s.id)=(c.project_id,c.source_id)
@@ -351,16 +344,12 @@ export async function investigationVisibility(db: Database, project: Project) {
           group by s.domain order by count(*) desc,s.domain limit 4) as "citationDomains"
       from gap_examples e order by e.observed_at desc,e.platform limit 3
     )
-    select origin,to_char(last_day-29,'YYYY-MM-DD') as "from",to_char(last_day,'YYYY-MM-DD') as "to",
+    select to_char(last_day-29,'YYYY-MM-DD') as "from",to_char(last_day,'YYYY-MM-DD') as "to",
       (select jsonb_agg(to_jsonb(p) order by p.answers desc,p.platform) from platforms p) as platforms,
       coalesce((select jsonb_agg(to_jsonb(b) order by b.domain) from brands b),'[]') as brands,
       coalesce((select jsonb_agg(to_jsonb(e) order by e.at desc,e.platform) from examples e),'[]') as examples
-    from cohort`,
-    [
-      project.id,
-      project.demo ? ["synthetic"] : ["live", "imported"],
-      project.domain,
-    ],
+    from window_end where last_day is not null`,
+    [project.id, project.domain],
   );
   return rows[0] ? investigationWindow.parse(rows[0]) : null;
 }

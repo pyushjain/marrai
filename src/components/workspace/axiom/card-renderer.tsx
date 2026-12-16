@@ -19,9 +19,11 @@ import type { Inspect } from "./model";
 export interface CardContext {
   result: InvestigationResult;
   domain: string;
+  ownBrandId?: string;
   inspect: Inspect;
   focus: (id: string) => void;
   decide?: Decide;
+  investigate?: (title: string) => void;
   focused?: boolean;
 }
 
@@ -37,6 +39,28 @@ function Body({
     case "summary":
       return <SummaryCard card={card} {...context} />;
     case "metrics": {
+      if (
+        !focused &&
+        card.id.startsWith("card-comparison-metrics") &&
+        result.cards.some(
+          (other) =>
+            other.kind === "metrics" &&
+            !other.id.startsWith("card-comparison-metrics") &&
+            JSON.stringify([other.items, other.period, other.evidenceIds]) ===
+              JSON.stringify([card.items, card.period, card.evidenceIds]),
+        )
+      ) {
+        const anyChange = card.items.some((item) =>
+          /^[+−-]?\d/.test(item.note),
+        );
+        return (
+          <p className="ax-small ax-muted">
+            {anyChange
+              ? "Comparable changes are shown with the measured metrics."
+              : "Prior-period change unavailable for this sample."}
+          </p>
+        );
+      }
       const source = result.evidence.find(
         (s) =>
           card.evidenceIds.includes(s.id) && s.kind === "visibility_snapshot",
@@ -63,18 +87,11 @@ function Body({
               ? { from: dates[1], to: dates[2], origin: source.origin }
               : undefined
           }
-          hasComparison={
-            result.cards.some(
-              (c) =>
-                c.kind === "metrics" &&
-                c.id.startsWith("card-comparison-metrics"),
-            ) && !card.id.startsWith("card-comparison-metrics")
-          }
         />
       );
     }
     case "trend":
-      return <TrendCard card={card} domain={domain} />;
+      return <TrendCard card={card} ownId={context.ownBrandId ?? domain} />;
     case "breakdown":
       return <BreakdownCard card={card} />;
     case "comparison":
@@ -87,6 +104,7 @@ function Body({
           card={card}
           result={result}
           inspect={inspect}
+          investigate={context.investigate}
         />
       );
     case "brief":
@@ -117,13 +135,15 @@ export function CardRenderer({
   return (
     <div className="ax-module-body">
       <Body card={card} context={context} />
-      {card.kind !== "findings" && card.kind !== "actions" && (
-        <EvidenceRefs
-          ids={card.evidenceIds}
-          result={context.result}
-          inspect={context.inspect}
-        />
-      )}
+      {context.focused &&
+        card.kind !== "findings" &&
+        card.kind !== "actions" && (
+          <EvidenceRefs
+            ids={card.evidenceIds}
+            result={context.result}
+            inspect={context.inspect}
+          />
+        )}
     </div>
   );
 }

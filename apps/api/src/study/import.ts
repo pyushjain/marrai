@@ -166,7 +166,7 @@ export async function importStudy(orgId: string, dataset: Dataset) {
         title: r.prompt,
         body: { prompt: r.prompt },
         status: active.has(r.prompt_id) ? "active" : "archived",
-        provider: "CSV import",
+        provider: "CRM visibility",
         origin: "imported",
         at: "2026-12-04T00:00:00Z",
       });
@@ -315,15 +315,15 @@ export async function importStudy(orgId: string, dataset: Dataset) {
     };
     if (receipt)
       await db.query(
-        `update marrai.records set kind='visibility_import',title='CRM visibility import',provider='CSV import',body=$3 where project_id=$1 and id=$2`,
+        `update marrai.records set kind='visibility_import',title='CRM visibility snapshot',provider='CRM visibility',body=$3 where project_id=$1 and id=$2`,
         [p.id, receipt.id, details],
       );
     else
       await s.add({
         kind: "visibility_import",
-        title: "CRM visibility import",
+        title: "CRM visibility snapshot",
         key: studyKey,
-        provider: "CSV import",
+        provider: "CRM visibility",
         origin: "imported",
         at: dates.at(-1) + "T00:00:00Z",
         body: details,

@@ -1,11 +1,5 @@
 import { useRef, useState } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Crosshair,
-  X,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, X } from "lucide-react";
 import type { InvestigationApproval, InvestigationResult } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { EvidenceRefs } from "../evidence-refs";
@@ -32,14 +26,9 @@ export function SummaryCard({
   focus: (id: string) => void;
   focused?: boolean;
 }) {
-  const finding = result.cards.find(
-    (c) => c.kind === "findings" && c.id === "card-findings" && c.items.length,
-  );
   const action = result.cards.find(
     (c) => c.kind === "actions" && c.items.length,
   );
-  const topFinding =
-    finding?.kind === "findings" ? ranked(finding.items)[0] : undefined;
   const topAction = action?.kind === "actions" ? action.items[0] : undefined;
   const comparisonNotes = result.cards.flatMap((c) =>
     c.kind === "metrics"
@@ -59,23 +48,13 @@ export function SummaryCard({
           No comparable prior-period visibility measurement is recorded.
         </p>
       )}
-      {!focused && ((finding && topFinding) || (action && topAction)) && (
+      {!focused && action && topAction && (
         <div className="ax-decision-strip">
-          {finding && topFinding && (
-            <button type="button" onClick={() => focus(finding.id)}>
-              <Crosshair size={15} />
-              <span>
-                <small>Key finding</small>
-                <strong>{topFinding.title}</strong>
-              </span>
-              <ArrowUpRight size={13} />
-            </button>
-          )}
           {action && topAction && (
             <button type="button" onClick={() => focus(action.id)}>
               <ArrowRight size={15} />
               <span>
-                <small>First recommended action</small>
+                <small>Next action</small>
                 <strong>{topAction.title}</strong>
               </span>
               <ArrowUpRight size={13} />
@@ -92,7 +71,9 @@ export function SummaryCard({
           </ul>
         ) : (
           <details>
-            <summary>Executive highlights ({card.highlights.length})</summary>
+            <summary>
+              Supporting observations ({card.highlights.length})
+            </summary>
             <ul className="ax-highlights">
               {card.highlights.map((text, i) => (
                 <li key={i}>{text}</li>
@@ -121,18 +102,20 @@ export function FindingsCard({
             {String(i + 1).padStart(2, "0")}
           </span>
           <div>
-            <div className="ax-row-heading">
-              <h4>{item.title}</h4>
-              <span className="ax-severity" data-severity={item.severity}>
-                {humanize(item.severity)} priority
-              </span>
-            </div>
-            <p>{item.detail}</p>
-            <EvidenceRefs
-              ids={item.evidenceIds}
-              result={result}
-              inspect={inspect}
-            />
+            <details open={i === 0 || undefined}>
+              <summary className="ax-row-heading">
+                <strong>{item.title}</strong>
+                <span className="ax-severity" data-severity={item.severity}>
+                  {humanize(item.severity)} priority
+                </span>
+              </summary>
+              <p>{item.detail}</p>
+              <EvidenceRefs
+                ids={item.evidenceIds}
+                result={result}
+                inspect={inspect}
+              />
+            </details>
           </div>
         </li>
       ))}
@@ -144,10 +127,12 @@ export function ActionsCard({
   card,
   result,
   inspect,
+  investigate,
 }: {
   card: Card<"actions">;
   result: InvestigationResult;
   inspect: Inspect;
+  investigate?: (title: string) => void;
 }) {
   return (
     <ol className="ax-ranked ax-actions">
@@ -159,7 +144,7 @@ export function ActionsCard({
             </span>
             <div>
               <h4>{item.title}</h4>
-              <p>{item.rationale}</p>
+              <p className="ax-muted">{item.rationale}</p>
               <dl className="ax-action-meta">
                 <div>
                   <dt>Effort</dt>
@@ -170,6 +155,17 @@ export function ActionsCard({
                   <dd>{item.confidence}</dd>
                 </div>
               </dl>
+              <div className="ax-action-buttons">
+                {investigate && (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => investigate(item.title)}
+                  >
+                    Investigate <ArrowRight />
+                  </Button>
+                )}
+              </div>
               <EvidenceRefs
                 ids={item.evidenceIds}
                 result={result}

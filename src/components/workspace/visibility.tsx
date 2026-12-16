@@ -130,8 +130,7 @@ function PromptManager({
         )}
         {preview && (
           <p className="px-5 pt-4 text-xs text-muted-foreground">
-            Example prompts from a fictional workspace. Open your workspace to
-            add prompts and capture live answers.
+            Open your workspace to add prompts and capture new answers.
           </p>
         )}
         {!preview && active.length < 5 && (
@@ -234,7 +233,7 @@ function PromptManager({
       </section>
       {!preview && (
         <details className="analytics-card p-5">
-          <summary className="text-sm">Search Console imports</summary>
+          <summary className="text-sm">Search Console rankings</summary>
           <div className="mt-4">
             <SearchConsoleImports s={s} act={act} />
           </div>

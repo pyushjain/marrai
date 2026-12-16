@@ -19,6 +19,7 @@ import {
   type InvestigationUsage,
 } from "../providers/reasoning.ts";
 import { groundedRecall } from "./strategy.ts";
+import { hash } from "./learning.ts";
 import {
   toolCatalog,
   runTool,
@@ -112,6 +113,7 @@ export async function investigateTask(
   task: string,
   ai: InvestigationProvider = investigationProvider,
   recall: (s: Store, query: string) => Promise<MemoryUnit[]> = groundedRecall,
+  parentId?: string,
 ): Promise<InvestigationResult> {
   const started = Date.now();
   const events: InvestigationEvent[] = [];
@@ -130,12 +132,15 @@ export async function investigateTask(
   const history = (await s.list<InvestigationResult>("investigation", 5))
     .filter((r) => r.status === "completed")
     .map((r) => ({ title: r.title, summary: r.body.summary.slice(0, 400) }));
+  const parent = parentId ? await s.get<InvestigationResult>("investigation", parentId) : undefined;
+  const conversation = parent && { question: parent.body.task, summary: parent.body.summary.slice(0, 1200) };
   const planInput = {
     domain: s.project.domain,
     task,
     profile: s.project.profile as Record<string, unknown>,
     tools: toolCatalog,
     history,
+    conversation,
   };
   let planned: Awaited<ReturnType<InvestigationProvider["plan"]>>;
   try {
@@ -192,7 +197,7 @@ export async function investigateTask(
         body: { ...body, summary },
         origin: origin ?? (s.project.demo ? "synthetic" : "live"),
         provider: "Marrai analytics",
-        key: `${s.project.id}:${kind}:${summary}`,
+        key: hash({ kind, summary, body }),
       });
       const e: Evidence = {
         id: row.id,
@@ -293,6 +298,7 @@ export async function investigateTask(
   const evidenceList = [...evidence.values()].slice(0, 40);
   if (memories.length > 20) memories.length = 20;
   const synthesis = await ai.synthesize({
+    conversation,
     domain: s.project.domain,
     task,
     planTitle: plan.title,
@@ -372,6 +378,7 @@ export async function investigateTask(
   });
   event("completed", "Investigation ready", `${allCards.length} result cards`);
   const result: InvestigationResult = investigationResult.parse({
+    ...(parentId ? { parentId } : {}),
     task,
     title: plan.title,
     summary: synthesis.synthesis.summary,

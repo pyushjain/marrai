@@ -1,6 +1,6 @@
 # Visibility data model
 
-Workspaces open on measured data when available. Imported and simulated views use the most recent capture day of their selected cohort as the end of the window. Live views use the current UTC day. **Imported + simulated** is an explicit selection. Recommendation rate uses explicit judgments, first-party citation rate uses answers with citation data, and all observed citations count distinct cited URLs per answer across domains.
+Overview, AI Visibility, Competitors and Axiom use every workspace answer in the selected period. The window ends on the latest recorded UTC day. **Live sync** controls automatic workspace refresh; turning it off keeps the same data and filters. Recommendation rate uses explicit judgments, first-party citation rate uses answers with citation data, and all observed citations count distinct cited URLs per answer across domains.
 
 ## Entities
 
@@ -39,7 +39,7 @@ Deploy the API and web after migration/backfill. `/ready` verifies that the new 
 
 Filters: `days=7|30|90`, `platform`, `country` (`US`, `IN`, or `default`, etc.), `promptId`, and `origin=live|imported|synthetic`. Date boundaries are UTC. The API reads both complete time windows from normalized facts, without a latest-N cap or full answer bodies. The returned summary, daily series, brands, sources, prompt performance, platform breakdown, and 25 most recent responses share the same filters. Evidence drill-down uses the existing tenant-authorized record endpoint.
 
-The default origin is live (synthetic only for an explicitly synthetic project). The public demo uses the same aggregation code with labeled, deterministic fictional captures. It never reads a customer project or provider credentials.
+The default query scope is `all`. The public preview uses the same aggregation code and does not read a customer project or provider credentials.
 
 ## Metrics
 

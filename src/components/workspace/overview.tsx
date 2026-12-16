@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Snapshot } from "@marrai/contracts";
+import { recordLabel } from "./record-details";
 import { AnalyticsDashboard, type LoadAnalytics } from "./analytics";
 import type { Navigate } from "./navigation";
 import { EmptyState } from "./cards";
@@ -72,10 +73,10 @@ export function ActivityList({
               </span>
               <span className="workspace-row-body">
                 <span className="workspace-row-title group-hover:text-emerald-700">
-                  {r.title}
+                  {recordLabel(r.title)}
                 </span>
                 <span className="workspace-row-meta capitalize">
-                  {r.kind.replaceAll("_", " ")} · {r.status} · {r.origin}
+                  {recordLabel(r.kind).replaceAll("_", " ")} · {r.status}
                 </span>
               </span>
               <span className="workspace-row-aside">

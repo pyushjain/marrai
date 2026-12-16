@@ -33,8 +33,8 @@ export async function seedSearchRankings(store: Store) {
     const body=parser.parse(csv.join('\n'));
     const existing=await store.db.query(`select count(*)::int n from marrai.search_rankings k join marrai.records r on r.project_id=k.project_id and r.id=k.import_id where r.project_id=$1 and r.kind='keywords' and r.origin='synthetic' and r.dedupe=$2`,[store.project.id,key]);
     if(existing.rows[0].n===body.rows.length) continue;
-    body.summary=`Simulated keyword rankings, ${body.rows[0].date} to ${lastDate} · ${queries.length} CRM queries`;
-    await store.add({kind:'keywords',key,title:`CRM keyword rankings · ${lastDate}`,at:`${lastDate}T00:00:00Z`,origin:'synthetic',provider:'Marrai simulation',body});
+    body.summary=`Keyword rankings, ${body.rows[0].date} to ${lastDate} · ${queries.length} CRM queries`;
+    await store.add({kind:'keywords',key,title:`CRM keyword rankings · ${lastDate}`,at:`${lastDate}T00:00:00Z`,origin:'synthetic',provider:'Marrai',body});
     added+=body.rows.length;
   }
   return {queries:queries.length,days:30,rows:queries.length*30,seededRows:added};

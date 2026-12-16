@@ -63,13 +63,13 @@ export async function verifyAxiomInteractions(
       });
     if (path === "/investigations" && method === "POST") {
       createCount++;
-      const { task } = route.request().postDataJSON();
+      const { task, parentId } = route.request().postDataJSON();
       run = {
         ...seed,
         id: randomUUID(),
         title: task,
         status: "queued",
-        body: { task },
+        body: { task, parentId },
       };
       return reply(run);
     }
@@ -104,16 +104,18 @@ export async function verifyAxiomInteractions(
       name: "Measured AI visibility",
     });
     await expect(canvas).toBeVisible({ timeout: 30000 });
-    await page
-      .getByRole("button", { name: /^Hindsight No matching experiences/ })
-      .click();
-    const inspector = page.getByRole("dialog", {
+    const inspector = page.getByRole("complementary", {
       name: "Investigation inspector",
     });
+    await inspector
+      .getByRole("button", { name: "Memory", exact: true })
+      .click();
     await expect(
       inspector.getByRole("heading", { name: "No matching experiences" }),
     ).toBeVisible();
-    await page.keyboard.press("Escape");
+    await inspector
+      .getByRole("button", { name: "Evidence", exact: true })
+      .click();
 
     await canvas.getByRole("button", { name: "Layout", exact: true }).click();
     await canvas
@@ -139,7 +141,7 @@ export async function verifyAxiomInteractions(
       metrics.getByRole("button", { name: "Expand Measured AI visibility" }),
     ).toBeVisible();
     await expect(
-      canvas.locator(".ax-grid > section").nth(2),
+      canvas.locator(".ax-grid > section").nth(1),
     ).toHaveAccessibleName("Competitor visibility");
     rejectLayout = true;
     await metrics
@@ -159,7 +161,7 @@ export async function verifyAxiomInteractions(
     );
 
     const save = canvas.getByRole("button", {
-      name: sample.body.saved ? "Saved" : "Save",
+      name: sample.body.saved ? "Unsave investigation" : "Save investigation",
       exact: true,
     });
     await save.click();
@@ -190,14 +192,38 @@ export async function verifyAxiomInteractions(
     );
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: "New investigation" }).click();
-    const input = page.getByRole("textbox", { name: "Investigation question" });
-    await input.fill("Which actions should we consider next?");
-    await input.press("Control+Enter");
+    await canvas.getByRole("button", { name: "Actions", exact: true }).click();
+    await canvas
+      .getByRole("button", { name: "Investigate", exact: true })
+      .first()
+      .click();
+    const followUp = page.getByRole("textbox", { name: "Follow-up question" });
+    await expect(followUp).toHaveValue(/^Investigate this recommendation:/);
+    await canvas
+      .locator(".ax-desk-scroll")
+      .evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(followUp).toBeInViewport({ ratio: 1 });
+    await followUp.press("Enter");
     await expect(
       page.getByRole("heading", { name: "Investigation queued" }),
     ).toBeVisible();
-    assert.equal(createCount, 1);
+    assert.equal(run.body.parentId, sample.id);
+    await page.getByRole("button", { name: "Parent investigation" }).click();
+    await expect(canvas).toBeVisible();
+    await page.getByRole("button", { name: "New investigation" }).click();
+    const input = page.getByRole("textbox", { name: "Investigation question" });
+    await input.fill("Which actions should we consider next?");
+    await input.press("Shift+Enter");
+    await input.pressSequentially("Focus on citations.");
+    const question = "Which actions should we consider next?\nFocus on citations.";
+    await expect(input).toHaveValue(question);
+    await input.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Investigation queued" }),
+    ).toBeVisible();
+    assert.equal(createCount, 2);
+    assert.equal(run.body.task, question);
+    assert.equal(run.body.parentId, undefined);
     run.status = "running";
     await page.getByRole("button", { name: "Refresh workspace" }).click();
     await expect(

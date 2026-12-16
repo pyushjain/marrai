@@ -77,7 +77,7 @@ export function signalRoutes(app: FastifyInstance, scope: Scope) {
           .optional(),
         promptId: z.uuid().optional(),
         origin: z
-          .enum(["live", "imported", "synthetic", "combined"])
+          .enum(["all", "live", "imported", "synthetic", "combined"])
           .optional(),
       })
       .parse(r.query);
@@ -108,7 +108,7 @@ export function signalRoutes(app: FastifyInstance, scope: Scope) {
     const b = new SearchConsoleCsvProvider().parse(csv);
     return s.add({
       kind: "keywords",
-      title: "Search Console import",
+      title: "Search Console rankings",
       body: b,
       provider: "Google Search Console CSV",
       origin: "imported",

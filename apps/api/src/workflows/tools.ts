@@ -54,10 +54,6 @@ const signed = (v: number | null) =>
   v === null
     ? "no comparison"
     : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)} pts`;
-const sourceOrigin = (value: string): Evidence["origin"] =>
-  value === "live" || value === "imported" || value === "synthetic"
-    ? value
-    : "imported";
 const evidenceFrom = (
   r: Pick<Entry, "id" | "kind" | "title" | "observed_at" | "origin"> & {
     body?: unknown;
@@ -82,13 +78,11 @@ async function snapshotEvidence(
   summary: string,
   analysis: VisibilityAnalytics,
 ) {
-  const origin = sourceOrigin(analysis.query.origin);
   return ctx.evidence(
     kind,
     title,
     summary,
     { ...analysis, summary } as unknown as Record<string, unknown>,
-    origin,
   );
 }
 const periodOf = (a: VisibilityAnalytics) => ({ from: a.from, to: a.to, origin: a.query.origin });
@@ -425,20 +419,20 @@ export const tools: Record<ToolName, Spec> = {
     },
   ),
   get_keyword_performance: spec(
-    "Summarize organic search keyword position movements from dated imports.",
+    "Summarize organic search keyword position movements from dated rankings.",
     z.strictObject({}),
     async (ctx) => {
       const imports = await ctx.s.list<ImportSnapshot>("keywords", 4);
       const changes = keywordChanges(imports).slice(0, 10);
       const summary = changes.length
         ? `Keyword movement: ` + changes.map((c) => `"${c.query}" moved from position ${c.previousPosition} (${c.previousDate}) to ${c.position} (${c.date})`).join("; ") + "."
-        : "No dated keyword imports are available to compare positions. Import two dated Search Console ranges to measure movement.";
+        : "Keyword movement needs positions for the same query on at least two dates.";
       const ev = imports[0]
         ? evidenceFrom(imports[0], summary)
         : await ctx.evidence("keyword_snapshot", "Keyword performance", summary, { changes });
       return {
         summary,
-        data: { changes, imports: imports.map((i) => ({ id: i.id, summary: i.body.summary, observed_at: i.observed_at })) },
+        data: { changes, snapshots: imports.map((i) => ({ id: i.id, observed_at: i.observed_at })) },
         evidence: imports.length ? imports.slice(0, 2).map((i) => evidenceFrom(i, summary)) : [ev],
         cards: [
           {
@@ -452,7 +446,7 @@ export const tools: Record<ToolName, Spec> = {
                   value: c.position,
                   detail: `Was #${c.previousPosition} on ${c.previousDate}; now #${c.position} on ${c.date} (${c.position - c.previousPosition <= 0 ? "improved" : "declined"} ${Math.abs(c.position - c.previousPosition)}).`,
                 }))
-              : [{ label: "No dated keyword comparison", value: 0, detail: "Import keyword data for two dated windows to see movement." }],
+               : [{ label: "No dated keyword comparison", value: 0, detail: "Two dated positions for the same query are needed." }],
             note: "Positions are compared only for the same query on two explicitly dated observations.",
           },
         ],

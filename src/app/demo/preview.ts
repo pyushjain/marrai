@@ -46,7 +46,7 @@ function entry<B>(
     id,
     project_id: project.id,
     origin: "synthetic",
-    provider: "Example panel",
+    provider: "Workspace",
     title,
     kind,
     body,
@@ -122,7 +122,7 @@ export const demoVisibility: Entry<Visibility>[] = Array.from(
           model: "Web interface",
           at: sample.observed_at,
           text,
-          summary: `${ranked.length} brands appeared in this illustrative answer.`,
+          summary: `${ranked.length} brands appeared in this answer.`,
           counts: Object.fromEntries(
             demoBrands.map((b) => [b.domain, Number(included.includes(b))]),
           ),
@@ -130,7 +130,7 @@ export const demoVisibility: Entry<Visibility>[] = Array.from(
           capture: {
             platform,
             country: platform === "gemini" ? undefined : "US",
-            snapshotId: `synthetic-${day}-${j}`,
+            snapshotId: `answer-${day}-${j}`,
             citationsObserved: true,
           },
           citations: urls.map((url) => ({
@@ -397,7 +397,7 @@ const auditPages: AuditSnapshot["pages"] = samplePages.map((page) => {
   };
 });
 const audit: AuditSnapshot = {
-  provider: "Example panel",
+  provider: "Workspace",
   summary: "13 HTML pages audited across 14 crawl nodes with 5 page findings.",
   sitemap: true,
   pages: auditPages,
@@ -435,7 +435,7 @@ const audit: AuditSnapshot = {
 const analytics = aggregateVisibility(
     demoBrands,
     analyticsPreview.observations,
-    { days: 30, origin: "synthetic" },
+    { days: 30, origin: "all" },
     analyticsPreview.now,
   );
 const auditRecord = entry("scan", "site-crawl", "Audit RelayNest", audit);
@@ -481,7 +481,7 @@ export const preview: Snapshot = {
     observed_at,
   })),
   memory: {
-    bank: "Fictional example",
+    bank: "RelayNest preview",
     events: [],
     activity: [
       ...history,

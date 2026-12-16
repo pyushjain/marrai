@@ -21,7 +21,10 @@ test("visibility analytics filters, exports, and opens captured evidence", async
     if (request.url().includes("/v1/projects")) calls.push(request.url());
   });
   await page.goto("/demo");
-  await expect(page.getByText("Synthetic preview · Read only")).toBeVisible();
+  const sync = page.getByRole("switch", { name: "Live sync" });
+  await expect(sync).not.toBeChecked();
+  await expect(sync).toBeDisabled();
+  await expect(page.getByRole("combobox", { name: "Data origin" })).toHaveCount(0);
   await expect(
     page.getByText("450 completed answers", { exact: false }),
   ).toBeVisible();
@@ -200,7 +203,7 @@ test("workspace tabs survive reload and follow browser history", async ({
   await expect(page).toHaveURL(/\/demo\?ref=workspace$/);
   await page.getByRole("button", { name: "Investigate with Axiom" }).click();
   await expect(heading("Axiom")).toBeVisible();
-  await expect(page.getByText(/Read-only example using simulated workspace data/)).toBeVisible();
+  await expect(page.getByText("Read-only investigation", { exact:true })).toBeVisible();
   await page.goto("/demo?tab=strategist");
   await expect(heading("Axiom")).toBeVisible();
   await page.goto("/demo?tab=memory");

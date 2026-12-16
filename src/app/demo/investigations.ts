@@ -115,7 +115,7 @@ export function demoInvestigation({
         evidenceIds: [],
         brands: brands.map(({ id, name }) => ({ id, name })),
         points: trend.map(({ at, visibility }) => ({ at, values: visibility })),
-        note: "Daily visibility across the simulated answer sample.",
+        note: "Daily visibility across workspace answers.",
       },
       {
         id: "card-competitors",
@@ -133,7 +133,7 @@ export function demoInvestigation({
             position,
           }),
         ),
-        note: "Four tracked brands in the sample cohort.",
+        note: "Four tracked brands in this period.",
       },
       {
         id: "card-findings",

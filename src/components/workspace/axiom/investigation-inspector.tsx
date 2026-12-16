@@ -1,25 +1,27 @@
-import { useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   ArrowLeft,
-  ArrowUpRight,
   BrainCircuit,
   CheckSquare,
   Clock,
   FileText,
+  PanelRightClose,
+  Layers3,
+  ChevronRight,
 } from "lucide-react";
 import type { Entry } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import type { RequestApi } from "../client";
+import { recordLabel } from "../record-details";
 import { Drawer } from "./drawer";
 import { CardRenderer, type CardContext } from "./card-renderer";
 import { ApprovalCard } from "./cards/decisions";
-import { MemoryPanel } from "./memory-panel";
+import { MemoryPanel, MemorySignal } from "./memory-panel";
 import { MemoryComparison } from "./memory-comparison";
 import { RecordPreview } from "./record-preview";
 import {
   dateLabel,
   humanize,
-  originLabel,
   type Benchmark,
   type InspectorView,
   type Investigation,
@@ -104,6 +106,7 @@ export function InvestigationInspector({
   benchmarks,
   request,
   task,
+  docked = false,
 }: {
   view: InspectorView;
   setView: (view: InspectorView) => void;
@@ -115,6 +118,7 @@ export function InvestigationInspector({
   benchmarks: Benchmark[];
   request?: RequestApi;
   task: string;
+  docked?: boolean;
 }) {
   const result = context?.result;
   const card = result?.cards.find((c) => c.id === view.id);
@@ -122,7 +126,7 @@ export function InvestigationInspector({
   const title =
     view.tab === "focus"
       ? card?.kind === "summary"
-        ? "Executive conclusion"
+        ? "Analyst summary"
         : (card?.title ?? "Module detail")
       : view.tab === "compare"
         ? "Compare memory off / on"
@@ -131,21 +135,12 @@ export function InvestigationInspector({
     setView({ tab: "evidence", id, via });
   const selectedApprovals =
     result?.approvals.filter((a) => !view.id || a.id === view.id) ?? [];
-  return (
-    <Drawer
-      open
-      close={close}
-      title={title}
-      description={
-        view.tab === "compare"
-          ? "Hindsight · Controlled comparison"
-          : view.tab === "focus"
-            ? "Focused investigation module"
-            : "Sources, past experience and decisions"
-      }
-      wide={view.tab === "focus" || view.tab === "compare"}
-      restore={restore}
-    >
+  const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    scroll.current?.scrollTo({ top: 0 });
+  }, [view.id, view.tab]);
+  const body = (
+    <>
       {view.via && (
         <Button
           size="sm"
@@ -165,7 +160,7 @@ export function InvestigationInspector({
               aria-pressed={id === view.tab}
               onClick={() => setView({ tab: id })}
             >
-              <Icon size={14} /> {label}
+              <Icon size={13} /> {label}
             </button>
           ))}
         </nav>
@@ -201,11 +196,10 @@ export function InvestigationInspector({
               {evidence && (
                 <section className="ax-inspector-item">
                   <p className="ax-overline">
-                    {humanize(evidence.kind)} · {originLabel(evidence.origin)} ·
-                    Recorded {dateLabel(evidence.at)}
+                    {humanize(evidence.kind)} · Recorded {dateLabel(evidence.at)}
                   </p>
-                  <h3>{evidence.title}</h3>
-                  <p>{evidence.summary}</p>
+                  <h3>{recordLabel(evidence.title)}</h3>
+                  <p>{recordLabel(evidence.summary)}</p>
                 </section>
               )}
               <RecordPreview
@@ -216,27 +210,91 @@ export function InvestigationInspector({
               />
             </>
           ) : result?.evidence.length ? (
-            result.evidence.map((s) => (
-              <button
-                className="ax-source-list"
-                key={s.id}
-                type="button"
-                onClick={() => openSource(s.id, "evidence")}
-              >
-                <span>
-                  <strong>{s.title}</strong>
-                  <small>
-                    {humanize(s.kind)} · {originLabel(s.origin)} ·{" "}
-                    {dateLabel(s.at)}
-                  </small>
-                </span>
-                <ArrowUpRight size={14} />
-              </button>
-            ))
+            <>
+              <div className="ax-side-caption">
+                <h3>Source records</h3>
+                <span>{result.evidence.length}</span>
+              </div>
+              {result.evidence.map((s, index) => (
+                <button
+                  className="ax-source-list"
+                  key={s.id}
+                  type="button"
+                  onClick={() => openSource(s.id, "evidence")}
+                >
+                  <i className="ax-source-index">
+                    {String(index + 1).padStart(2, "0")}
+                  </i>
+                  <span>
+                    <strong>{recordLabel(s.title)}</strong>
+                    <small>
+                      {humanize(s.kind)} ·{" "}
+                      {dateLabel(s.at)}
+                    </small>
+                  </span>
+                  <ChevronRight size={13} />
+                </button>
+              ))}
+            </>
           ) : (
             <p className="ax-empty-inline">No project evidence was recorded.</p>
           )}
         </div>
+      )}
+      {view.tab === "evidence" && !view.id && result && row && (
+        <>
+          <div className="ax-inspector-chapter">
+            <h3>Hindsight memory</h3>
+            <MemorySignal
+              result={result}
+              preview={!request}
+              open={() => setView({ tab: "memory" })}
+            />
+          </div>
+          <div className="ax-inspector-chapter">
+            <h3>Investigation details</h3>
+            <dl className="ax-fields">
+              <div>
+                <dt>Recorded</dt>
+                <dd>{dateLabel(row.observed_at)}</dd>
+              </div>
+              {request && <div>
+                <dt>Provider</dt>
+                <dd>{result.provider}</dd>
+              </div>}
+              {result.latencyMs > 0 && (
+                <div>
+                  <dt>Duration</dt>
+                  <dd>{(result.latencyMs / 1000).toFixed(1)} s</dd>
+                </div>
+              )}
+            </dl>
+            {result.task !== row.title && (
+              <details>
+                <summary>Original question</summary>
+                <p>{result.task}</p>
+              </details>
+            )}
+            <button
+              className="ax-side-link"
+              onClick={() => setView({ tab: "activity" })}
+            >
+              <Clock size={13} /> Run activity <ChevronRight size={12} />
+            </button>
+            {result.approvals.some((a) => a.status === "pending") && (
+              <button
+                className="ax-side-link"
+                onClick={() => setView({ tab: "approvals" })}
+              >
+                <CheckSquare size={13} />
+                {
+                  result.approvals.filter((a) => a.status === "pending").length
+                }{" "}
+                awaiting approval <ChevronRight size={12} />
+              </button>
+            )}
+          </div>
+        </>
       )}
       {view.tab === "activity" && (
         <div className="ax-inspector-stack">
@@ -294,6 +352,48 @@ export function InvestigationInspector({
           )}
         </div>
       )}
+    </>
+  );
+  return docked ? (
+    <aside
+      className="ax-inspector"
+      aria-label="Investigation inspector"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
+      <header>
+        <Layers3 size={16} />
+        <h2>Context</h2>
+        <button
+          type="button"
+          aria-label="Close investigation inspector"
+          title="Close inspector"
+          onClick={close}
+        >
+          <PanelRightClose size={15} />
+        </button>
+      </header>
+      <div ref={scroll} className="ax-inspector-scroll">
+        {body}
+      </div>
+    </aside>
+  ) : (
+    <Drawer
+      open
+      close={close}
+      title={title}
+      description={
+        view.tab === "compare"
+          ? "Hindsight · Controlled comparison"
+          : view.tab === "focus"
+            ? "Investigation detail"
+            : "Evidence and context"
+      }
+      wide={view.tab === "focus" || view.tab === "compare"}
+      restore={restore}
+    >
+      {body}
     </Drawer>
   );
 }

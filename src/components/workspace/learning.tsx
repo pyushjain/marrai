@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardSelect } from "./select";
+import { recordLabel } from "./record-details";
 import {
   Card,
   CardHead,
@@ -117,9 +118,9 @@ function Units({ units, inspect }: { units: MemoryUnit[]; inspect: Inspect }) {
           className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3"
           key={u.id}
         >
-          <p className="mb-1">{u.text}</p>
+          <p className="mb-1">{recordLabel(u.text)}</p>
           <p className={small}>
-            {u.category.replaceAll("_", " ")} · {u.origin}
+            {u.category.replaceAll("_", " ")}
             {u.score !== undefined ? ` · relevance ${u.score.toFixed(3)}` : ""}
           </p>
           <Source id={u.sourceId} inspect={inspect} />
@@ -332,7 +333,7 @@ export function Strategy({
               Investigation preview
             </h3>
             <p>
-              These are scripted examples. Open your workspace to run a new
+              Open your workspace to run a new
               investigation with live agents.
             </p>
             {initialTask && (
@@ -420,8 +421,6 @@ export function Strategy({
                           day: "numeric",
                           timeZone: "UTC",
                         })}
-                        {" · "}
-                        {run.origin}
                       </span>
                     </span>
                     <span className="workspace-row-aside">
@@ -485,7 +484,6 @@ export function Strategy({
               <>
                 <p className="flex items-center gap-2 text-xs font-medium capitalize">
                   <StatusPill status={selected.status} />
-                  {selected.origin}
                 </p>
                 <ol className="space-y-2 border-l border-border pl-3 text-xs text-muted-foreground">
                   <li>Investigation submitted</li>
@@ -512,7 +510,7 @@ export function Strategy({
                               {item.title} <ArrowUpRight size={12} />
                             </button>
                             <p className={small}>
-                              {item.origin} · {item.at.slice(0, 10)}
+                              {item.at.slice(0, 10)}
                             </p>
                           </li>
                         ))}
@@ -542,7 +540,6 @@ export function Strategy({
               <Card key={r.id}>
                 <CardHead
                   title={r.title}
-                  description={`${r.origin} · ${r.status}`}
                   aside={<StatusPill status={r.status} />}
                 />
                 <div className="analytics-card-body">
@@ -894,10 +891,9 @@ export function Knowledge({
           <ul className="workspace-list">
             {saved.map((e) => (
               <li key={e.id} className="space-y-1.5 px-5 py-4">
-                <p className="text-[13px]">{e.payload.text}</p>
+                <p className="text-[13px]">{recordLabel(e.payload.text)}</p>
                 <p className={small}>
                   {e.payload.category.replaceAll("_", " ")} ·{" "}
-                  {e.payload.origin} ·{" "}
                   {new Date(e.payload.at).toLocaleDateString("en-US", {
                     timeZone: "UTC",
                   })}

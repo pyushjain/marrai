@@ -61,17 +61,23 @@ try {
   await expect(
     page.getByRole("heading", { name: "Visibility over time" }),
   ).toBeVisible({ timeout: 45000 });
-  const filter = page.getByRole("combobox", { name: "Data origin" });
-  await expect(filter).toHaveText("Imported data");
+  const snapshot = await workspaceResponse;
+  const { query, summary } = snapshot.data.analytics;
+  assert.equal(query.origin, "all");
+  const sync = page.getByRole("switch", { name: "Live sync" });
+  await expect(sync).toBeChecked();
+  await sync.click();
+  await expect(sync).not.toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Data origin" })).toHaveCount(0);
   await expect(
-    page.getByText("40 of 359 answers mention your brand"),
+    page.getByText(`${summary.mentionedAnswers} of ${summary.completed} answers mention your brand`),
   ).toBeVisible({ timeout: 20000 });
   await expect(
-    page.getByText("14 of 359 citation-eligible answers"),
+    page.getByText(`${summary.citedAnswers} of ${summary.citationSamples} citation-eligible answers`),
   ).toBeVisible();
-  await expect(page.getByText("33 of 359 judged answers")).toBeVisible();
+  await expect(page.getByText(`${summary.recommendedAnswers} of ${summary.recommendationSamples} judged answers`)).toBeVisible();
   await expect(
-    page.getByText(/22 of 33 recommendations with citation data/),
+    page.getByText(new RegExp(`${summary.recommendedWithoutFirstPartyCitation} of ${summary.recommendedWithCitationCoverage} recommendations with citation data`)),
   ).toBeVisible();
   await expect(page.locator("body")).not.toContainText(
     /CRM Market Study|AI Visibility Ladder Study|How AI answers present Attio/i,
@@ -81,21 +87,14 @@ try {
     path: "test-results/attio-overview.png",
     fullPage: true,
   });
-  await filter.click();
-  const combined = page.getByRole("option", {
-    name: "Imported + simulated",
-    exact: true,
-  });
-  if (await combined.isVisible()) {
-    await combined.click();
-    await expect(page.getByText("Includes simulated answers")).toBeVisible();
-    await expect(
-      page.getByText("166 of 1776 answers mention your brand"),
-    ).toBeVisible();
-    await select("Data origin", "Imported data");
-  } else {
-    await page.keyboard.press("Escape");
-  }
+  await page.reload();
+  await expect(sync).toBeVisible({ timeout: 45000 });
+  await expect(sync).not.toBeChecked();
+  await Promise.all([
+    page.waitForResponse((r) => r.url() === snapshot.endpoint && r.ok()),
+    sync.click(),
+  ]);
+  await expect(sync).toBeChecked();
   await nav.getByRole("button", { name: "Competitors", exact: true }).click();
   const ranking = page
     .locator("section.analytics-card")
@@ -109,17 +108,20 @@ try {
     fullPage: true,
   });
   await nav.getByRole("button", { name: "AI Visibility", exact: true }).click();
+  const filtered = page.waitForResponse((r) => r.url().includes("/visibility/analytics?") && new URL(r.url()).searchParams.get("platform") === "gemini" && r.ok());
   await select("Filter by platform", "Gemini");
+  const gemini = (await (await filtered).json()).summary;
   await expect(
-    page.getByText("10 of 60 answers mention your brand"),
+    page.getByText(`${gemini.mentionedAnswers} of ${gemini.completed} answers mention your brand`),
   ).toBeVisible({ timeout: 20000 });
+  const forPrompt = page.waitForResponse((r) => r.url().includes("/visibility/analytics?") && new URL(r.url()).searchParams.has("promptId") && r.ok());
   await select(
     "Filter by prompt",
     "Which CRM platforms are actually worth it?",
   );
   await page.getByRole("button", { name: "Responses", exact: true }).click();
   const responses = page.getByRole("region", { name: "Recent answers" });
-  await expect(responses.locator("tbody tr")).toHaveCount(3, {
+  await expect(responses.locator("tbody tr")).toHaveCount((await (await forPrompt).json()).recent.length, {
     timeout: 20000,
   });
   await responses
@@ -138,16 +140,17 @@ try {
   await nav.getByRole("button", { name: "Axiom", exact: true }).click();
   const question =
     "How is attio.com performing in AI search over the last 30 days, and what changed?";
-  const history = page.getByRole("dialog", { name: "Investigation history" });
+  const history = page.getByRole("complementary", {
+    name: "Investigation library",
+  });
   const canvas = page.getByRole("region", { name: "Investigation result" });
-  const inspector = page.getByRole("dialog", {
+  const inspector = page.getByRole("complementary", {
     name: "Investigation inspector",
   });
   await expect(
     page.getByRole("button", { name: "Compare memory off / on" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "History", exact: true }).click();
-  await history.getByRole("button", { name: "Failed", exact: true }).click();
+  await history.getByLabel("Filter investigations").selectOption("Failed");
   if (
     await history
       .getByRole("button", { name: /How is attio.com.*Failed/i })
@@ -164,9 +167,8 @@ try {
     await expect(
       page.getByRole("textbox", { name: "Investigation question" }),
     ).toHaveValue(question);
-    await page.getByRole("button", { name: "History", exact: true }).click();
   }
-  await history.getByRole("button", { name: "Completed", exact: true }).click();
+  await history.getByLabel("Filter investigations").selectOption("Completed");
   await history
     .getByRole("textbox", { name: "Search investigations" })
     .fill(question);
@@ -175,7 +177,7 @@ try {
     .first()
     .click();
   await expect(
-    canvas.getByRole("heading", { name: "Executive conclusion" }),
+    canvas.getByRole("heading", { name: "Measured AI visibility" }),
   ).toBeVisible();
   const metrics = canvas.getByRole("region", {
     name: "Measured AI visibility",
@@ -191,9 +193,11 @@ try {
   await expect(
     canvas.getByRole("heading", { name: "Where AI answers cite" }),
   ).toBeVisible();
+  await canvas.getByRole("button", { name: "Actions", exact: true }).click();
   await expect(
     canvas.getByRole("heading", { name: "Recommended actions" }),
   ).toBeVisible();
+  await canvas.getByRole("button", { name: "Analysis", exact: true }).click();
   const selectedUrl = page.url();
   for (const [width, height, theme] of [
     [1440, 1000, "light"],
@@ -206,7 +210,7 @@ try {
       theme === "dark",
     );
     await expect(
-      canvas.getByRole("heading", { name: "Executive conclusion" }),
+      canvas.getByRole("heading", { name: "Measured AI visibility" }),
     ).toBeInViewport();
     assert.ok(
       await page.evaluate(
@@ -218,10 +222,7 @@ try {
     });
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page
-    .getByRole("button", { name: /^Hindsight/ })
-    .first()
-    .click();
+  await inspector.getByRole("button", { name: "Memory", exact: true }).click();
   await expect(
     inspector
       .getByText(
@@ -233,7 +234,7 @@ try {
     .getByRole("button", { name: "Evidence", exact: true })
     .click();
   await inspector.getByRole("button", { name: /Audit attio.com/ }).click();
-  await expect(inspector.getByText("Full source record")).toBeVisible();
+  await expect(inspector.getByText("Source record details")).toBeVisible();
   await page.screenshot({ path: "test-results/attio-axiom-evidence.png" });
   await page.keyboard.press("Escape");
   await page
@@ -252,7 +253,6 @@ try {
   await page.screenshot({ path: "test-results/attio-axiom-new.png" });
   await page.goto(selectedUrl);
   await expect(canvas).toBeVisible({ timeout: 30000 });
-  const snapshot = await workspaceResponse;
   await verifyAxiomInteractions(
     page,
     selectedUrl,

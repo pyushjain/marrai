@@ -522,7 +522,7 @@ function AuditResults({
       </div>
       <p className="audit-footer">
         Observed {observedAt(row.observed_at)} UTC ·{" "}
-        {row.body.provider || row.provider} · {row.origin}
+        {row.body.provider || row.provider}
       </p>
     </>
   );

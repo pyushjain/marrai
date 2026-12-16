@@ -33,14 +33,6 @@ export const statusOf = (row: Investigation) =>
   pendingOf(resultOf(row)).length ? "Awaiting approval" : humanize(row.status);
 export const humanize = (value: string) =>
   value.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-export const originLabel = (value: string) =>
-  ({
-    live: "Live data",
-    imported: "Imported data",
-    synthetic: "Simulated data",
-    combined: "Imported + simulated",
-    all: "All recorded origins",
-  })[value] ?? humanize(value);
 export const dateLabel = (value: string, year = true) => {
   const date = new Date(value);
   return Number.isNaN(+date)
@@ -63,7 +55,7 @@ export const points = (value: number | null) =>
     : `${value > 0 ? "+" : ""}${(value * 100).toFixed(1)} pp`;
 
 export const cardNames: Record<InvestigationCard["kind"], string> = {
-  summary: "Executive conclusion",
+  summary: "Analyst summary",
   metrics: "Performance",
   trend: "Time series",
   breakdown: "Breakdown",
@@ -95,12 +87,16 @@ export function orderedCards(
   layout: InvestigationLayout,
 ) {
   const rank = new Map(layout.order.map((id, i) => [id, i]));
+  const defaultRank = (c: InvestigationCard) =>
+    c.id.startsWith("card-comparison-metrics")
+      ? priority.length
+      : priority.indexOf(c.kind);
   return [...cards].sort(
     (a, b) =>
       Number(layout.pinned.includes(b.id)) -
         Number(layout.pinned.includes(a.id)) ||
       (rank.get(a.id) ?? 100) - (rank.get(b.id) ?? 100) ||
-      priority.indexOf(a.kind) - priority.indexOf(b.kind),
+      defaultRank(a) - defaultRank(b),
   );
 }
 
@@ -136,8 +132,7 @@ export function memoryLinks(result: InvestigationResult, sourceId: string) {
     return card.evidenceIds.includes(sourceId)
       ? [
           {
-            title:
-              card.kind === "summary" ? "Executive conclusion" : card.title,
+            title: card.kind === "summary" ? "Analyst summary" : card.title,
             cardId: card.id,
             kind: cardNames[card.kind],
           },

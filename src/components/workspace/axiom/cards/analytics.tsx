@@ -1,9 +1,7 @@
-import { ArrowDown, ArrowUp, Minus } from "lucide-react";
+import { useState } from "react";
+import { ArrowDownUp, CalendarDays, ChartLine, Table2 } from "lucide-react";
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -14,233 +12,323 @@ import {
 import {
   dateLabel,
   number,
-  originLabel,
   pct,
   points,
   type Card,
 } from "../model";
 
 const colors = [
-  "var(--chart-1)",
+  "var(--ax-series-own)",
   "var(--chart-2)",
   "var(--chart-4)",
   "var(--chart-5)",
   "var(--chart-3)",
   "var(--muted-foreground)",
 ];
-const ticks = [0, 0.25, 0.5, 0.75, 1];
-const axis = { fill: "var(--muted-foreground)", fontSize: 11 };
-const tooltip = {
-  backgroundColor: "var(--popover)",
-  color: "var(--popover-foreground)",
-  border: "1px solid var(--border)",
-  borderRadius: 8,
-  fontSize: 12,
-};
-
-export function Period({
-  period,
-}: {
-  period?: NonNullable<Card<"metrics">["period"]>;
-}) {
-  if (!period) return null;
-  return (
-    <p className="ax-muted ax-small">
-      Measured{" "}
+const axis = { fill: "var(--muted-foreground)", fontSize: 10 };
+export function Period({ period }: { period?: Card<"metrics">["period"] }) {
+  return period ? (
+    <p className="ax-period">
+      <CalendarDays size={12} />
       {dateLabel(
         period.from,
         period.from.slice(0, 4) !== period.to.slice(0, 4),
       )}{" "}
-      – {dateLabel(period.to)} · {originLabel(period.origin)}
+      – {dateLabel(period.to)}
     </p>
-  );
+  ) : null;
 }
 
 export function MetricsCard({
   card,
   inferred,
-  hasComparison,
 }: {
   card: Card<"metrics">;
   inferred?: Card<"metrics">["period"];
-  hasComparison: boolean;
 }) {
+  const items = card.items.map((item) => {
+    const [change, ...notes] = item.note.split(" · ");
+    const missing =
+      /^(?:[—–-]\s+vs prior period|no comparison(?: vs prior period)?)$/i.test(
+        change.trim(),
+      );
+    return {
+      ...item,
+      change: change.replace(/ pts?\b/, " pp"),
+      missing,
+      detail: notes.join(" · "),
+    };
+  });
+  const allMissing = !!items.length && items.every((i) => i.missing);
   return (
     <>
       <Period period={card.period ?? inferred} />
       <dl className="ax-kpis">
-        {card.items.map((item) => {
-          const [change, ...detail] = item.note.split(" · ");
-          const old = change.trim();
-          const missing =
-            /^(?:[—–-]\s+vs prior period|no comparison(?: vs prior period)?)$/i.test(
-              old,
-            );
-          const delta = /vs prior period/i.test(old);
-          const Icon =
-            !missing && /^\+?0(?:\.0+)?\b/.test(old)
-              ? Minus
-              : old.startsWith("-")
-                ? ArrowDown
-                : old.startsWith("+")
-                  ? ArrowUp
-                  : null;
-          return (
-            <div key={item.label}>
-              <dt>{item.label}</dt>
-              <dd className="ax-kpi-value">
-                {/^(?:—|unavailable)$/i.test(item.value) ? (
-                  <span>Not measured</span>
-                ) : (
-                  item.value
-                )}
-              </dd>
-              {missing ? (
-                <dd className="ax-kpi-detail">
-                  Prior-period change unavailable
-                </dd>
-              ) : delta ? (
-                <dd className="ax-kpi-change">
-                  {Icon && <Icon size={12} aria-hidden="true" />}{" "}
-                  {change.replace(/ pts?\b/, " pp")}
-                </dd>
+        {items.map((i) => (
+          <div key={i.label}>
+            <dt>{i.label}</dt>
+            <dd className="ax-kpi-value">
+              {/^(?:—|unavailable)$/i.test(i.value) ? (
+                <span>Not measured</span>
               ) : (
-                change && <dd className="ax-kpi-detail">{change}</dd>
+                i.value
               )}
-              {!!detail.length && (
-                <dd className="ax-kpi-detail">{detail.join(" · ")}</dd>
-              )}
-            </div>
-          );
-        })}
+            </dd>
+            {!i.missing && i.change && (
+              <dd className="ax-kpi-change">{i.change}</dd>
+            )}
+            {i.missing && !allMissing && (
+              <dd className="ax-kpi-detail">No comparison</dd>
+            )}
+            {i.detail && <dd className="ax-kpi-detail">{i.detail}</dd>}
+          </div>
+        ))}
       </dl>
-      {!hasComparison &&
-        card.items.some((item) =>
-          /[—–-]\s+vs prior period|no comparison/i.test(item.note),
-        ) && (
-          <p className="ax-note">
-            Change cannot be measured for metrics without comparable
-            observations in both periods.
-          </p>
-        )}
+      {allMissing && (
+        <small className="ax-footnote">Prior-period change unavailable</small>
+      )}
     </>
   );
 }
 
 export function TrendCard({
   card,
-  domain,
+  ownId,
 }: {
   card: Card<"trend">;
-  domain: string;
+  ownId?: string;
 }) {
+  const [hidden, setHidden] = useState<string[]>([]),
+    [table, setTable] = useState(false),
+    [full, setFull] = useState(false);
   const brands = [...card.brands].sort(
-    (a, b) => Number(b.id === domain) - Number(a.id === domain),
+    (a, b) => Number(b.id === ownId) - Number(a.id === ownId),
   );
-  const rows = [...card.points]
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .map((row) => ({
-      date: row.at,
-      ...Object.fromEntries(
-        brands.map((b, i) => [`series${i}`, row.values[b.id] ?? null]),
-      ),
-    }));
-  const observed = card.points.some((p) =>
-    card.brands.some((b) => p.values[b.id] != null),
+  const points = [...card.points].sort((a, b) => a.at.localeCompare(b.at));
+  const sampled = points.filter((p) =>
+    brands.some((b) => p.values[b.id] != null),
   );
-  const hasGaps = card.points.some((p) =>
-    card.brands.some((b) => p.values[b.id] == null),
-  );
+  const sparse = sampled.length < points.length / 2;
+  const plotted = sparse && !full ? sampled : points;
+  // A sampled-days chart is a categorical dot plot: never interpolate across missing dates.
+  const dotsOnly = sparse && !full;
+  const rows = plotted.map((p) => ({
+    date: p.at,
+    ...Object.fromEntries(
+      brands.map((b, i) => [`s${i}`, p.values[b.id] ?? null]),
+    ),
+  }));
+  const visible = brands.filter((b) => !hidden.includes(b.id));
   return (
     <>
       <Period period={card.period} />
-      {observed ? (
+      {sampled.length ? (
         <>
-          <div className="ax-legend" aria-label="Chart legend">
-            {brands.map((b, i) => (
-              <span key={b.id}>
-                <i style={{ background: colors[i] }} />
-                {b.name}
-                {b.id === domain && " · You"}
-              </span>
-            ))}
-          </div>
-          <figure
-            aria-label={`Daily AI answer visibility for ${card.brands.map((b) => b.name).join(", ")}. ${card.note} ${hasGaps ? "Gaps mean no measurement." : ""}`}
-          >
-            <figcaption className="ax-axis-label">
-              Share of answers mentioning each brand
-            </figcaption>
-            <div className="ax-chart">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                  data={rows}
-                  margin={{ left: 0, right: 16, top: 10, bottom: 2 }}
-                  accessibilityLayer
+          <div className="ax-plot-tools">
+            <div className="ax-legend" aria-label="Chart series">
+              {brands.map((b, i) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  aria-pressed={!hidden.includes(b.id)}
+                  disabled={!hidden.includes(b.id) && visible.length === 1}
+                  onClick={() =>
+                    setHidden(
+                      hidden.includes(b.id)
+                        ? hidden.filter((id) => id !== b.id)
+                        : [...hidden, b.id],
+                    )
+                  }
                 >
-                  <CartesianGrid
-                    vertical={false}
-                    stroke="var(--border)"
-                    strokeDasharray="3 4"
-                  />
-                  <XAxis
-                    dataKey="date"
-                    tickFormatter={(date: string) => dateLabel(date, false)}
-                    tick={axis}
-                    tickLine={false}
-                    axisLine={false}
-                    minTickGap={24}
-                  />
-                  <YAxis
-                    width={44}
-                    domain={[0, 1]}
-                    ticks={ticks}
-                    tickFormatter={(v: number) => `${v * 100}%`}
-                    tick={axis}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip
-                    contentStyle={tooltip}
-                    labelFormatter={(v) => dateLabel(String(v))}
-                    formatter={(v) => pct(typeof v === "number" ? v : null)}
-                  />
-                  {brands.map((brand, i) => (
-                    <Line
-                      key={brand.id}
-                      name={brand.name}
-                      dataKey={`series${i}`}
-                      type="linear"
-                      stroke={colors[i]}
-                      strokeWidth={brand.id === domain ? 2.5 : 1.7}
-                      dot={
-                        hasGaps || rows.length === 1
-                          ? { r: 2, strokeWidth: 1 }
-                          : false
-                      }
-                      activeDot={{ r: 4 }}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                    />
-                  ))}
-                </LineChart>
-              </ResponsiveContainer>
+                  <i style={{ background: colors[i] }} />
+                  {b.name}
+                </button>
+              ))}
             </div>
-          </figure>
+            <div className="ax-segment" aria-label="Trend display">
+              {(
+                [
+                  [false, ChartLine, "Chart"],
+                  [true, Table2, "Table"],
+                ] as const
+              ).map(([value, Icon, label]) => (
+                <button
+                  type="button"
+                  key={label}
+                  aria-pressed={table === value}
+                  title={label}
+                  aria-label={`Trend ${label}`}
+                  onClick={() => setTable(value)}
+                >
+                  <Icon size={14} />
+                </button>
+              ))}
+            </div>
+          </div>
+          {table ? (
+            <div
+              className="ax-table-wrap ax-data-scroll"
+              tabIndex={0}
+              aria-label="Daily visibility observations"
+              role="region"
+            >
+              <table className="ax-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    {visible.map((b) => (
+                      <th key={b.id}>{b.name}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {plotted.map((p) => (
+                    <tr key={p.at}>
+                      <th scope="row">{dateLabel(p.at, false)}</th>
+                      {visible.map((b) => (
+                        <td key={b.id}>{pct(p.values[b.id] ?? null)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : dotsOnly && sampled.length <= 7 ? (
+            <div className="ax-table-wrap">
+              <table
+                className="ax-table ax-sample-matrix"
+                aria-label="Visibility on sampled days"
+              >
+                <thead>
+                  <tr>
+                    <th>Brand</th>
+                    {sampled.map((p) => (
+                      <th key={p.at}>{dateLabel(p.at, false)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.map((b) => (
+                    <tr key={b.id}>
+                      <th scope="row">{b.name}</th>
+                      {sampled.map((p) => {
+                        const value = p.values[b.id];
+                        return (
+                          <td key={p.at}>
+                            <span
+                              style={
+                                value == null
+                                  ? undefined
+                                  : {
+                                      background: `color-mix(in srgb, var(--chart-1) ${Math.round(value * 45) + 5}%, var(--card))`,
+                                    }
+                              }
+                            >
+                              {pct(value ?? null)}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <figure aria-label="Share of sampled answers mentioning each brand by date">
+              <div className="ax-chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={rows}
+                    margin={{ top: 12, right: 16, bottom: 0, left: 0 }}
+                    accessibilityLayer
+                  >
+                    <CartesianGrid
+                      vertical={false}
+                      stroke="var(--border)"
+                      strokeDasharray="2 4"
+                    />
+                    <XAxis
+                      dataKey="date"
+                      tickFormatter={(v) => dateLabel(v, false)}
+                      tick={axis}
+                      tickLine={false}
+                      axisLine={false}
+                      tickMargin={8}
+                      minTickGap={24}
+                    />
+                    <YAxis
+                      domain={[0, 1]}
+                      ticks={[0, 0.25, 0.5, 0.75, 1]}
+                      width={36}
+                      tickFormatter={(v) => `${100 * v}%`}
+                      tick={axis}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 6,
+                        fontSize: 12,
+                      }}
+                      labelFormatter={(v) => dateLabel(String(v))}
+                      formatter={(v) => pct(typeof v === "number" ? v : null)}
+                    />
+                    {brands.map((b, i) => (
+                      <Line
+                        key={b.id}
+                        name={b.name}
+                        dataKey={`s${i}`}
+                        hide={hidden.includes(b.id)}
+                        type="linear"
+                        stroke={colors[i]}
+                        strokeWidth={dotsOnly ? 0 : b.id === ownId ? 2.6 : 1.7}
+                        dot={
+                          dotsOnly ||
+                          sparse ||
+                          points.length === 1 ||
+                          points.some((p) => p.values[b.id] == null)
+                            ? {
+                                r: dotsOnly ? 4 : 2.5,
+                                fill: colors[i],
+                                stroke: "var(--card)",
+                                strokeWidth: 1,
+                              }
+                            : false
+                        }
+                        activeDot={{ r: 4 }}
+                        connectNulls={false}
+                        isAnimationActive={false}
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </figure>
+          )}
+          {sparse && (
+            <button className="ax-window-choice" onClick={() => setFull(!full)}>
+              {full ? "Show sampled days" : "Show full window"} ·{" "}
+              {sampled.length} sampled {sampled.length === 1 ? "day" : "days"}
+            </button>
+          )}
         </>
       ) : (
         <p className="ax-empty-inline">
           No visibility observations in this window.
         </p>
       )}
-      <p className="ax-note">
-        {card.note}
-        {observed && hasGaps && " Gaps indicate missing observations."}
-      </p>
+      <details className="ax-method">
+        <summary>Measurement notes</summary>
+        <p>{card.note} Missing observations are not zero.</p>
+      </details>
     </>
   );
 }
 
+type Order = "visibility" | "delta" | "mentions" | "position";
 export function ComparisonCard({
   card,
   domain,
@@ -250,107 +338,88 @@ export function ComparisonCard({
   domain: string;
   focused?: boolean;
 }) {
-  const rows = [...card.rows].sort(
-    (a, b) => (b.visibility ?? -1) - (a.visibility ?? -1),
-  );
+  const [sort, setSort] = useState<{ key: Order; asc: boolean }>({
+    key: "visibility",
+    asc: false,
+  });
+  const rows = [...card.rows].sort((a, b) => {
+    const x = a[sort.key],
+      y = b[sort.key];
+    return x == null
+      ? Number(y != null)
+      : y == null
+        ? -1
+        : (sort.asc ? x - y : y - x) || a.name.localeCompare(b.name);
+  });
+  const columns: [Order, string][] = [
+    ["visibility", "Visibility"],
+    ["delta", "Change"],
+    ["mentions", "Mentions"],
+    ...(focused ? [["position", "Avg. position"] as [Order, string]] : []),
+  ];
   return (
     <>
       <Period period={card.period} />
-      {rows.some((r) => r.visibility !== null) && (
-        <figure
-          aria-label={`Visibility by brand, measured as the share of sampled answers mentioning the brand. ${card.note}`}
-        >
-          <figcaption className="ax-axis-label">
-            Share of answers mentioning each brand
-          </figcaption>
-          <div style={{ height: rows.length * 29 + 36 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={rows}
-                layout="vertical"
-                margin={{ top: 4, right: 19, bottom: 0, left: 0 }}
-                accessibilityLayer
-              >
-                <CartesianGrid
-                  horizontal={false}
-                  stroke="var(--border)"
-                  strokeDasharray="3 4"
-                />
-                <XAxis
-                  type="number"
-                  domain={[0, 1]}
-                  ticks={ticks}
-                  tickFormatter={(v: number) => `${v * 100}%`}
-                  tick={axis}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={92}
-                  tickFormatter={(name: string) =>
-                    name.length > 14 ? `${name.slice(0, 13)}…` : name
-                  }
-                  tick={axis}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip
-                  contentStyle={tooltip}
-                  cursor={{ fill: "var(--muted)" }}
-                  formatter={(v) => pct(typeof v === "number" ? v : null)}
-                />
-                <Bar
-                  dataKey="visibility"
-                  name="Visibility"
-                  barSize={11}
-                  radius={[0, 3, 3, 0]}
-                  isAnimationActive={false}
-                >
-                  {rows.map((r) => (
-                    <Cell
-                      key={r.domain}
-                      fill={r.domain === domain ? colors[0] : colors[1]}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </figure>
-      )}
       <div
         className="ax-table-wrap"
         tabIndex={0}
         role="region"
         aria-label="Competitor measurements"
       >
-        <table className="ax-table">
+        <table className="ax-table ax-ranking">
           <thead>
             <tr>
               <th>Brand</th>
-              <th>Visibility</th>
-              <th>Change</th>
-              <th>Mentions</th>
-              {focused && <th>Avg. position</th>}
+              {columns.map(([key, title]) => (
+                <th
+                  key={key}
+                  aria-sort={
+                    sort.key === key
+                      ? sort.asc
+                        ? "ascending"
+                        : "descending"
+                      : undefined
+                  }
+                >
+                  <button
+                    onClick={() =>
+                      setSort({
+                        key,
+                        asc: sort.key === key ? !sort.asc : key === "position",
+                      })
+                    }
+                  >
+                    {title}
+                    <ArrowDownUp size={10} />
+                  </button>
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.domain}>
+            {rows.map((r) => (
+              <tr key={r.domain} data-own={r.domain === domain}>
                 <th scope="row">
-                  {row.name}
-                  {row.domain === domain && <span> You</span>}
+                  <div>
+                    <i>{r.name.charAt(0)}</i>
+                    {r.name}
+                    {r.domain === domain && <small>You</small>}
+                  </div>
                 </th>
-                <td>{pct(row.visibility)}</td>
-                <td>{points(row.delta)}</td>
-                <td>{number.format(row.mentions)}</td>
+                <td>{pct(r.visibility)}</td>
+                <td>
+                  {r.delta === null ? (
+                    <abbr title="Prior-period change not measured">—</abbr>
+                  ) : (
+                    points(r.delta)
+                  )}
+                </td>
+                <td>{number.format(r.mentions)}</td>
                 {focused && (
                   <td>
-                    {row.position === null
+                    {r.position === null
                       ? "Not measured"
-                      : number.format(row.position)}
+                      : number.format(r.position)}
                   </td>
                 )}
               </tr>
@@ -358,60 +427,56 @@ export function ComparisonCard({
           </tbody>
         </table>
       </div>
-      <p className="ax-note">
-        {card.note}
-        {rows.length > 0 &&
-          rows.every((r) => r.delta === null) &&
-          " Prior-period change could not be measured."}
-      </p>
+      <small className="ax-footnote">{card.note}</small>
     </>
   );
 }
 
 export function BreakdownCard({ card }: { card: Card<"breakdown"> }) {
-  const max = Math.max(...card.rows.map((r) => r.value), 0);
-  const unit = /^card-sources/.test(card.id)
-    ? "answers"
-    : /^card-gaps/.test(card.id)
-      ? "missed answers"
-      : /^card-audit/.test(card.id)
-        ? "pages"
-        : /^card-keywords/.test(card.id)
-          ? "position"
-          : "";
+  const unit = card.id.startsWith("card-sources")
+    ? "Answers"
+    : card.id.startsWith("card-gaps")
+      ? "Missed answers"
+      : card.id.startsWith("card-audit")
+        ? "Pages"
+        : card.id.startsWith("card-keywords")
+          ? "Position"
+          : "Value";
   return (
     <>
       <Period period={card.period} />
       {card.rows.length ? (
-        <ol
-          className="ax-breakdown"
-          aria-label={unit ? `Breakdown by ${unit}` : card.title}
-        >
-          {card.rows.map((r, i) => (
-            <li key={`${r.label}-${i}`}>
-              <div>
-                <strong>{r.label}</strong>
-                {r.value > 0 || !r.label.startsWith("No ") ? (
-                  <span>
-                    {number.format(r.value)} {unit}
-                  </span>
-                ) : null}
-              </div>
-              {max > 0 && unit !== "position" && r.value >= 0 && (
-                <div className="ax-bar-track" aria-hidden="true">
-                  <i style={{ width: `${(r.value / max) * 100}%` }} />
-                </div>
-              )}
-              <p className="ax-muted ax-small">{r.detail}</p>
-            </li>
-          ))}
-        </ol>
+        <div className="ax-table-wrap">
+          <table className="ax-table ax-break-table">
+            <thead>
+              <tr>
+                <th>
+                  {card.id.startsWith("card-sources")
+                    ? "Source domain"
+                    : card.id.startsWith("card-gaps")
+                      ? "Prompt"
+                      : "Item"}
+                </th>
+                <th>{unit}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {card.rows.map((r, i) => (
+                <tr key={i}>
+                  <th scope="row">
+                    {r.label}
+                    {r.detail && <small>{r.detail}</small>}
+                  </th>
+                  <td>{number.format(r.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <p className="ax-empty-inline">
-          No rows were returned for this breakdown.
-        </p>
+        <p className="ax-empty-inline">No observations in this breakdown.</p>
       )}
-      <p className="ax-note">{card.note}</p>
+      <small className="ax-footnote">{card.note}</small>
     </>
   );
 }

@@ -20,7 +20,6 @@ import {
   MessageSquareText,
   Radar,
   Search,
-  SlidersHorizontal,
   UsersRound,
 } from "lucide-react";
 import {
@@ -60,48 +59,6 @@ const dateRanges = [
   { value: "30", label: "Last 30 days" },
   { value: "90", label: "Last 90 days" },
 ];
-const originLabel: Record<AnalyticsQuery["origin"], string> = {
-  live: "Live captures",
-  imported: "Imported data",
-  synthetic: "Simulated data",
-  combined: "Imported + simulated",
-};
-const originNote: Record<AnalyticsQuery["origin"], string> = {
-  live: "Live captures",
-  imported: "Measured imports",
-  synthetic: "Simulated observations",
-  combined: "Includes simulated answers",
-};
-function OriginFilter({
-  data,
-  origin,
-  onChange,
-}: {
-  data: VisibilityAnalytics | undefined;
-  origin: AnalyticsQuery["origin"];
-  onChange: (origin: AnalyticsQuery["origin"]) => void;
-}) {
-  const options = new Set<AnalyticsQuery["origin"]>([
-    "live",
-    "imported",
-    ...(data?.options.origins ?? []),
-    origin,
-  ]);
-  if (options.has("synthetic") && data?.options.origins?.includes("imported"))
-    options.add("combined");
-  return (
-    <DashboardSelect
-      label="Data origin"
-      icon={<SlidersHorizontal />}
-      value={origin}
-      onValueChange={(value) => onChange(value as AnalyticsQuery["origin"])}
-      options={[...options].map((value) => ({
-        value,
-        label: originLabel[value],
-      }))}
-    />
-  );
-}
 const types: Record<SourceType, { label: string; color: string }> = {
   first_party: { label: "Your website", color: "#4d79e6" },
   competitor: { label: "Competitors", color: "#ba87b9" },
@@ -144,7 +101,7 @@ function useAnalytics(
     s.analytics && queryKey(s.analytics.query) === key
       ? s.analytics
       : undefined;
-  const synthetic = useMemo(
+  const preview = useMemo(
     () =>
       s.analyticsPreview
         ? aggregateVisibility(
@@ -157,7 +114,7 @@ function useAnalytics(
     [s.analyticsPreview, query],
   );
   useEffect(() => {
-    if (synthetic || initial || !load) return;
+    if (preview || initial || !load) return;
     let active = true;
     load(query)
       .then((data) => {
@@ -176,10 +133,10 @@ function useAnalytics(
     return () => {
       active = false;
     };
-  }, [load, key, query, synthetic, initial, s]);
+  }, [load, key, query, preview, initial, s]);
   return {
     data:
-      synthetic ?? initial ?? (remote?.key === key ? remote.data : undefined),
+      preview ?? initial ?? (remote?.key === key ? remote.data : undefined),
     error: remote?.key === key ? remote.error : undefined,
   };
 }
@@ -257,7 +214,6 @@ function exportCsv(data: VisibilityAnalytics) {
       "Platform",
       "Market",
       "Prompt",
-      "Origin",
     ],
     ...data.brands.map((b) => [
       b.name,
@@ -273,7 +229,6 @@ function exportCsv(data: VisibilityAnalytics) {
       data.query.platform || "All platforms",
       data.query.country || "All markets",
       data.query.promptId || "All prompts",
-      data.query.origin,
     ]),
   ];
   const csv = rows
@@ -315,8 +270,7 @@ export function AnalyticsDashboard({
 }) {
   const [query, setQuery] = useState<AnalyticsQuery>({
     days: 30,
-    origin:
-      s.analytics?.query.origin ?? (s.project.demo ? "synthetic" : "live"),
+    origin: "all",
   });
   const [view, setView] = useState<"performance" | "prompts" | "answers">(
     "performance",
@@ -379,15 +333,6 @@ export function AnalyticsDashboard({
               ...s.prompts.map((p) => ({ value: p.id, label: p.title })),
             ]}
           />
-          {!s.project.demo && (
-            <OriginFilter
-              data={data ?? s.analytics}
-              origin={query.origin}
-              onChange={(origin) =>
-                change({ origin, platform: undefined, country: undefined })
-              }
-            />
-          )}
         </div>
         <Button
           variant="outline"
@@ -465,7 +410,6 @@ export function AnalyticsDashboard({
                       >
                         {data.summary.pending} capturing
                       </button>
-                      ·
                     </>
                   )}
                   {data.summary.failed > 0 && (
@@ -476,10 +420,8 @@ export function AnalyticsDashboard({
                       >
                         {data.summary.failed} failed
                       </button>
-                      ·
                     </>
                   )}
-                  {originNote[data.query.origin]}
                 </span>
               </div>
               <Summary data={data} />
@@ -615,7 +557,7 @@ function VisibilityBrief({
   const s = data.summary;
   const ask = (task: string) =>
     investigate(
-      `${task} Use the project evidence for ${domain} and check the ${originLabel[data.query.origin].toLowerCase()} selection from ${data.from} through ${data.to} UTC. ${data.query.platform ? `Focus on ${platformLabel(data.query.platform)}. ` : ""}${data.query.country ? `Market ${country(data.query.country)}.` : ""}`,
+      `${task} Use the project evidence for ${domain} from ${data.from} through ${data.to} UTC. ${data.query.platform ? `Focus on ${platformLabel(data.query.platform)}. ` : ""}${data.query.country ? `Market ${country(data.query.country)}.` : ""}`,
     );
   const citationGap = s.recommendedWithoutFirstPartyCitation > 0;
   const focus = data.prompts.find(
@@ -1488,8 +1430,7 @@ export function CompetitorDashboard({
 }) {
   const [query, setQuery] = useState<AnalyticsQuery>({
     days: 30,
-    origin:
-      s.analytics?.query.origin ?? (s.project.demo ? "synthetic" : "live"),
+    origin: "all",
   });
   const [focusId, setFocusId] = useState("");
   const [chartView, setChartView] = useState<"line" | "bar">("line");
@@ -1558,13 +1499,6 @@ export function CompetitorDashboard({
               ...s.prompts.map((p) => ({ value: p.id, label: p.title })),
             ]}
           />
-          {!s.project.demo && (
-            <OriginFilter
-              data={data ?? s.analytics}
-              origin={query.origin}
-              onChange={(origin) => change({ origin, platform: undefined })}
-            />
-          )}
         </div>
         <Button
           variant="outline"
@@ -1608,9 +1542,8 @@ export function CompetitorDashboard({
             </span>
             <span className="flex items-center gap-1">
               {data.summary.pending > 0 && (
-                <>{data.summary.pending} pending prompts · </>
+                <>{data.summary.pending} pending prompts</>
               )}
-              {originNote[data.query.origin]}
             </span>
           </div>
           {!data.summary.completed ? (
@@ -2274,7 +2207,7 @@ function UnderperformingPrompts({
             size="sm"
             onClick={() =>
               investigate(
-                `Investigate why ${rows[0].gap.name} appears without our brand for this prompt: ${rows[0].prompt.slice(0, 600)}. Use project evidence from the ${originLabel[data.query.origin].toLowerCase()} cohort (${data.from} through ${data.to}) and suggest one measurable response.`,
+                `Investigate why ${rows[0].gap.name} appears without our brand for this prompt: ${rows[0].prompt.slice(0, 600)}. Use project evidence from ${data.from} through ${data.to} and suggest one measurable response.`,
               )
             }
           >

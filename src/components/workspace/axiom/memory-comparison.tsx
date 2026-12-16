@@ -91,7 +91,7 @@ export function MemoryComparison({
       <p>
         {run
           ? "Both runs receive the same current observations. Only the memory-enabled run can recall relevant project experience. Compare the recommendations and the evidence each one cites."
-          : "This fictional example illustrates how the same observations can lead to different recommendations when past experience is available."}
+          : "Compare recommendations for the same observations with and without project history."}
       </p>
       {run && (
         <form

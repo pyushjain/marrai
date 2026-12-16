@@ -29,7 +29,7 @@ export interface AnalyticsQuery {
   platform?: string;
   country?: string;
   promptId?: string;
-  origin: AnalyticsOrigin | "combined"; // Query only: imported + simulated, never a stored origin.
+  origin: AnalyticsOrigin | "combined" | "all"; // Query scopes; individual observations keep their origin.
 }
 export interface AnalyticsMetric {
   value: number | null;
@@ -125,6 +125,7 @@ export interface VisibilityAnalytics {
 }
 
 const labels: Record<string, string> = {
+  "Synthetic panel": "Buyer panel", // Platform key on older workspace records.
   chatgpt: "ChatGPT",
   gemini: "Gemini",
   google_ai_mode: "Google AI Mode",
@@ -155,7 +156,7 @@ export function aggregateVisibility(
   const start = end - query.days * dayMs;
   const previousStart = start - query.days * dayMs;
   const own = brands.find((b) => b.own)?.id;
-  const eligible = observations.filter((r) =>
+  const eligible = query.origin === "all" ? observations : observations.filter((r) =>
     query.origin === "combined"
       ? r.origin === "imported" || r.origin === "synthetic"
       : r.origin === query.origin,

@@ -217,7 +217,11 @@ test(
         "Summarize visibility again",
         secondAi,
         async () => [],
+        run.id,
       );
+      assert.equal(second.parentId, run.id);
+      assert.equal(secondAi.planInput?.conversation?.question, result.task);
+      assert.equal(secondAi.synthInput?.conversation?.summary, result.summary);
     assert.equal(second.modelCalls, 2);
     assert.equal(second.memoryRecall, "not_requested");
     const noMatch = await investigateTask(s, "Which past decisions apply?", fakeProvider([
