@@ -36,10 +36,7 @@ const friendly: Record<ToolName, string> = {
   get_site_audit: "Reviewed the latest site audit",
   audit_competitor: "Prepared a competitor audit request",
   recall_business_experience: "Recalled confirmed business context",
-  find_previous_experiments: "Reviewed previous experiments",
   generate_action_plan: "Prioritized recommended actions",
-  propose_experiment: "Prepared an experiment proposal",
-  evaluate_experiment: "Evaluated experiment status",
   record_user_feedback: "Prepared a feedback confirmation",
 };
 const memoryCodes = [
@@ -76,7 +73,7 @@ export function fallbackPlan(task: string) {
     add("get_keyword_performance", {}, "Review keyword position movement.");
   if (/audit|site|technical|page|index|crawl/i.test(task))
     add("get_site_audit", {}, "Review the latest site audit.");
-  if (/memory|history|previous|learn|constraint|budget|past|decision|experiment|earlier/i.test(task))
+  if (/memory|history|previous|learn|constraint|budget|past|decision|earlier/i.test(task))
     add(
       "recall_business_experience",
       { query: task.slice(0, 500) },
@@ -423,12 +420,11 @@ export async function updateApprovalCard(
   return { ...body, approvals, cards };
 }
 export async function investigationSuggestions(s: Store) {
-  const [visibility, scans, experiments] = await Promise.all([
+  const [visibility, scans] = await Promise.all([
     s.db
       .query<{ n: number }>("select count(*)::int as n from marrai.visibility_responses where project_id=$1 and status='completed'", [s.project.id])
       .then((r) => r.rows[0]?.n ?? 0),
     s.list("scan", 1),
-    s.list("experiment", 10),
   ]);
   const suggestions: {
     id: string;
@@ -457,14 +453,6 @@ export async function investigationSuggestions(s: Store) {
       title: "Turn the latest audit into actions",
       prompt: "What should we fix from our latest site audit, and what should we test next?",
       reason: `Audit from ${new Date(scan.observed_at).toISOString().slice(0, 10)}`,
-    });
-  const active = experiments.find((e) => !["completed", "cancelled"].includes(e.status));
-  if (active)
-    suggestions.push({
-      id: "suggestion-experiment",
-      title: `Review experiment: ${active.title}`,
-      prompt: `Evaluate our experiment "${active.title}" and recommend the next step.`,
-      reason: `Experiment is ${active.status}`,
     });
   if (suggestions.length < 4)
     suggestions.push({

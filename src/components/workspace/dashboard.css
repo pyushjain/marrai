@@ -907,7 +907,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Axiom, Experiments, Knowledge and Activity share the analytics chrome. */
+/* Axiom, Knowledge and Activity share the analytics chrome. */
 .workspace-list {
   border-top: 1px solid #f0f1f4;
 }

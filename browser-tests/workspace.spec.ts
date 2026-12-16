@@ -130,7 +130,6 @@ test("workspace navigation fits a narrow screen and filters responses", async ({
     "Competitors",
     "Site Audit",
     "Axiom",
-    "Experiments",
     "Knowledge",
     "Integrations",
     "Activity",

@@ -1,12 +1,10 @@
 import { z } from "zod";
 import {
-  proposal,
   platformLabel,
   toolNames,
   type AuditSnapshot,
   type Entry,
   type Evidence,
-  type Experiment,
   type ImportSnapshot,
   type InvestigationApproval,
   type InvestigationCard,
@@ -222,10 +220,9 @@ async function latestScan(ctx: ToolContext, kind: "scan" | "rival_scan") {
   ).find((r) => r.status === "completed");
 }
 async function actionCandidates(ctx: ToolContext) {
-  const [{ analysis, ev }, scan, existing] = await Promise.all([
+  const [{ analysis, ev }, scan] = await Promise.all([
     visibilityTool(ctx, 30),
     latestScan(ctx, "scan"),
-    ctx.s.list<Experiment>("experiment", 20),
   ]);
   const own = analysis.brands.find((b) => b.own);
   const items: Extract<InvestigationCard, { kind: "actions" }>["items"] = [];
@@ -276,22 +273,6 @@ async function actionCandidates(ctx: ToolContext) {
       effort: "Small",
       confidence: "Moderate — sample is limited",
       evidenceIds: [ev.id],
-    });
-  }
-  const active = existing.filter((e) => !["completed", "cancelled"].includes(e.status));
-  if (active.length) {
-    const expEv = evidenceFrom(
-      active[0],
-      `${active[0].title} is ${active[0].status}. Criteria: ${active[0].body.criteria}.`,
-    );
-    evidence.push(expEv);
-    items.push({
-      id: "act-experiment",
-      title: `Review active experiment: ${active[0].title}`,
-      rationale: `This experiment is ${active[0].status}. Confirm measurement criteria before drawing conclusions.`,
-      effort: "Small",
-      confidence: "High — recorded in the experiment log",
-      evidenceIds: [expEv.id],
     });
   }
   if (!items.length) {
@@ -543,7 +524,7 @@ export const tools: Record<ToolName, Spec> = {
     },
   ),
   recall_business_experience: spec(
-    "Recall relevant confirmed business context, constraints, past decisions and experiment outcomes from project memory.",
+    "Recall relevant confirmed business context, constraints, past decisions and feedback from project memory.",
     z.strictObject({ query: z.string().trim().min(3).max(600) }),
     async (ctx, input) => {
       const result = await ctx.recall(input.query);
@@ -559,41 +540,8 @@ export const tools: Record<ToolName, Spec> = {
       };
     },
   ),
-  find_previous_experiments: spec(
-    "List previous experiments, their status, measurement criteria and recorded outcomes.",
-    z.strictObject({}),
-    async (ctx) => {
-      const experiments = await ctx.s.list<Experiment>("experiment", 20);
-      const summary = experiments.length
-        ? `Experiment history (${experiments.length}): ` + experiments.slice(0, 8).map((e) => `${e.title} — ${e.status}${e.body.outcome ? `, ${e.body.outcome.classification}${e.body.outcome.simulated ? " (simulated)" : ""}` : ""}`).join("; ") + "."
-        : "No previous experiments are recorded for this workspace.";
-      return {
-        summary,
-        data: { experiments: experiments.map((e) => ({ id: e.id, title: e.title, status: e.status, body: e.body, observed_at: e.observed_at })) },
-        evidence: experiments.slice(0, 5).map((e) => evidenceFrom(e, `${e.title} (${e.status})${e.body.outcome ? `: ${e.body.outcome.classification}. ${e.body.outcome.observed}` : ""}`)),
-        cards: [
-          {
-            id: "card-experiments",
-            kind: "findings",
-            title: "Previous experiments",
-            evidenceIds: experiments.slice(0, 5).map((e) => e.id),
-            items: experiments.length
-              ? experiments.slice(0, 5).map((e) => ({
-                  title: `${e.title} · ${e.status}`,
-                  detail: e.body.outcome
-                    ? `${e.body.outcome.classification}: ${e.body.outcome.observed} Confounders: ${e.body.outcome.confounders}`
-                    : `Hypothesis: ${e.body.hypothesis} Criteria: ${e.body.criteria} (${e.body.days} days)`,
-                  severity: e.body.outcome?.classification === "unsuccessful" ? "medium" : "low",
-                  evidenceIds: [e.id],
-                }))
-              : [{ title: "No experiments recorded", detail: "There is no experiment history to compare against.", severity: "low", evidenceIds: [] }],
-          },
-        ],
-      };
-    },
-  ),
   generate_action_plan: spec(
-    "Build a ranked, evidence-backed action plan from current visibility, audit, citation and experiment data.",
+    "Build a ranked, evidence-backed action plan from current visibility, audit and citation data.",
     z.strictObject({}),
     async (ctx) => {
       const plan = await actionCandidates(ctx);
@@ -610,76 +558,6 @@ export const tools: Record<ToolName, Spec> = {
             title: "Recommended actions",
             evidenceIds,
             items: plan.items,
-          },
-        ],
-      };
-    },
-  ),
-  propose_experiment: spec(
-    "Propose a measurable experiment with baseline, change, direction, criteria and window. Requires human approval before it enters the experiment log.",
-    proposal,
-    async (ctx, input) => {
-      const p = proposal.parse(input);
-      const approval = ctx.approval(
-        "propose_experiment",
-        `Approve experiment: ${p.title}`,
-        `${p.change} on ${p.targetPage}. Measure ${p.direction} against "${p.baseline}" using criteria: ${p.criteria} (${p.days} days).`,
-        { experiment: p },
-      );
-      const summary = `Prepared an approval request for the experiment "${p.title}": ${p.hypothesis} Change ${p.change} on ${p.targetPage}; baseline ${p.baseline}; direction ${p.direction}; criteria ${p.criteria}; ${p.days} days.`;
-      return {
-        summary,
-        data: { proposal: p, approvalId: approval.id },
-        cards: [
-          {
-            id: "card-approval-" + approval.id,
-            kind: "approval",
-            title: approval.title,
-            evidenceIds: [],
-            approvalId: approval.id,
-            action: approval.action,
-            description: approval.description,
-            status: approval.status,
-          },
-          {
-            id: "card-experiment-proposal",
-            kind: "experiment",
-            title: p.title,
-            evidenceIds: [],
-            experimentId: null,
-            body: p,
-            status: "proposed",
-            note: "Approval is required before this experiment can be tracked.",
-          },
-        ],
-      };
-    },
-  ),
-  evaluate_experiment: spec(
-    "Check an experiment's status, criteria and recorded outcome.",
-    z.strictObject({ experimentId: z.uuid() }),
-    async (ctx, input) => {
-      const e = await ctx.s.get<Experiment>("experiment", input.experimentId);
-      const outcome = e.body.outcome;
-      const summary = `Experiment "${e.title}" is ${e.status}. ${outcome ? `Outcome: ${outcome.classification}${outcome.simulated ? " (simulated)" : ""}. ${outcome.observed} Confounders: ${outcome.confounders}` : `Criteria not yet recorded: ${e.body.criteria}. Evaluation window ${e.body.days} days.`}`;
-      return {
-        summary,
-        data: { id: e.id, status: e.status, body: e.body },
-        evidence: [evidenceFrom(e, summary)],
-        cards: [
-          {
-            id: "card-experiment-evaluation",
-            kind: "findings",
-            title: `Experiment: ${e.title}`,
-            evidenceIds: [e.id],
-            items: [
-              {
-                title: outcome ? `${outcome.classification}${outcome.simulated ? " (simulated)" : ""}` : `Status: ${e.status}`,
-                detail: outcome ? `${outcome.observed} Confounders: ${outcome.confounders}. Before/after results do not establish causality.` : `Baseline: ${e.body.baseline}. Criteria: ${e.body.criteria}.`,
-                severity: outcome?.classification === "unsuccessful" ? "medium" : "low",
-                evidenceIds: [e.id],
-              },
-            ],
           },
         ],
       };

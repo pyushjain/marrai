@@ -22,16 +22,6 @@ after(async () => {
   await pool.end();
 });
 
-const proposalInput = {
-  title: "Comparison page",
-  hypothesis: "A sourced comparison page may earn citations.",
-  targetPage: "/compare",
-  change: "Add an evidence-backed comparison table",
-  baseline: "No first-party citations",
-  direction: "More first-party citations",
-  criteria: "First-party citations increase across tracked prompts",
-  days: 14,
-};
 function fakeProvider(steps: { tool: string; input: Record<string, unknown> }[]) {
   const provider: InvestigationProvider & {
     planInput?: InvestigationPlanInput;
@@ -179,7 +169,7 @@ test(
         { tool: "get_site_audit", input: {} },
         { tool: "recall_business_experience", input: { query: "constraints" } },
         { tool: "audit_competitor", input: { domain: "beta.test" } },
-        { tool: "propose_experiment", input: proposalInput },
+        { tool: "record_user_feedback", input: { feedback: "Prioritize the comparison page." } },
       ]);
       const result = await investigateTask(s, "How is our AI visibility and what should we fix?", ai, async () => [memory]);
       assert.equal(result.title, "Investigate project evidence");
@@ -198,10 +188,10 @@ test(
       assert.ok(result.evidence.some((e) => e.id === scan.id), "audit evidence is retained");
     const kinds = result.cards.map((c) => c.kind);
     assert.ok(result.cards.some((c) => c.kind === "metrics" && c.period?.from && c.period.to));
-      for (const kind of ["summary", "findings", "brief", "metrics", "trend", "comparison", "breakdown", "actions", "approval", "experiment"])
+      for (const kind of ["summary", "findings", "brief", "metrics", "trend", "comparison", "breakdown", "actions", "approval"])
         assert.ok(kinds.includes(kind as never), `missing ${kind} card`);
       assert.equal(result.approvals.length, 2);
-      assert.deepEqual(result.approvals.map((a) => a.action).sort(), ["audit_competitor", "propose_experiment"]);
+      assert.deepEqual(result.approvals.map((a) => a.action).sort(), ["audit_competitor", "record_user_feedback"]);
       assert.ok(result.events.some((e) => e.kind === "approval"));
       assert.ok(result.events.some((e) => e.kind === "completed"));
       const evidenceIds = new Set(result.evidence.map((e) => e.id));
@@ -334,7 +324,7 @@ test(
         method: "POST",
         url: root + "/investigations",
         headers,
-        payload: { task: "Show my AI visibility and propose an experiment" },
+        payload: { task: "Show my AI visibility and record my feedback: prioritize the comparison page." },
       });
       assert.equal(queued.statusCode, 200);
       const invId = queued.json().id as string;
@@ -352,7 +342,7 @@ test(
       const ai = fakeProvider([
         { tool: "get_brand_visibility", input: { days: 30 } },
         { tool: "audit_competitor", input: { domain: "beta.test" } },
-        { tool: "propose_experiment", input: proposalInput },
+        { tool: "record_user_feedback", input: { feedback: "Prioritize the comparison page." } },
       ]);
       await processJobs(ai, async () => []);
       const row = (await app.inject({ url: `${root}/investigations/${invId}`, headers })).json() as Entry<InvestigationResult>;
@@ -376,12 +366,12 @@ test(
         (await app.inject({ method: "PATCH", url: `${root}/investigations/${invId}`, headers, payload: {} })).statusCode,
         400,
       );
-      const experimentApproval = row.body.approvals.find((a) => a.action === "propose_experiment")!;
+      const feedbackApproval = row.body.approvals.find((a) => a.action === "record_user_feedback")!;
       const auditApproval = row.body.approvals.find((a) => a.action === "audit_competitor")!;
       assert.equal(
         (await app.inject({
           method: "POST",
-          url: `${otherRoot}/investigations/${invId}/approvals/${experimentApproval.id}`,
+          url: `${otherRoot}/investigations/${invId}/approvals/${feedbackApproval.id}`,
           headers,
           payload: { decision: "approved" },
         })).statusCode,
@@ -389,36 +379,36 @@ test(
       );
       const approved = await app.inject({
         method: "POST",
-        url: `${root}/investigations/${invId}/approvals/${experimentApproval.id}`,
+        url: `${root}/investigations/${invId}/approvals/${feedbackApproval.id}`,
         headers,
-        payload: { decision: "approved", reason: "Accept the proposed test." },
+        payload: { decision: "approved", reason: "Save the feedback." },
       });
       assert.equal(approved.statusCode, 200);
       const decided = approved.json() as Entry<InvestigationResult>;
-      const approval = decided.body.approvals.find((a) => a.id === experimentApproval.id)!;
+      const approval = decided.body.approvals.find((a) => a.id === feedbackApproval.id)!;
       assert.equal(approval.status, "approved");
       assert.ok(approval.resultId);
-      assert.equal(decided.body.cards.find((c) => c.kind === "approval" && c.approvalId === experimentApproval.id)?.kind, "approval");
+      assert.equal(decided.body.cards.find((c) => c.kind === "approval" && c.approvalId === feedbackApproval.id)?.kind, "approval");
       const replay = await app.inject({
         method: "POST",
-        url: `${root}/investigations/${invId}/approvals/${experimentApproval.id}`,
+        url: `${root}/investigations/${invId}/approvals/${feedbackApproval.id}`,
         headers,
         payload: { decision: "approved" },
       });
       assert.equal(replay.statusCode, 200);
-      assert.equal(replay.json().body.approvals.find((a: { id: string }) => a.id === experimentApproval.id).resultId, approval.resultId);
+      assert.equal(replay.json().body.approvals.find((a: { id: string }) => a.id === feedbackApproval.id).resultId, approval.resultId);
       assert.equal(
         (await app.inject({
           method: "POST",
-          url: `${root}/investigations/${invId}/approvals/${experimentApproval.id}`,
+          url: `${root}/investigations/${invId}/approvals/${feedbackApproval.id}`,
           headers,
           payload: { decision: "rejected" },
         })).statusCode,
         409,
       );
-      const experiments = await orgStore.list("experiment");
-      assert.equal(experiments.filter((e) => e.id === approval.resultId).length, 1);
-      assert.equal(experiments.find((e) => e.id === approval.resultId)!.status, "approved");
+      const saved = (await orgStore.list("feedback")).filter((e) => e.id === approval.resultId);
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].body.feedback, "Prioritize the comparison page.");
       const rejected = await app.inject({
         method: "POST",
         url: `${root}/investigations/${invId}/approvals/${auditApproval.id}`,
@@ -482,7 +472,7 @@ test(
         })).statusCode,
         404,
       );
-      assert.equal((await orgStore.list("feedback")).length, 1);
+      assert.deepEqual(new Set((await orgStore.list("feedback")).map((e) => e.id)), new Set([approval.resultId, feedback.json().id]));
     } finally {
       await app.close();
       await database().query("delete from marrai.projects where org_id=any($1::text[])", [[org, other]]);

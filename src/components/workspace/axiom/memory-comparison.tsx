@@ -63,7 +63,7 @@ export function MemoryComparison({
 }) {
   const [task, setTask] = useState(
     initialTask ||
-      "Which experiment should we prioritize next within our budget?",
+      "Which action should we prioritize next within our budget?",
   );
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);

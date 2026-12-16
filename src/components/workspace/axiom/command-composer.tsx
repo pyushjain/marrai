@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   ChartNoAxesCombined,
   Crosshair,
-  FlaskConical,
   Globe,
   Link2,
   LoaderCircle,
@@ -104,7 +103,6 @@ const objectives = {
   "suggestion-competitors": [Crosshair, "See where competitors outperform us"],
   "suggestion-audit": [Globe, "Prioritize website improvements"],
   "suggestion-citations": [Link2, "Find missed citation opportunities"],
-  "suggestion-experiment": [FlaskConical, "Decide what to test next"],
 } as const;
 
 export function Objectives({

@@ -75,10 +75,6 @@ export function RecordPreview({
         .filter((v): v is string => typeof v === "string" && !!v),
     ),
   ];
-  const outcome =
-    typeof body.outcome === "object" && body.outcome
-      ? (body.outcome as Record<string, unknown>)
-      : undefined;
   const citations = (
     Array.isArray(body.citations) ? body.citations : []
   ).flatMap((v) => (typeof v?.url === "string" ? [v.url as string] : []));
@@ -113,20 +109,6 @@ export function RecordPreview({
           <strong>Previous decision:</strong> {humanize(body.decision)}
         </p>
       )}
-      {outcome && typeof outcome.observed === "string" && (
-        <div className="ax-annotation">
-          <h4>
-            {outcome.simulated ? "Simulated outcome" : "Recorded outcome"}
-            {typeof outcome.classification === "string"
-              ? ` · ${humanize(outcome.classification)}`
-              : ""}
-          </h4>
-          <p>{outcome.observed}</p>
-          {typeof outcome.confounders === "string" && (
-            <p className="ax-muted">Confounders: {outcome.confounders}</p>
-          )}
-        </div>
-      )}
       {citations.length > 0 && (
         <div className="ax-memory-links">
           <h4>Captured citations</h4>
@@ -143,10 +125,7 @@ export function RecordPreview({
           variant="outline"
           onClick={() => follow(body.resultId as string)}
         >
-          Open linked{" "}
-          {body.action === "propose_experiment"
-            ? "experiment and outcome"
-            : "result"}{" "}
+          Open linked result
           <ArrowUpRight />
         </Button>
       )}

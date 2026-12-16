@@ -4,7 +4,7 @@
 
 ## Protocol
 
-`apps/api/src/evaluation/benchmark.ts` defines ten fixed tasks: failed strategy, promising experiment, current constraint, rejected redesign, inconclusive result, conflicting budgets, competitor update, specific source citation, unsupported podcast claim and a newly completed experiment. Complete a new demo experiment before scoring the last task.
+`apps/api/src/evaluation/benchmark.ts` defines ten fixed tasks: failed strategy, promising content change, current constraint, rejected redesign, inconclusive observation, conflicting budgets, competitor update, specific source citation, unsupported podcast claim and recent feedback. Save feedback in the demo before scoring the last task.
 
 Each pair loads one bounded snapshot of audit/competitor audit, keyword and AI observations. It sends identical task, domain, current records, system instructions, reasoning adapter/deployment, schema, token and timeout limits to two fresh model invocations. No shared conversation, model tools, previous recommendations, feedback, historical profiles or experimental outcomes enter the disabled arm. The sole additional context in the enabled arm is verified Hindsight recall. Expected source IDs are queried **after** both answers. Both saved outputs include their complete evidence manifest, provenance, latency and provider token counts if available. Memory latency includes provisioning and recall.
 
@@ -25,4 +25,4 @@ For human review, conceal arm labels and score each output 0–2: **0** repeats 
 
 ## Local evidence (not a live benchmark)
 
-The 17-test run with disposable PostgreSQL passed. It covered scoped REST bootstrap/import/job results, a cross-project record denial, duplicate seed and memory-event handling, experiment transitions and a fresh session after outcome delivery with **test-only** memory/reasoning providers. A wire test drove the real Hindsight SDK against a local HTTP double through bank provisioning, retain, recall and reflect. Signed-token verification used a local ephemeral RSA key. One Playwright smoke test passed for marketing and signed-out workspace access. No paid provider was contacted by these tests.
+The local tests cover scoped REST bootstrap/import/job results, cross-project record denial, duplicate seed and memory-event handling, and fresh-session recall with **test-only** memory/reasoning providers. The wire test drives the Hindsight SDK against a local HTTP double through bank provisioning, retain, recall and reflect. Signed-token verification uses a local ephemeral RSA key. These tests do not contact a paid provider.

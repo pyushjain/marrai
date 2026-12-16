@@ -201,7 +201,7 @@ function Wizard({
   const hints = [
     "Add your name and choose the role that best describes your work.",
     join
-      ? "We found your team through your verified work email. You’ll share their prompts, experiments and memory."
+      ? "We found your team through your verified work email. You’ll share their prompts and memory."
       : "Your agents will use this information to track your brand in AI answers.",
     "Give Axiom a starting point. You can update it in Settings.",
   ];
@@ -608,12 +608,12 @@ function WorkspacePreview({
             </div>
             <p className="-mt-3 text-[14px] leading-relaxed text-zinc-600">
               {join
-                ? "Continue with your team’s existing search history and experiments."
+                ? "Continue with your team’s existing search history."
                 : step === 2
-                  ? `I’ll use “${goal}” to guide your next experiment.`
+                  ? `I’ll use “${goal}” to guide your next recommendation.`
                   : step === 1 && competitors.some(Boolean)
                     ? `I’ll compare ${brand || "your brand"} with ${competitors.filter(Boolean).join(", ").slice(0, 75)} in AI answers.`
-                    : "I’ll remember what your team has tried and use those results to plan your next experiment."}
+                    : "I’ll remember what your team has tried and use those results to plan your next recommendation."}
             </p>
           </div>
         </div>

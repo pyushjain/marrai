@@ -4,14 +4,9 @@ import {
   ArrowUpRight,
   Check,
   Crosshair,
-  FlaskConical,
   X,
 } from "lucide-react";
-import {
-  proposal,
-  type InvestigationApproval,
-  type InvestigationResult,
-} from "@marrai/contracts";
+import type { InvestigationApproval, InvestigationResult } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { EvidenceRefs } from "../evidence-refs";
 import { dateLabel, humanize, type Card, type Inspect } from "../model";
@@ -149,19 +144,14 @@ export function ActionsCard({
   card,
   result,
   inspect,
-  showApproval,
 }: {
   card: Card<"actions">;
   result: InvestigationResult;
   inspect: Inspect;
-  showApproval: (id: string) => void;
 }) {
   return (
     <ol className="ax-ranked ax-actions">
       {card.items.map((item, i) => {
-        const experiment = item.experiment;
-        const approval =
-          experiment && experimentApproval(result.approvals, experiment);
         return (
           <li key={item.id}>
             <span className="ax-rank" aria-hidden="true">
@@ -180,23 +170,6 @@ export function ActionsCard({
                   <dd>{item.confidence}</dd>
                 </div>
               </dl>
-              {experiment && (
-                <details>
-                  <summary>Proposed experiment · {experiment.title}</summary>
-                  <p>{experiment.hypothesis}</p>
-                  <PlanFields plan={experiment} />
-                  {approval && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => showApproval(approval.id)}
-                    >
-                      {humanize(approval.status)} · View decision{" "}
-                      <ArrowUpRight />
-                    </Button>
-                  )}
-                </details>
-              )}
               <EvidenceRefs
                 ids={item.evidenceIds}
                 result={result}
@@ -235,101 +208,6 @@ export function BriefCard({ card }: { card: Card<"brief"> }) {
   );
 }
 
-type Plan = Card<"experiment">["body"];
-function experimentApproval(approvals: InvestigationApproval[], plan: Plan) {
-  return approvals.find((a) => {
-    if (a.action !== "propose_experiment") return false;
-    const candidate = proposal.safeParse(a.payload.experiment);
-    return (
-      candidate.success &&
-      (Object.keys(plan) as (keyof Plan)[]).every(
-        (key) => candidate.data[key] === plan[key],
-      )
-    );
-  });
-}
-function PlanFields({ plan }: { plan: Plan }) {
-  return (
-    <dl className="ax-fields">
-      <div>
-        <dt>Change</dt>
-        <dd>{plan.change}</dd>
-      </div>
-      <div>
-        <dt>Target page</dt>
-        <dd>{plan.targetPage}</dd>
-      </div>
-      <div>
-        <dt>Baseline</dt>
-        <dd>{plan.baseline}</dd>
-      </div>
-      <div>
-        <dt>Success criteria</dt>
-        <dd>{plan.criteria}</dd>
-      </div>
-      <div>
-        <dt>Desired direction</dt>
-        <dd>{plan.direction}</dd>
-      </div>
-      <div>
-        <dt>Measurement window</dt>
-        <dd>{plan.days} days</dd>
-      </div>
-    </dl>
-  );
-}
-
-export function ExperimentCard({
-  card,
-  result,
-  inspect,
-  showApproval,
-}: {
-  card: Card<"experiment">;
-  result: InvestigationResult;
-  inspect: Inspect;
-  showApproval: (id: string) => void;
-}) {
-  const approval = !card.experimentId
-    ? experimentApproval(result.approvals, card.body)
-    : undefined;
-  const recordId = approval?.resultId ?? card.experimentId;
-  return (
-    <>
-      <p className="ax-experiment-lead">
-        <FlaskConical size={17} />
-        {card.body.hypothesis}
-      </p>
-      <PlanFields plan={card.body} />
-      <p className="ax-note">
-        {approval
-          ? approval.status === "pending"
-            ? "Awaiting approval · " + card.note
-            : humanize(approval.status)
-          : `${humanize(card.status)} · ${card.note}`}
-      </p>
-      {approval?.status === "pending" && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => showApproval(approval.id)}
-        >
-          Review approval <ArrowRight />
-        </Button>
-      )}
-      {recordId && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => inspect(recordId, "evidence")}
-        >
-          View experiment record <ArrowUpRight />
-        </Button>
-      )}
-    </>
-  );
-}
-
 export function ApprovalCard({
   approval,
   decide,
@@ -359,12 +237,7 @@ export function ApprovalCard({
       setPending(false);
     }
   }
-  const label =
-    approval.action === "propose_experiment"
-      ? "Approve experiment"
-      : approval.action === "audit_competitor"
-        ? "Approve audit"
-        : "Approve feedback";
+  const label = approval.action === "audit_competitor" ? "Approve audit" : "Approve feedback";
   return (
     <div className="ax-approval">
       <span className="ax-status" data-status={approval.status}>
@@ -460,9 +333,7 @@ export function ApprovalCard({
           size="sm"
           onClick={() => inspect(approval.resultId!, "evidence")}
         >
-          View{" "}
-          {approval.action === "propose_experiment" ? "experiment" : "result"}{" "}
-          record <ArrowUpRight />
+          View result record <ArrowUpRight />
         </Button>
       )}
     </div>

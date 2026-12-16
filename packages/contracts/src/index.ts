@@ -15,7 +15,6 @@ export const origin = z.enum(["live", "imported", "synthetic"]);
 export const category = z.enum([
   "business_context",
   "constraint",
-  "experiment_outcome",
   "decision",
   "user_feedback",
   "competitor_event",
@@ -126,16 +125,6 @@ export interface Entry<B = Record<string, unknown>> {
   created_at: string;
 }
 const line = z.string().trim().min(1).max(1600);
-export const proposal = z.strictObject({
-  title: line,
-  hypothesis: line,
-  targetPage: line,
-  change: line,
-  baseline: line,
-  direction: line,
-  criteria: line,
-  days: z.number().int().min(1).max(180),
-});
 export const recommendation = z.strictObject({
   action: line,
   rationale: line,
@@ -146,7 +135,6 @@ export const recommendation = z.strictObject({
   uncertainty: line,
   alternatives: line,
   measurement: line,
-  experiment: proposal,
 });
 export type Recommendation = z.infer<typeof recommendation>;
 export interface MemoryUnit {
@@ -182,18 +170,6 @@ export interface StrategyResult {
   task: string;
   steps: string[];
 }
-export const outcome = z.strictObject({
-  classification: z.enum(["promising", "unsuccessful", "inconclusive"]),
-  observed: line,
-  confounders: line,
-  simulated: z.boolean(),
-});
-export type Experiment = z.infer<typeof proposal> & {
-  runId?: string;
-  evidenceIds?: string[];
-  startedAt?: string;
-  outcome?: z.infer<typeof outcome>;
-};
 export interface SyncEvent {
   id: string;
   source_id: string;
@@ -333,16 +309,12 @@ export const toolNames = [
   "get_site_audit",
   "audit_competitor",
   "recall_business_experience",
-  "find_previous_experiments",
   "generate_action_plan",
-  "propose_experiment",
-  "evaluate_experiment",
   "record_user_feedback",
 ] as const;
 export const toolName = z.enum(toolNames);
 export type ToolName = z.infer<typeof toolName>;
 export const approvalAction = z.enum([
-  "propose_experiment",
   "audit_competitor",
   "record_user_feedback",
 ]);
@@ -486,7 +458,6 @@ export const investigationCard = z.discriminatedUnion("kind", [
           effort: line,
           confidence: line,
           evidenceIds: z.array(z.string()).max(12),
-          experiment: proposal.optional(),
         }),
       )
       .max(10),
@@ -498,14 +469,6 @@ export const investigationCard = z.discriminatedUnion("kind", [
     angle: line,
     outline: z.array(line).max(12),
     notes: z.string().max(1200),
-  }),
-  z.strictObject({
-    ...cardBase,
-    kind: z.literal("experiment"),
-    experimentId: z.uuid().nullable(),
-    body: proposal,
-    status: z.string(),
-    note: z.string().max(400),
   }),
   z.strictObject({
     ...cardBase,
@@ -594,7 +557,6 @@ export interface Snapshot {
     onScore: Record<string, unknown>;
   }>[];
   project: Project;
-  experiments: Entry<Experiment>[];
   runs: Entry<StrategyResult>[];
   memory: MemoryView;
   reports: SignalReport[];

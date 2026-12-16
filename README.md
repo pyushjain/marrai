@@ -2,7 +2,7 @@
 
 **Search intelligence that learns with every decision.**
 
-SEO teams can usually see a drop in citations. It is harder to answer *“What did we already try, what happened, and which experiment is worth our next four hours?”* Marrai joins timestamped search evidence with a project-specific Hindsight memory bank. The strategist proposes a measurable change, a human approves it, and the observed outcome becomes retrievable evidence in a later session.
+SEO teams can usually see a drop in citations. It is harder to answer *“What did we already try, and what is worth our next four hours?”* Marrai joins timestamped search evidence with a project-specific Hindsight memory bank. Axiom recommends a next action and can use the team’s feedback in a later investigation.
 
 **HackwithHyderabad 4.0 · Marketing & Content · SEO & Citation Agent.** Start with the [judge walkthrough](docs/DEMO.md). Hindsight Cloud and GPT-5 Nano have been exercised against the configured services, and both Attio history jobs have confirmed cloud receipts. The live paired benchmark is pending. See [Axiom progress](PROGRESS.md) for the staged redesign.
 
@@ -20,7 +20,6 @@ With the frontend running, open [the read-only workspace preview](http://localho
 | Activity | Open the source record for a recent observation or decision. |
 | Settings | Review a draft from an audit or confirm a business profile. |
 | Competitors | Compare observed mentions, cited responses, citation gaps and public page audits for up to three competitors. |
-| Experiments | Propose from a recommendation, approve, start, evaluate, classify results and record confounders. |
 | Knowledge | Review business context and saved decisions, find past evidence, and summarize findings. |
 | Axiom | Start an evidence-backed investigation, give feedback, or compare two independently generated recommendations using one current-evidence snapshot. |
 | Integrations | Review Bright Data and crawl status and import your own Google Search Console CSV. |

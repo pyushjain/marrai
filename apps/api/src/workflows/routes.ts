@@ -5,13 +5,7 @@ import { z } from "zod";
 import type { Scope } from "../routes.ts";
 import { bank, memory } from "../providers/memory.ts";
 import { submit } from "../jobs.ts";
-import {
-  advance,
-  complete,
-  confirmProfile,
-  propose,
-  remember,
-} from "./learning.ts";
+import { confirmProfile, remember } from "./learning.ts";
 import { groundedRecall } from "./strategy.ts";
 import { ApiError } from "../errors.ts";
 const root = "/v1/projects/:org";
@@ -106,24 +100,6 @@ export function learningRoutes(app: FastifyInstance, scope: Scope) {
       return e;
     });
   });
-  app.get(root + "/experiments", async (r) =>
-    (await scope(r)).list("experiment"),
-  );
-  app.post(root + "/experiments", async (r) => propose(await scope(r), r.body));
-  app.patch(root + "/experiments/:id", async (r) =>
-    advance(
-      await scope(r),
-      rid(r),
-      z
-        .strictObject({
-          status: z.enum(["approved", "running", "evaluating", "cancelled"]),
-        })
-        .parse(r.body).status,
-    ),
-  );
-  app.post(root + "/experiments/:id/outcome", async (r) =>
-    complete(await scope(r), rid(r), r.body),
-  );
   app.get(root + "/memory", async (r) => {
     const s = await scope(r);
     return {

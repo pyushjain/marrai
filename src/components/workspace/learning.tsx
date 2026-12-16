@@ -2,7 +2,6 @@
 import { useState } from "react";
 import type {
   Entry,
-  Experiment,
   MemoryUnit,
   Project,
   Profile,
@@ -17,14 +16,12 @@ import {
   Check,
   ChevronRight,
   Columns2,
-  FlaskConical,
   History,
   Layers,
   Lightbulb,
   ListChecks,
   Radar,
 } from "lucide-react";
-import type { Navigate } from "./navigation";
 import { Button } from "@/components/ui/button";
 import { DashboardSelect } from "./select";
 import {
@@ -188,14 +185,6 @@ function Answer({
         ))}
       </dl>
       <details>
-        <summary className="text-xs">Proposed experiment · {rec.experiment.days} days</summary>
-        <div className="pt-3">
-          <p className="font-semibold">{rec.experiment.title}</p>
-          <p className="mt-1 text-[13px] text-[#52606a]">{rec.experiment.change}</p>
-          <p className="mt-1 text-[13px] text-[#52606a]">{rec.experiment.criteria}</p>
-        </div>
-      </details>
-      <details>
         <summary className="text-xs">
           Supporting records ({rec.evidenceIds.length})
         </summary>
@@ -243,7 +232,7 @@ export function Strategy({
   const [selectedId, setSelectedId] = useState("");
   const [task, setTask] = useState(
     initialTask ||
-      "Which experiment should we prioritize next within our budget?",
+      "Which action should we prioritize next within our budget?",
   );
   const [mode, setMode] = useState<"runs" | "pairs">("runs");
   const selected = runs.find((run) => run.id === selectedId) ?? runs[0];
@@ -276,7 +265,7 @@ export function Strategy({
               Ask Axiom
             </h3>
             <p>
-              Investigate visibility, evidence, and experiments across your
+              Investigate visibility, citations, and past decisions across your
               workspace. Every answer is grounded in captured sources and past
               decisions.
             </p>
@@ -684,14 +673,6 @@ export function Strategy({
                 <Answer result={selected.body} inspect={inspect} />
                 {!preview && (
                   <div className="space-y-4 border-t pt-4">
-                    <Button
-                      onClick={() =>
-                        act("/experiments", { runId: selected.id })
-                      }
-                    >
-                      <FlaskConical size={14} />
-                      Propose experiment
-                    </Button>
                     <form
                       className="grid items-center gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
                       onSubmit={(e) => {
@@ -763,216 +744,6 @@ export function JobState({ row }: { row: Entry<unknown> }) {
     </p>
   );
 }
-export function Experiments({
-  rows,
-  events,
-  act,
-  demo,
-  go,
-}: {
-  rows: Entry<Experiment>[];
-  events: SyncEvent[];
-  act: Act;
-  demo: boolean;
-  go: Navigate;
-}) {
-  const count = (statuses: string[]) =>
-    rows.filter((r) => statuses.includes(r.status)).length;
-  const active = count(["proposed", "approved", "running", "evaluating"]);
-  const advance = {
-    proposed: "approved",
-    approved: "running",
-    running: "evaluating",
-  } as Record<string, string>;
-  return (
-    <div className="analytics space-y-5">
-      <StatStrip
-        items={[
-          {
-            label: "Experiments",
-            value: rows.length,
-            hint: "Across this workspace",
-            icon: <FlaskConical size={14} />,
-          },
-          {
-            label: "Active",
-            value: active,
-            hint: "Proposed, running or evaluating",
-            icon: <History size={14} />,
-          },
-          {
-            label: "In evaluation",
-            value: count(["running", "evaluating"]),
-            hint: "Collecting measured evidence",
-            icon: <ListChecks size={14} />,
-          },
-          {
-            label: "Completed",
-            value: count(["completed"]),
-            hint: "Outcomes saved to Knowledge",
-            icon: <Check size={14} />,
-          },
-        ]}
-      />
-      {!rows.length ? (
-        <Card>
-          <EmptyState
-            icon={<FlaskConical size={20} />}
-            title="Plan your first experiment"
-            action={
-              <Button onClick={() => go("Axiom")}>
-                Open Axiom <ArrowRight />
-              </Button>
-            }
-          >
-            Run an Axiom investigation, review the evidence and propose a
-            measurable change.
-          </EmptyState>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {rows.map((r) => (
-            <Card key={r.id} id={r.id}>
-              <CardHead
-                title={r.title}
-                description={`${r.origin} · ${r.body.days} days · ${r.body.targetPage}`}
-                aside={<StatusPill status={r.status} />}
-              />
-              <div className="analytics-card-body">
-                {r.body.outcome && (
-                  <div className="analytics-callout analytics-callout-mint space-y-1.5">
-                    <strong className="text-[13px] capitalize text-emerald-800">
-                      {r.body.outcome.simulated ? "Simulated · " : ""}
-                      {r.body.outcome.classification}
-                    </strong>
-                    <p className="text-[13px]">{r.body.outcome.observed}</p>
-                    <p className={small}>
-                      Confounders · {r.body.outcome.confounders}
-                    </p>
-                    <button className="link" onClick={() => go("Knowledge")}>
-                      {events.find((e) => e.source_id === r.id)?.status ===
-                      "completed"
-                        ? "View saved outcome"
-                        : "View outcome in Knowledge"}{" "}
-                      <ArrowRight size={13} />
-                    </button>
-                  </div>
-                )}
-                <details open={!r.body.outcome}>
-                  <summary className="text-xs">Experiment plan</summary>
-                  <dl className="grid gap-4 pt-3 sm:grid-cols-2">
-                    {(
-                      [
-                        "hypothesis",
-                        "change",
-                        "baseline",
-                        "direction",
-                        "criteria",
-                        "startedAt",
-                      ] as const
-                    ).map(
-                      (k) =>
-                        r.body[k] && (
-                          <div key={k}>
-                            <dt className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-                              {k === "startedAt" ? "Started" : k}
-                            </dt>
-                            <dd className="mt-0.5 text-[13px] text-[#52606a]">
-                              {r.body[k]}
-                            </dd>
-                          </div>
-                        ),
-                    )}
-                  </dl>
-                  <p className={`${small} pt-3`}>Record · {r.id}</p>
-                </details>
-                {r.status === "evaluating" && (
-                  <form
-                    className="space-y-2 border-t pt-4"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      act(`/experiments/${r.id}/outcome`, {
-                        ...Object.fromEntries(new FormData(e.currentTarget)),
-                        simulated: demo,
-                      });
-                    }}
-                  >
-                    <p className="text-[12.5px] font-medium">
-                      Record the outcome
-                    </p>
-                    <DashboardSelect
-                      label="Outcome"
-                      name="classification"
-                      className="w-full sm:w-52"
-                      defaultValue="promising"
-                      options={[
-                        { value: "promising", label: "Promising" },
-                        { value: "unsuccessful", label: "Unsuccessful" },
-                        { value: "inconclusive", label: "Inconclusive" },
-                      ]}
-                    />
-                    <input
-                      required
-                      name="observed"
-                      className={input}
-                      aria-label="Observed results"
-                      placeholder="Results compared to predeclared criteria"
-                    />
-                    <input
-                      required
-                      name="confounders"
-                      className={input}
-                      aria-label="Confounding factors"
-                      placeholder="Possible confounding factors"
-                    />
-                    <Button>
-                      Record {demo ? "simulated" : "observed"} outcome
-                    </Button>
-                  </form>
-                )}
-              </div>
-              {(advance[r.status] || !["cancelled", "completed"].includes(r.status)) && (
-                <div className="analytics-card-footer flex flex-wrap items-center gap-2">
-                  {advance[r.status] && (
-                    <Button
-                      onClick={() =>
-                        act(
-                          `/experiments/${r.id}`,
-                          { status: advance[r.status] },
-                          "PATCH",
-                        )
-                      }
-                    >
-                      {r.status === "proposed"
-                        ? "Approve"
-                        : r.status === "approved"
-                          ? "Start experiment"
-                          : "Begin evaluation"}
-                    </Button>
-                  )}
-                  {!["cancelled", "completed"].includes(r.status) && (
-                    <Button
-                      variant="ghost"
-                      onClick={() =>
-                        act(
-                          `/experiments/${r.id}`,
-                          { status: "cancelled" },
-                          "PATCH",
-                        )
-                      }
-                    >
-                      Cancel experiment
-                    </Button>
-                  )}
-                </div>
-              )}
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 export interface MemoryView {
   bank: string;
   events: SyncEvent[];
@@ -990,7 +761,7 @@ export function Knowledge({
   profile: Partial<Profile>;
 }) {
   const [task, set] = useState(
-    "What constraints and experiment outcomes should inform the next decision?",
+    "What constraints and past decisions should inform the next decision?",
   );
   const saved = data.events.filter((e) => e.status === "completed");
   const pending = data.events.filter((e) => e.status !== "completed");
@@ -1079,7 +850,7 @@ export function Knowledge({
               value={task}
               maxLength={1000}
               onChange={(e) => set(e.target.value)}
-              placeholder="What constraints and experiment outcomes should inform the next decision?"
+              placeholder="What constraints and past decisions should inform the next decision?"
             />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1116,7 +887,7 @@ export function Knowledge({
       <Card>
         <CardHead
           title="Saved observations and decisions"
-          description="Confirmed context and experiment outcomes"
+          description="Confirmed context and feedback"
           aside={<span className="analytics-count">{saved.length} saved</span>}
         />
         {saved.length ? (
@@ -1137,7 +908,7 @@ export function Knowledge({
           </ul>
         ) : (
           <EmptyState icon={<Lightbulb size={20} />} title="No memory yet">
-            Confirm business context or record an experiment outcome to build
+            Confirm business context or give feedback on a recommendation to build
             your history.
           </EmptyState>
         )}

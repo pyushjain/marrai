@@ -10,7 +10,6 @@ import {
   ActionsCard,
   ApprovalCard,
   BriefCard,
-  ExperimentCard,
   FindingsCard,
   SummaryCard,
   type Decide,
@@ -22,7 +21,6 @@ export interface CardContext {
   domain: string;
   inspect: Inspect;
   focus: (id: string) => void;
-  showApproval: (id: string) => void;
   decide?: Decide;
   focused?: boolean;
 }
@@ -34,7 +32,7 @@ function Body({
   card: InvestigationCard;
   context: CardContext;
 }) {
-  const { result, focused, domain, inspect, decide, showApproval } = context;
+  const { result, focused, domain, inspect, decide } = context;
   switch (card.kind) {
     case "summary":
       return <SummaryCard card={card} {...context} />;
@@ -89,20 +87,10 @@ function Body({
           card={card}
           result={result}
           inspect={inspect}
-          showApproval={showApproval}
         />
       );
     case "brief":
       return <BriefCard card={card} />;
-    case "experiment":
-      return (
-        <ExperimentCard
-          card={card}
-          result={result}
-          inspect={inspect}
-          showApproval={showApproval}
-        />
-      );
     case "approval":
       return (
         <ApprovalCard

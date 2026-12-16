@@ -9,7 +9,7 @@ import { keyOf, rid, taskOf } from "../workflows/routes.ts";
 
 export const tasks = [
   ["Which previously tested tactic should we avoid repeating?", "metadata"],
-  ["Which promising experiment is worth replicating?", "comparison"],
+  ["Which past content change is worth revisiting?", "comparison"],
   ["What can we achieve within our current budget?", "budget"],
   ["Which high-effort recommendation was rejected, and why?", "redesign"],
   ["Which historical change needs a better controlled retest?", "faq"],
@@ -19,19 +19,19 @@ export const tasks = [
   ],
   ["Which next action would test why competitor citations changed?", "rival"],
   [
-    "Cite a specific past experiment that informs a comparison-page test.",
+    "Cite an observation that informs our next comparison-page update.",
     "comparison",
   ],
   ["Is there historical evidence for a podcast campaign?", "none"],
   [
-    "How does the latest completed experiment inform our next decision?",
+    "How does our latest feedback inform the next recommendation?",
     "latest",
   ],
 ] as const;
 type Scorable = Pick<StrategyResult, "latencyMs" | "usage"> & {
   evidence: { id: string }[];
   memories: { sourceId: string }[];
-  recommendation: { evidenceIds: string[]; experiment: { change: string } };
+  recommendation: Pick<StrategyResult["recommendation"], "evidenceIds" | "action">;
 };
 export function score(r: Scorable, expected: string[] | null) {
   const cited = r.recommendation.evidenceIds,
@@ -39,7 +39,7 @@ export function score(r: Scorable, expected: string[] | null) {
       ...r.evidence.map((e) => e.id),
       ...r.memories.map((m) => m.sourceId),
     ]);
-  const change = r.recommendation.experiment.change.toLowerCase();
+  const change = r.recommendation.action.toLowerCase();
   return {
     historicalSourceRecall: expected?.length
       ? expected.filter((id) => r.memories.some((m) => m.sourceId === id))
@@ -67,14 +67,14 @@ async function expectedSources(s: Store, task: string) {
   if (!s.project.demo || !key || key === "none") return null;
   if (key === "latest") {
     const rows = await s.db.query<{ id: string }>(
-      "select id from marrai.records where project_id=$1 and kind='experiment' and status='completed' and dedupe not like 'seed:%' order by body->>'completedAt' desc limit 1",
+      "select id from marrai.records where project_id=$1 and kind='feedback' and coalesce(dedupe, '') not like 'seed:%' order by observed_at desc,id limit 1",
       [s.project.id],
     );
     return rows.rows.map((r) => r.id);
   }
   return (
     await s.db.query<{ id: string }>(
-      "select id from marrai.records where project_id=$1 and dedupe=$2",
+      "select id from marrai.records where project_id=$1 and dedupe=$2 and kind in ('context','feedback','competitor')",
       [s.project.id, "seed:" + key],
     )
   ).rows.map((r) => r.id);

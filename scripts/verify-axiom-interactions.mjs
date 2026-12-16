@@ -17,13 +17,13 @@ export async function verifyAxiomInteractions(
   );
   assert.ok(seed);
   const sample = structuredClone(seed);
-  const approvals = ["propose_experiment", "audit_competitor"].map(
+  const approvals = ["record_user_feedback", "audit_competitor"].map(
     (action) => ({
       id: randomUUID(),
       action,
       title:
-        action === "propose_experiment"
-          ? "Review the comparison experiment"
+        action === "record_user_feedback"
+          ? "Review the feedback"
           : "Review a competitor audit",
       description: "Browser interaction fixture",
       status: "pending",
@@ -167,7 +167,7 @@ export async function verifyAxiomInteractions(
       .poll(() => mutations.some((p) => typeof p.saved === "boolean"))
       .toBe(true);
     await page.getByRole("button", { name: "2 awaiting approval" }).click();
-    await inspector.getByRole("button", { name: "Approve experiment" }).click();
+    await inspector.getByRole("button", { name: "Approve feedback" }).click();
     await expect(
       inspector.getByText("Approved", { exact: true }),
     ).toBeVisible();

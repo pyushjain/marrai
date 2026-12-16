@@ -23,7 +23,7 @@ async function verifyStandalone() {
     sourceId,
     text: "Synthetic Cedar Kite trial: a metadata-only rewrite produced no measurable citation change. A comparison guide was the next proposed test, and its outcome is still unknown.",
     origin: "synthetic",
-    category: "experiment_outcome",
+    category: "learned_insight",
     at: "2026-01-01T00:00:00Z",
   });
   const units = (await memory.recall(project, task)).filter(
@@ -46,7 +46,7 @@ async function verifyDemo() {
   const s = await demoStore();
   const row = (
     await s.db.query(
-      `select j.payload from marrai.jobs j join marrai.records r on (r.project_id,r.id)=(j.project_id,j.source_id) where j.project_id=$1 and j.kind='retain' and r.dedupe='seed:metadata'`,
+       `select j.payload from marrai.jobs j join marrai.records r on (r.project_id,r.id)=(j.project_id,j.source_id) where j.project_id=$1 and j.kind='retain' and r.kind='context' and r.dedupe='seed:metadata'`,
       [s.project.id],
     )
   ).rows[0];

@@ -39,7 +39,7 @@ export function demoInvestigation({
   const recommendation = example.recommendation;
   const title = "RelayNest visibility and citation opportunities";
   const text = `RelayNest appears in ${summary.mentionedAnswers} of ${summary.completed} sample answers (${percent(summary.visibility.value)} visibility). ${summary.citedAnswers} of ${summary.citationSamples} answers with citation coverage cite RelayNest’s own site. The next test: retest a sourced comparison table and track whether citations improve.`;
-  const approvalId = "preview-experiment-review";
+  const approvalId = "preview-audit-review";
   const at = "2026-12-16T18:00:00.000Z";
   return {
     title,
@@ -61,10 +61,10 @@ export function demoInvestigation({
     approvals: [
       {
         id: approvalId,
-        action: "propose_experiment",
-        title: "Review the comparison table test",
-        description: recommendation.experiment.change,
-        payload: { experiment: recommendation.experiment },
+        action: "audit_competitor",
+        title: "Review a QueueFern site audit",
+        description: "Review QueueFern’s public site for citation opportunities.",
+        payload: { domain: "queuefern.example" },
         status: "pending",
         createdAt: at,
       },
@@ -168,7 +168,6 @@ export function demoInvestigation({
             rationale: recommendation.rationale,
             effort: recommendation.effort,
             confidence: recommendation.uncertainty,
-            experiment: recommendation.experiment,
             evidenceIds: recommendation.evidenceIds,
           },
         ],
@@ -189,23 +188,13 @@ export function demoInvestigation({
         note: "Answers can cite multiple domains.",
       },
       {
-        id: "card-experiment",
-        kind: "experiment",
-        title: recommendation.experiment.title,
-        experimentId: null,
-        body: recommendation.experiment,
-        status: "proposed",
-        note: "This fictional example shows a proposed experiment.",
-        evidenceIds: recommendation.evidenceIds,
-      },
-      {
         id: "card-approval",
         kind: "approval",
-        title: "Review the comparison table test",
-        action: "propose_experiment",
+        title: "Review a QueueFern site audit",
+        action: "audit_competitor",
         approvalId,
         status: "pending",
-        description: recommendation.experiment.change,
+        description: "Review QueueFern’s public site for citation opportunities.",
         evidenceIds: [],
       },
     ],

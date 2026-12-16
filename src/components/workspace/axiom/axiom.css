@@ -690,15 +690,6 @@ ol.ax-highlights {
   padding: 6px 0;
   border-bottom: 1px solid var(--border);
 }
-.ax-experiment-lead {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.ax-experiment-lead svg {
-  color: var(--ax-ink);
-  margin-top: 2px;
-}
 .ax-approval,
 .ax-reject {
   display: grid;

@@ -3,7 +3,6 @@ import {
   BrainCircuit,
   ChartNoAxesCombined,
   ChevronRight,
-  FlaskConical,
   Globe,
   LayoutGrid,
   Menu,
@@ -35,7 +34,6 @@ const groups = [
     "Intelligence",
     [
       ["Axiom", Radar],
-      ["Experiments", FlaskConical],
       ["Knowledge", BrainCircuit],
     ],
   ],
@@ -81,9 +79,6 @@ export function Sidebar({
   organization?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const active = s?.experiments.filter(
-    (r) => !["completed", "cancelled"].includes(r.status),
-  ).length;
   const nav = (
     <div className="flex h-full flex-col overflow-y-auto px-3.5 pb-4">
       <div className="flex h-[68px] shrink-0 items-center justify-between px-2">
@@ -144,11 +139,6 @@ export function Sidebar({
               >
                 <Icon size={17} />
                 {name}
-                {name === "Experiments" && !!active && (
-                  <span className="ml-auto rounded border px-1.5 text-xs">
-                    {active}
-                  </span>
-                )}
               </button>
             ))}
           </div>

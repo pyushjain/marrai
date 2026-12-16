@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
+  approvalAction,
   investigationLayout,
-  proposal,
   question,
   type Entry,
   type InvestigationApproval,
@@ -15,6 +15,7 @@ import type { Store } from "../db.ts";
 import { keyOf, rid } from "./routes.ts";
 import { hash, remember } from "./learning.ts";
 import { updateApprovalCard } from "./investigation.ts";
+import { investigationView } from "./investigation-view.ts";
 
 const root = "/v1/projects/:org";
 const approvalIdOf = (r: { params: unknown }) =>
@@ -79,10 +80,10 @@ export function investigationRoutes(app: FastifyInstance, scope: Scope) {
     return submit(s, "investigation", body.task, payload, keyOf(r));
   });
   app.get(root + "/investigations", async (r) =>
-    (await scope(r)).list("investigation", 50),
+    (await (await scope(r)).list("investigation", 50)).map(investigationView),
   );
   app.get(root + "/investigations/:id", async (r) =>
-    (await scope(r)).get("investigation", rid(r)),
+    investigationView(await (await scope(r)).get("investigation", rid(r))),
   );
   app.patch(root + "/investigations/:id", async (r) => {
     const s = await scope(r);
@@ -108,7 +109,7 @@ export function investigationRoutes(app: FastifyInstance, scope: Scope) {
         "update marrai.records set title=$3,body=$4 where project_id=$1 and id=$2 returning *",
         [row.project_id, id, patch.title ?? row.title, next],
       );
-      return updated.rows[0];
+      return investigationView(updated.rows[0]);
     });
   });
   app.post(root + "/investigations/:id/approvals/:approvalId", async (r) => {
@@ -125,10 +126,10 @@ export function investigationRoutes(app: FastifyInstance, scope: Scope) {
           "Finish the investigation before reviewing approvals.",
         );
       const approval = row.body.approvals.find((a) => a.id === approvalId);
-      if (!approval)
+      if (!approval || !approvalAction.safeParse(approval.action).success)
         throw new ApiError(404, "not_found", "Approval request not found.");
       if (approval.status !== "pending") {
-        if (approval.status === input.decision) return row;
+        if (approval.status === input.decision) return investigationView(row);
         throw new ApiError(
           409,
           "already_decided",
@@ -138,24 +139,7 @@ export function investigationRoutes(app: FastifyInstance, scope: Scope) {
       let resultId: string | undefined;
       let memory = "";
       if (input.decision === "approved") {
-        if (approval.action === "propose_experiment") {
-          const p = proposal.parse(
-            (approval.payload as { experiment?: unknown }).experiment,
-          );
-          const experiment = await tx.add({
-            kind: "experiment",
-            title: p.title,
-            status: "approved",
-            origin: row.origin,
-            key: `${row.id}:${approval.id}`,
-            body: {
-              ...p,
-              evidenceIds: row.body.evidence.map((e) => e.id).slice(0, 24),
-            },
-          });
-          resultId = experiment.id;
-          memory = `Approved experiment from investigation: ${p.title}. Hypothesis: ${p.hypothesis}. Change: ${p.change}. Criteria: ${p.criteria}. Window: ${p.days} days.`;
-        } else if (approval.action === "audit_competitor") {
+        if (approval.action === "audit_competitor") {
           const domain = z.string().parse(
             (approval.payload as { domain?: unknown }).domain,
           );
@@ -233,7 +217,7 @@ export function investigationRoutes(app: FastifyInstance, scope: Scope) {
       });
       if (memory)
         await remember(tx, decisionRecord, "decision", `${memory}${input.reason ? ` Reason: ${input.reason}.` : ""}`);
-      return updated;
+      return investigationView(updated);
     });
   });
   app.post(root + "/investigations/:id/feedback", async (r) => {

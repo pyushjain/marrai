@@ -70,7 +70,6 @@ export const cardNames: Record<InvestigationCard["kind"], string> = {
   comparison: "Competitive position",
   findings: "Findings",
   actions: "Action plan",
-  experiment: "Experiment",
   approval: "Decision",
   brief: "Content brief",
 };
@@ -81,7 +80,6 @@ const priority: InvestigationCard["kind"][] = [
   "comparison",
   "findings",
   "actions",
-  "experiment",
   "approval",
   "breakdown",
   "brief",

@@ -1,6 +1,6 @@
 # Judge walkthrough · RelayNest
 
-**Opening line:** “A citation decline is easy to spot. The harder decision is whether to repeat a metadata rewrite that already failed. Watch Marrai retrieve the actual outcome before it proposes the next experiment.”
+**Opening line:** “A citation decline is easy to spot. Should we spend another four hours rewriting titles? Watch how Marrai uses the team’s earlier observations to answer that question.”
 
 For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:3000/demo?tab=axiom). It uses fictional workspace observations, decisions and outcomes and makes no provider calls or sign-in requests. Use the authenticated seven-week project below for the live demonstration.
 
@@ -15,7 +15,7 @@ For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:30
    pnpm demo:seed-memory   # explicitly queue the seven historical experiences
    ```
 
-   Seeding requires the configured organization and reserved fictional domain. Only an empty matching project can be initialized as a demo. Its namespace is separate from all customer banks. Reload the workspace. **Synthetic demo** must be visible. Expect seven weekly panels, 35 responses, five prompts, three competitors, three historical experiments, a rejection, prior/current budget constraints, and a competitor event. No real company performance is represented.
+   Seeding requires the configured organization and reserved fictional domain. Only an empty matching project can be initialized as a demo. Its namespace is separate from all customer banks. Reload the workspace. **Synthetic demo** must be visible. Expect seven weekly panels, 35 responses, five prompts, three competitors, three content observations, a rejection, prior/current budget constraints, and a competitor event. No real company performance is represented.
 4. In **Knowledge**, confirm that the seeded observations appear under **Saved observations and decisions**. `pnpm hindsight:verify` exercises retain, recall and reflect with the actual provider and requires a real retrieved source ID.
 
 ## First 60 seconds
@@ -24,17 +24,15 @@ For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:30
 |---|---|---|
 | 0–10s | Overview → select the last date on the seven-week Synthetic panel → **Investigate** | Visibility declined in this fixed fictional prompt panel. This is an observation, not an explanation. |
 | 10–30s | Axiom → review the question with the two sample counts → **Compare memory off / on** | Identical current observations and model. The enabled arm retrieves past experience. Pre-run one real pair before judging if model latency is high. |
-| 30–45s | Open a source from Retrieved memories and check the supporting IDs | Find the metadata failure, promising comparison content or four-hour constraint. Compare against actual source records in Knowledge and Experiments. |
+| 30–45s | Open a source from Retrieved memories and check the supporting IDs | Find the metadata result, promising comparison content or four-hour constraint. Compare against the source records in Knowledge. |
 | 45–60s | Show the proposed change, uncertainty and success criteria | The recommendation is actionable and testable; the site is never changed automatically. |
 
 ## Close the learning loop
 
-1. Start a **fresh session** asking “Design a small comparison-content experiment informed by our previous trials.” Inspect the recommendation, current sources and retrieved history.
-2. **Propose experiment → Approve → Start experiment → Begin evaluation.** The hypothesis, baseline, criteria and observation window predate evaluation.
-3. Choose an outcome and enter a conspicuous **simulated** result, e.g. “In a simulated repeat panel, the comparison page was cited in two of five responses versus one of five at baseline.” Confounders: “Small sample; competitor guide changed during the same window.” Record as promising or inconclusive as appropriate. No causal claim.
-4. In **Knowledge**, confirm the outcome in **Saved observations and decisions**, then use **Find past evidence** with the experiment title and outcome. **Summarize findings** requests a synthesis. If the expected source is missing, show that status and try again later.
-5. Open the workspace in a fresh browser tab → **Axiom → Run investigation**. Ask “What does the newly completed comparison-page experiment suggest we test next?” Inspect whether the returned source matches the new experiment and how it informed the recommendation.
-6. `pnpm benchmark` runs all ten pairs and stores real answers and measurements. See [evaluation methodology](EVALUATION.md).
+1. In **Axiom**, ask “Which comparison-page update fits our current budget?” Inspect the recommendation and its sources.
+2. Give feedback on the recommendation with a concrete reason, such as “Prioritize the existing comparison page; we have four writer hours this week.”
+3. In **Knowledge**, check the ingestion status and use **Find past evidence** to look for that feedback. In a fresh Axiom investigation, ask how the team's feedback should affect the next action and inspect the cited source.
+4. `pnpm benchmark` runs all ten pairs and stores the answers and measurements. See [evaluation methodology](EVALUATION.md).
 
 ## Submission checklist · human verification required
 

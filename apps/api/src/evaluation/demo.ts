@@ -1,4 +1,4 @@
-import type { Category, Experiment, Visibility } from "@marrai/contracts";
+import type { Category, Visibility } from "@marrai/contracts";
 import { Store, openProject } from "../db.ts";
 import { config } from "../config.ts";
 import { remember } from "../workflows/learning.ts";
@@ -39,22 +39,22 @@ const history: [string, string, Category, string, number][] = [
   ],
   [
     "comparison",
-    "experiment",
-    "experiment_outcome",
+    "context",
+    "learned_insight",
     "Comparison content: adding a sourced buying table coincided with more cited responses (2/5 to 3/5); promising, not causal.",
     20,
   ],
   [
     "metadata",
-    "experiment",
-    "experiment_outcome",
+    "context",
+    "learned_insight",
     "Metadata-only title rewrites showed no increase in cited responses (3/5 before and after). Unsuccessful; avoid repeating as the primary visibility tactic.",
     29,
   ],
   [
     "faq",
-    "experiment",
-    "experiment_outcome",
+    "context",
+    "learned_insight",
     "FAQ expansion overlapped the comparison-content trial. The panel still cited the site in 3/5 responses. The effect of the FAQ itself is inconclusive.",
     34,
   ],
@@ -195,37 +195,10 @@ export async function seed(s: Store) {
       });
     }
     for (const [key, kind, category, text, day] of history) {
-      const body: Record<string, unknown> = { category, experience: text };
-      if (kind === "experiment") {
-        const type =
-          key === "comparison"
-            ? "promising"
-            : key === "metadata"
-              ? "unsuccessful"
-              : "inconclusive";
-        const exp: Experiment = {
-          title: `${key} experiment`,
-          hypothesis: `The ${key} change may improve citations`,
-          targetPage: "/compare",
-          change: text.split(":")[0],
-          baseline: key === "comparison" ? "2/5 citations" : "3/5 citations",
-          direction: "More cited responses",
-          criteria: "More first-party citations in the same five prompts",
-          days: 14,
-          startedAt: at(day - 14),
-          outcome: {
-            classification: type,
-            observed: text,
-            confounders: "Small panel; concurrent market changes.",
-            simulated: true,
-          },
-        };
-        Object.assign(body, exp);
-      }
       await tx.add({
         kind,
         title: text.split(":")[0].slice(0, 80),
-        body,
+        body: { category, experience: text },
         key: `seed:${key}`,
         provider: "Synthetic history",
         at: at(day),

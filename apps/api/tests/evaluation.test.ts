@@ -13,7 +13,7 @@ test("benchmark distinguishes retrieval, citation validity and absent labels", (
   const run = {
     recommendation: {
       evidenceIds: ["known", "absent"],
-      experiment: { change: "Update comparison table" },
+      action: "Update comparison table",
     },
     memories: [{ sourceId: "known" }],
     evidence: [],

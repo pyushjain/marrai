@@ -19,13 +19,15 @@
 ## Milestone 3 · Axiom Command Center and orchestrator
 
 - The Command Center creates, resumes, renames, saves and revisits project investigations from PostgreSQL. It groups active, approval-attention, saved and recent work; persists card order, collapsed and pinned state; and keeps sources, events, recalled memories and approvals in a collapsible details panel.
-- The single orchestrator plans bounded work across 14 Zod-validated, project-scoped tools for visibility, competitors, citations, keywords, audits and business experience. Deterministic tools own metrics and evidence; the model returns structured summaries, findings, follow-ups and action/experiment/feedback proposals only from validated evidence. Approvals require human authorization before external audits run or experiments and feedback are recorded.
+- The single orchestrator plans bounded work across 11 Zod-validated, project-scoped tools for visibility, competitors, citations, keywords, audits and business experience. Deterministic tools own metrics and evidence; the model returns structured summaries, findings, follow-ups and action plans from validated evidence. Axiom requests human approval before an external audit runs or proposed feedback is recorded.
 - Usage, latency and model call counts are recorded per investigation. Customer-facing copy and endpoints avoid internal provider, prompt and memory implementation details. No new migration or credentials are needed.
 - Verified with lint, workspace typecheck, production API and Next.js builds, and all 39 backend tests using disposable PostgreSQL. Five of six Chromium workspace tests pass; the marketing landing test is blocked in this environment because Clerk performs a browser handshake to its external development domain.
 
 Opportunities, workflow canvas, the full Knowledge experience, live paired evaluation and submission artifacts remain for later milestones.
 
 ## Milestone 4 · Workspace design cohesion
+
+The Experiments workspace and its Axiom tools have since been removed. Historical milestones below describe the interface at the time.
 
 - Axiom, Experiments, Knowledge, Integrations and Activity now share the analytics card language: summary stat strips, card heads with counts, status pills, empty states, row lists and mint callouts from `cards.tsx`.
 - Added workspace row/list and status-variant CSS so experiment lifecycle and memory-sync states read consistently with the analytics and audit tabs, including a responsive single-column fallback.

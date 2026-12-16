@@ -191,7 +191,7 @@ export function AxiomCommandCenter({
         domain,
         inspect: (id, lane = "evidence") => open({ tab: lane, id }),
         focus: (id) => open({ tab: "focus", id }),
-        showApproval: (id) => open({ tab: "approvals", id }),
+
         decide: request ? decide : undefined,
       }
     : undefined;
@@ -252,7 +252,7 @@ export function AxiomCommandCenter({
             <p>
               {request
                 ? "Ask a business question. Axiom brings together measured visibility, competitive evidence and relevant past decisions to help you decide what to do next."
-                : "This workspace is read-only. In your own workspace, investigate brand visibility, inspect citations and turn findings into marketing experiments."}
+                : "This workspace is read-only. In your own workspace, investigate brand visibility, inspect citations and review recommended actions."}
             </p>
           </div>
           {composer}

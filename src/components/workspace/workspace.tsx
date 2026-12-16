@@ -22,7 +22,6 @@ import type { Entry, Snapshot, Profile } from "@marrai/contracts";
 import { apiClient, type RequestApi } from "./client";
 import {
   Knowledge,
-  Experiments,
   ProfileForm,
   panel,
   small,
@@ -238,7 +237,6 @@ export function Dashboard({
       const result = await request(path, payload, method);
       if (path === "/profile/suggest") setDraft(result);
       if (path === "" && method === "PATCH") setDraft(undefined);
-      if (path === "/experiments") go("Experiments");
       if (path === "/strategist/runs" || path === "/benchmark")
         window.scrollTo(0, 0);
       setNotice(
@@ -259,8 +257,8 @@ export function Dashboard({
       let source = inspect
         ? await inspect(id)
         : [
-            ...(s?.visibility ?? []),
-            ...(s?.experiments ?? []),
+             ...(s?.visibility ?? []),
+            ...(s?.memory.activity ?? []),
             ...(s?.runs ?? []),
             ...(s?.prompts ?? []),
             ...(s?.scans ?? []),
@@ -430,15 +428,6 @@ export function Dashboard({
                   workspace={member?.organization ?? s.project.profile.brand}
                   request={axiomRequest}
                   fetchRecord={fetchRecord}
-                />
-              )}
-              {tab === "Experiments" && (
-                <Experiments
-                  rows={s.experiments}
-                  events={s.memory.events}
-                  demo={s.project.demo}
-                  act={act}
-                  go={go}
                 />
               )}
               {tab === "Knowledge" && (
@@ -796,9 +785,6 @@ function VisibilityEvidence({ record }: { record: Entry }) {
 }
 
 function RecordSummary({ body }: { body: Entry["body"] }) {
-  const outcome = body.outcome as
-    | { classification?: string; observed?: string; confounders?: string }
-    | undefined;
   const plan = body.recommendation as
     { action?: string; rationale?: string } | undefined;
   const paragraphs = [
@@ -824,13 +810,6 @@ function RecordSummary({ body }: { body: Entry["body"] }) {
           {p}
         </p>
       ))}
-      {outcome?.observed && (
-        <div className="space-y-2 rounded-lg bg-muted p-4">
-          <h3 className="capitalize">{outcome.classification}</h3>
-          <p>{outcome.observed}</p>
-          <p className={small}>Confounders · {outcome.confounders}</p>
-        </div>
-      )}
     </>
   );
 }

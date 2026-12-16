@@ -2,12 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Store, database, syncProject, pool } from "../src/db.ts";
-import {
-  confirmProfile,
-  propose,
-  advance,
-  complete,
-} from "../src/workflows/learning.ts";
+import { confirmProfile } from "../src/workflows/learning.ts";
 import { strategist, validateRefs } from "../src/workflows/strategy.ts";
 import {
   bank,
@@ -56,16 +51,6 @@ const fixture: ReasoningProvider = {
         uncertainty: "Low sample",
         alternatives: "Seasonality",
         measurement: "Repeat observations",
-        experiment: {
-          title: "Comparison page",
-          hypothesis: "Clearer comparison may help",
-          targetPage: "/compare",
-          change: "Add sourced table",
-          baseline: "No citations",
-          direction: "More citations",
-          criteria: "Additional cited responses",
-          days: 14,
-        },
       },
     };
   },
@@ -73,7 +58,7 @@ const fixture: ReasoningProvider = {
 test("unrecognized evidence is rejected", () =>
   assert.throws(() => validateRefs([randomUUID()], [], [])));
 test(
-  "PostgreSQL: context → fresh recommendation → approval → outcome → durable recall",
+  "PostgreSQL: confirmed constraints are deduplicated and recalled by a fresh strategist session",
   { skip: process.env.MARRAI_TEST_DB !== "1" },
   async () => {
     const org = "org_" + randomUUID().replaceAll("-", "");
@@ -111,22 +96,8 @@ test(
       await drain();
       assert.equal((await mem.recall(p)).length, 1);
       const task = "What should we try next?";
-      const first = await strategist(s, task, true, [], mem, fixture);
-      const run = await s.add({ kind: "strategy", title: task, body: first });
-      const exp = await propose(s, { runId: run.id });
-      await assert.rejects(advance(s, exp.id, "running"));
-      for (const status of ["approved", "running", "evaluating"])
-        await advance(s, exp.id, status);
-      const o = {
-        classification: "unsuccessful",
-        observed: "Citations did not change",
-        confounders: "Short study",
-        simulated: false,
-      };
-      await complete(s, exp.id, o);
-      await complete(s, exp.id, o);
-      await drain();
-      const second = await strategist(
+      const [context] = await s.list("context");
+      const result = await strategist(
         new Store(p),
         task,
         true,
@@ -134,19 +105,15 @@ test(
         mem,
         fixture,
       );
-      assert.ok(second.recommendation.evidenceIds.includes(exp.id));
-      assert.match(second.recommendation.action, /unsuccessful/);
+      assert.deepEqual(result.recommendation.evidenceIds, [context.id]);
+      assert.match(result.recommendation.action, /One writer/);
       assert.deepEqual(
         (await strategist(s, task, false, [], mem, fixture)).memories,
         [],
       );
       const other = { ...p, id: randomUUID() };
       assert.deepEqual(await mem.recall(other), []);
-      await assert.rejects(new Store(other).get("experiment", exp.id));
-      assert.equal(
-        (await mem.recall(p)).filter((m) => m.sourceId === exp.id).length,
-        1,
-      );
+      await assert.rejects(new Store(other).get("context", context.id));
     } finally {
       await database().query("delete from marrai.projects where id=$1", [p.id]);
       await pool.end();

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildApp } from "../src/app.ts";
-import { database, pool } from "../src/db.ts";
+import { database, openProject, pool, Store } from "../src/db.ts";
 import { ApiError } from "../src/errors.ts";
 import { workOne } from "../src/jobs.ts";
 
@@ -53,6 +53,28 @@ test(
       ).json();
       assert.equal(snap.imports[0].origin, "imported");
       assert.equal(snap.keywordChanges[0].previousPosition, 5);
+      assert.ok(!("experiments" in snap));
+      assert.equal((await app.inject({ method: "POST", url: root + "/experiments", headers })).statusCode, 404);
+      const store = new Store(await openProject(org));
+      const approvalId = crypto.randomUUID();
+      const legacy = await store.add({
+        kind: "investigation",
+        title: "Past investigation",
+        body: {
+          cards: [
+            { id: "keep", kind: "summary", text: "Original findings" },
+            { id: "plan", kind: "experiment" },
+            { id: "review", kind: "approval", action: "propose_experiment", approvalId },
+          ],
+          approvals: [{ id: approvalId, action: "propose_experiment", status: "pending" }],
+        },
+      });
+      const url = `${root}/investigations/${legacy.id}`;
+      const reopened = (await app.inject({ url, headers })).json().body;
+      assert.deepEqual(reopened.cards, [{ id: "keep", kind: "summary", text: "Original findings" }]);
+      assert.deepEqual(reopened.approvals, []);
+      assert.equal((await app.inject({ method: "POST", url: `${url}/approvals/${approvalId}`, headers, payload: { decision: "approved" } })).statusCode, 404);
+      assert.deepEqual((await store.get("investigation", legacy.id)).body, legacy.body);
       assert.equal(
         (
           await app.inject({

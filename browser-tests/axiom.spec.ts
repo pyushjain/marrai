@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("read-only Axiom opens saved investigations, cited experience and its original outcome", async ({
+test("read-only Axiom opens saved investigations, cited experience and its original source", async ({
   page,
 }, info) => {
   const requests: string[] = [];
@@ -21,7 +21,7 @@ test("read-only Axiom opens saved investigations, cited experience and its origi
     canvas.getByText("Approvals are read-only in preview."),
   ).toBeVisible();
   await expect(
-    canvas.getByRole("button", { name: "Approve experiment", exact: true }),
+    canvas.getByRole("button", { name: "Approve audit", exact: true }),
   ).toHaveCount(0);
 
   for (const [width, height, dark] of [
@@ -62,7 +62,7 @@ test("read-only Axiom opens saved investigations, cited experience and its origi
     .first()
     .click();
   await expect(
-    inspector.getByText(/Simulated outcome · Unsuccessful/),
+    inspector.getByText("Title rewrites left citations unchanged at three in ten answers.", { exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(memory).toBeFocused();

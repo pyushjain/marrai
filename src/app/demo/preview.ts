@@ -2,7 +2,6 @@ import type {
   AuditCategory,
   AuditSnapshot,
   Entry,
-  Experiment,
   Project,
   Snapshot,
   StrategyResult,
@@ -153,61 +152,32 @@ const analyticsPreview = {
   ),
   now: "2026-12-16T18:00:00.000Z",
 };
-const plan = {
-  title: "Test a sourced comparison table",
-  hypothesis:
-    "A clear comparison may help buyers find and cite the right plan.",
-  change: "Add a sourced table comparing plans and handoff features.",
-  targetPage: "/compare",
-  baseline: "One citation in ten answers",
-  direction: "More first-party citations",
-  criteria: "At least three citations in ten answers to the same prompts.",
-  days: 14,
-};
-const experiments: Entry<Experiment>[] = [
+const history = [
   entry(
-    "experiment",
-    "title-test",
-    "Rewrite comparison page titles",
+    "memory_activity",
+    "title-review",
+    "Comparison page title review",
     {
-      ...plan,
-      change: "Rewrite titles only",
-      hypothesis: "Specific titles may improve citations.",
-      baseline: "Three citations in ten answers",
-      criteria: "Four or more citations in ten answers.",
-      outcome: {
-        observed:
-          "Title rewrites left citations unchanged at three in ten answers.",
-        classification: "unsuccessful",
-        confounders: "Small sample",
-        simulated: true,
-      },
+      hypothesis: "Title rewrites left citations unchanged at three in ten answers.",
     },
     12,
   ),
   entry(
-    "experiment",
-    "table-test",
-    "Compare features side by side",
+    "memory_activity",
+    "table-review",
+    "Comparison table review",
     {
-      ...plan,
-      outcome: {
-        observed:
-          "A sourced feature table coincided with an increase from one citation to three in ten answers.",
-        classification: "promising",
-        confounders: "A competitor updated its guide during this period.",
-        simulated: true,
-      },
+      hypothesis: "First-party citations rose from one to three in ten answers after a sourced table was added. A competitor updated its guide during the same period.",
     },
     8,
   ),
 ];
-const task = "Which experiment should we prioritize next within our budget?";
-const memories = experiments.map((e) => ({
+const task = "Which action should we prioritize next within our budget?";
+const memories = history.map((e) => ({
   id: "memory-" + e.id,
-  text: e.body.outcome!.observed,
+  text: e.body.hypothesis,
   sourceId: e.id,
-  category: "experiment_outcome",
+  category: "learned_insight",
   at: e.observed_at,
   origin: "synthetic",
 }));
@@ -252,15 +222,7 @@ function answer(memory: boolean): StrategyResult {
         : "One hour for one writer.",
       uncertainty: "The sample is small and results can vary between runs.",
       alternatives: "Test a short pricing guide next.",
-      measurement: plan.criteria,
-      experiment: memory
-        ? plan
-        : {
-            ...plan,
-            title: "Test a title rewrite",
-            change: "Rewrite the title to name the features compared.",
-            hypothesis: "More specific titles may improve citations.",
-          },
+      measurement: "Count first-party citations in ten answers to the same prompts.",
     },
   };
 }
@@ -483,7 +445,6 @@ export const preview: Snapshot = {
   analytics,
   investigations: [entry("investigation", "relaynest-review", investigation.title, investigation, 16)],
   project,
-  experiments,
   runs,
   prompts,
   visibility: visibility.slice(0, 50),
@@ -509,7 +470,7 @@ export const preview: Snapshot = {
   timeline: [
     ...runs,
     ...visibility.slice(0, 2),
-    ...experiments,
+    ...history,
     ...prompts,
   ].map(({ id, kind, title, status, origin, observed_at }) => ({
     id,
@@ -523,10 +484,11 @@ export const preview: Snapshot = {
     bank: "Fictional example",
     events: [],
     activity: [
+      ...history,
       entry(
         "memory_activity",
         "recall",
-        "What happened in earlier experiments?",
+        "What did we learn from previous page updates?",
         { units: memories },
       ),
     ],

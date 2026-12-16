@@ -78,7 +78,7 @@ test("official Hindsight client sends stable source documents, reads returned un
       );
     else if (req.method === "POST" && req.url === `${bankPath}/reflect`)
       res.end(
-        JSON.stringify({ text: "A smaller experiment may fit the budget." }),
+        JSON.stringify({ text: "A smaller change may fit the budget." }),
       );
     else {
       res.writeHead(404);
@@ -107,7 +107,7 @@ test("official Hindsight client sends stable source documents, reads returned un
     assert.equal(unit.sourceId, sourceId);
     assert.equal(unit.score, undefined);
     assert.match(
-      (await memory.reflect(p, "What experiment fits?")).text,
+      (await memory.reflect(p, "What change fits?")).text,
       /budget/,
     );
     asyncOnly = true;
@@ -127,7 +127,7 @@ test("official Hindsight client sends stable source documents, reads returned un
       () => memory.provision(p),
       () => memory.retain(p, e),
       () => memory.recall(p, "What budget applies?"),
-      () => memory.reflect(p, "What experiment fits?"),
+      () => memory.reflect(p, "What change fits?"),
     ]) {
       await assert.rejects(run, {
         code: "authentication_failed",

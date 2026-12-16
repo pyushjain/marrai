@@ -9,6 +9,7 @@ import type { Scope } from "../routes.ts";
 import { rid } from "./routes.ts";
 import { analytics, listPrompts } from "../visibility/repository.ts";
 import { investigationSuggestions } from "./investigation.ts";
+import { investigationView } from "./investigation-view.ts";
 export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
   const root = "/v1/projects/:org";
   app.get(root + "/workspace", async (req) => {
@@ -16,7 +17,6 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
     const [
       runs,
       benchmarks,
-      experiments,
       activity,
       ledger,
       visibility,
@@ -31,7 +31,6 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
     ] = await Promise.all([
       s.list("strategy", 6),
       s.list("benchmark", 3),
-      s.list("experiment", 50),
       s.list("memory_activity", 5),
       s.db.query(
         "select id,source_id,status,payload,error,result from marrai.jobs where project_id=$1 and kind='retain' order by created_at desc limit 40",
@@ -68,7 +67,6 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       analytics: visibilityAnalytics,
       benchmarks,
       runs,
-      experiments,
       memory: { bank: bank(s.project), events: ledger.rows, activity },
       reports: reports(s.project, visibility),
       promptReports: Object.fromEntries(
@@ -84,7 +82,7 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       scans,
       timeline: timeline.rows,
       capabilities: statuses(),
-      investigations,
+      investigations: investigations.map(investigationView),
       investigationSuggestions: suggestions,
     };
   });
