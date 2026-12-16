@@ -22,6 +22,7 @@ export async function answerConversation(
   onText: (delta: string) => void,
   queue: (task: string) => Promise<string>,
   provider = converse,
+  onProgress: (label: string) => void = () => {},
 ) {
   const started = Date.now();
   const evidence = new Map<string, Evidence>();
@@ -30,6 +31,19 @@ export async function answerConversation(
   const cards: InvestigationCard[] = [];
   const context = toolContext(s, evidence, approvals);
   const invoked = new Map<string, Promise<unknown>>();
+  const labels: Record<ToolName, string> = {
+    get_brand_visibility: "Checking AI visibility",
+    compare_visibility_periods: "Comparing visibility over time",
+    analyze_competitors: "Reviewing competitors",
+    analyze_citation_sources: "Reviewing citation sources",
+    identify_citation_gaps: "Finding citation gaps",
+    get_keyword_performance: "Checking keyword performance",
+    get_site_audit: "Reading the latest site audit",
+    audit_competitor: "Preparing a competitor audit",
+    recall_business_experience: "Recalling business experience",
+    generate_action_plan: "Drafting an action plan",
+    record_user_feedback: "Recording your feedback",
+  };
   const available: ToolSet = {};
   for (const name of toolNames) {
     available[name] = tool({
@@ -47,6 +61,7 @@ export async function answerConversation(
   }
   async function run(name: ToolName, input: unknown) {
     if (invoked.size >= 8) return { error: "Inline tool limit reached." };
+    onProgress(labels[name]);
     try {
       const result = await executeTool(name, input, context);
       for (const source of result.evidence ?? [])
@@ -85,6 +100,7 @@ export async function answerConversation(
       ),
     }),
     execute: async ({ task }) => {
+      onProgress("Starting a deeper analysis in the background");
       job ??= queue(task);
       try {
         const investigationId = await job;
@@ -106,6 +122,7 @@ export async function answerConversation(
     profile: s.project.profile,
     messages,
     tools: available,
+    onProgress,
     onText(delta) {
       answer += delta;
       onText(delta);
@@ -130,7 +147,7 @@ export async function answerConversation(
           evidence: [...evidence.values()].slice(0, 40),
           memories: [...memories.values()].slice(0, 20),
           approvals,
-          followUps: [],
+          followUps: followUps(evidence, memories, cards),
           layout: { order: [], collapsed: [], pinned: [] },
           ...metadata,
           latencyMs: Date.now() - started,
@@ -138,5 +155,36 @@ export async function answerConversation(
           memoryUsed: memories.size > 0,
         })
       : undefined;
-  return { answer, artifact };
+  return {
+    answer,
+    artifact,
+    suggestedFollowUps: artifact ? artifact.followUps : generalFollowUps(answer),
+  };
+}
+
+function generalFollowUps(answer: string) {
+  return /how|what|why|explain|example|mean/i.test(answer)
+    ? ["How does this apply to our workspace?", "Can you give a concrete example?"]
+    : ["What should we look at next?"];
+}
+
+function followUps(
+  evidence: Map<string, Evidence>,
+  memories: Map<string, MemoryUnit>,
+  cards: InvestigationCard[],
+) {
+  const suggestions: string[] = [];
+  const kinds = new Set([...evidence.values()].map((e) => e.kind));
+  const cardKinds = new Set(cards.map((card) => card.kind));
+  if (cardKinds.has("approval"))
+    suggestions.push("What decisions are still waiting for confirmation?");
+  if (kinds.has("visibility"))
+    suggestions.push("Which competitors gained citation share?");
+  if (kinds.has("scan"))
+    suggestions.push("Which site issues should we fix first?");
+  if (kinds.has("keywords"))
+    suggestions.push("Which keywords are closest to ranking higher?");
+  if (memories.size) suggestions.push("Which recalled decisions matter most here?");
+  suggestions.push("What should we investigate next?");
+  return [...new Set(suggestions)].slice(0, 3);
 }

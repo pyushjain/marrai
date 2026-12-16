@@ -434,6 +434,7 @@ export async function converse(input: {
   messages: ConversationMessage[];
   tools: ToolSet;
   onText: (delta: string) => void;
+  onProgress?: (label: string) => void;
 }) {
   return call("groq", "conversation", async () => {
     const model = c.GROQ_MODEL!;
@@ -457,9 +458,14 @@ export async function converse(input: {
       maxOutputTokens: 2400,
       abortSignal: AbortSignal.timeout(90_000),
     });
+    let announced = false;
     for await (const part of response.fullStream) {
       if (part.type === "error") throw part.error;
       if (part.type === "text-delta") input.onText(part.text);
+      if (part.type === "text-start" && !announced) {
+        announced = true;
+        input.onProgress?.("Thinking through your request");
+      }
     }
     return { model, provider: "groq", usage: usageOf({ usage: await response.totalUsage }) };
   });

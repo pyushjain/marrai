@@ -607,11 +607,17 @@ export interface AxiomTurn {
   status: "running" | "completed" | "failed";
   error?: string;
   investigations: Entry[];
+  suggestedFollowUps?: string[];
+  createdAt?: string;
 }
 export interface AxiomThread {
   id: string;
   title: string;
+  saved?: boolean;
+  updatedAt?: string;
+  turnCount?: number;
 }
 export type AxiomEvent =
   | { type: "text"; delta: string }
+  | { type: "progress"; label: string }
   | { type: "turn"; turn: AxiomTurn };

@@ -11,10 +11,114 @@ import { answerConversation } from "../src/workflows/conversation.ts";
 function fixture(provider: ConversationProvider) {
   const records: (Entry & { dedupe?: string })[] = [];
   const jobs: { id: string; kind: string; payload: object }[] = [];
+  const conversations: {
+    id: string;
+    title: string;
+    saved: boolean;
+    updated_at: string;
+  }[] = [];
   const store = {
     project: { id: randomUUID(), domain: "example.com", profile: {} },
     db: {
       async query(sql: string, args: unknown[]) {
+        if (sql.includes("insert into marrai.conversations")) {
+          const [projectId, id, title] = args as [string, string, string];
+          if (
+            !conversations.some(
+              (c) => c.id === id && projectId === store.project.id,
+            )
+          )
+            conversations.push({
+              id,
+              title,
+              saved: false,
+              updated_at: new Date().toISOString(),
+            });
+          else {
+            const row = conversations.find((c) => c.id === id)!;
+            row.updated_at = new Date().toISOString();
+          }
+          return { rows: [] };
+        }
+        if (sql.includes("from marrai.conversations c")) {
+          const [, query, pattern] = args as [string, string, string];
+          const like = new RegExp(
+            pattern.slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+            "i",
+          );
+          return {
+            rows: conversations
+              .map((c) => ({
+                ...c,
+                updatedAt: c.updated_at,
+                turnCount: records.filter(
+                  (r) =>
+                    r.kind === "axiom_turn" &&
+                    r.body.thread === c.id &&
+                    r.status,
+                ).length,
+              }))
+              .filter(
+                (c) =>
+                  !query ||
+                  like.test(c.title) ||
+                  records.some(
+                    (r) =>
+                      r.kind === "axiom_turn" &&
+                      r.body.thread === c.id &&
+                      (String(r.body.question).match(like) ||
+                        String(r.body.answer).match(like)),
+                  ),
+              )
+              .sort(
+                (a, b) =>
+                  Number(b.saved) - Number(a.saved) ||
+                  b.updated_at.localeCompare(a.updated_at),
+              ),
+          };
+        }
+        if (
+          sql.includes("update marrai.conversations set\n           title=")
+        ) {
+          const [, id, title, saved] = args as [
+            string,
+            string,
+            string | null,
+            boolean | null,
+          ];
+          const row = conversations.find((c) => c.id === id);
+          if (!row) return { rows: [] };
+          if (title !== null) row.title = title;
+          if (saved !== null) row.saved = saved;
+          row.updated_at = new Date().toISOString();
+          return { rows: [{ ...row, updatedAt: row.updated_at }] };
+        }
+        if (sql.includes("update marrai.conversations set updated_at=now()"))
+          return { rows: [] };
+        if (sql.includes("delete from marrai.records")) {
+          for (let i = records.length - 1; i >= 0; i--)
+            if (
+              records[i].kind === "axiom_turn" &&
+              records[i].body.thread === args[1]
+            )
+              records.splice(i, 1);
+          return { rows: [] };
+        }
+        if (sql.includes("delete from marrai.conversations")) {
+          const index = conversations.findIndex((c) => c.id === args[1]);
+          if (index >= 0) conversations.splice(index, 1);
+          return { rows: [] };
+        }
+        if (sql.includes("set status='running',body=$3")) {
+          const row = records.find((r) => r.id === args[1]);
+          if (!row) return { rows: [] };
+          Object.assign(row, {
+            status: "running",
+            body: args[2],
+            observed_at: new Date().toISOString(),
+          });
+          return { rows: [row] };
+        }
         if (sql.includes("body->>'thread'=$2"))
           return {
             rows: records.filter(
@@ -75,6 +179,7 @@ function fixture(provider: ConversationProvider) {
     app,
     jobs,
     records,
+    conversations,
     path,
     async send(question: string, key = randomUUID()) {
       const response = await app.inject({
@@ -239,4 +344,94 @@ test("multiple inline tools preserve evidence and approval cards without queuing
     Array.isArray(result.approvals) &&
       result.approvals.every((approval) => approval.status === "pending"),
   );
+  assert.ok(Array.isArray(result.followUps) && result.followUps.length > 0);
+  assert.ok(
+    Array.isArray(turn.suggestedFollowUps) &&
+      turn.suggestedFollowUps.length > 0,
+  );
+  assert.ok(typeof turn.createdAt === "string");
+});
+
+test("chats can be listed, searched, renamed, saved and deleted", async (t) => {
+  const { app, path, records, send } = fixture(async ({ onText }) => {
+    onText("Useful answer.");
+    return metadata;
+  });
+  t.after(() => app.close());
+  const id = randomUUID();
+  const chatPath = `/v1/projects/test/conversations/${id}`;
+  await app.inject({
+    method: "POST",
+    url: chatPath + "/messages",
+    payload: { question: "How is our visibility trending?" },
+  });
+  const list = (await app.inject("/v1/projects/test/conversations")).json<
+    { id: string; title: string; saved: boolean; turnCount: number }[]
+  >();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, id);
+  assert.equal(list[0].title, "How is our visibility trending?");
+  assert.equal(list[0].turnCount, 1);
+
+  const renamed = await app.inject({
+    method: "PATCH",
+    url: chatPath,
+    payload: { title: "Visibility trend review", saved: true },
+  });
+  assert.equal(renamed.statusCode, 200);
+  assert.equal(renamed.json().title, "Visibility trend review");
+  assert.equal(renamed.json().saved, true);
+  assert.equal(
+    (
+      await app.inject("/v1/projects/test/conversations?query=trend")
+    ).json()[0].id,
+    id,
+  );
+  assert.equal(
+    (await app.inject("/v1/projects/test/conversations?query=missing")).json()
+      .length,
+    0,
+  );
+  const deleted = await app.inject({ method: "DELETE", url: chatPath });
+  assert.equal(deleted.statusCode, 200);
+  assert.equal(records.length, 0);
+  assert.equal(
+    (await app.inject("/v1/projects/test/conversations")).json().length,
+    0,
+  );
+  assert.equal((await app.inject("/v1/projects/test/conversations/main")).statusCode, 200);
+});
+
+test("a failed response can be retried in place", async (t) => {
+  let call = 0;
+  const { app, path, records, conversations, send } = fixture(
+    async ({ onText }) => {
+      if (call++ === 0) throw new Error("provider unavailable");
+      onText("Recovered answer.");
+      return metadata;
+    },
+  );
+  t.after(() => app.close());
+  const events = await send("Summarize the latest audit");
+  const failed = events.at(-1);
+  assert.ok(failed?.type === "turn");
+  assert.equal(failed.turn.status, "failed");
+  assert.equal(records.length, 1);
+  assert.equal(conversations.length, 1);
+  const retried = await app.inject({
+    method: "POST",
+    url: `${path}/turns/${failed.turn.id}/retry`,
+  });
+  assert.equal(retried.statusCode, 200, retried.body);
+  const retryEvents = retried.body
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as AxiomEvent);
+  const final = retryEvents.at(-1);
+  assert.ok(final?.type === "turn");
+  assert.equal(final.turn.id, failed.turn.id);
+  assert.equal(final.turn.status, "completed");
+  assert.equal(final.turn.answer, "Recovered answer.");
+  assert.equal(records.length, 1);
+  assert.equal(conversations.length, 1);
 });
