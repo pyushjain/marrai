@@ -1,5 +1,7 @@
 # Visibility data model
 
+Workspaces open on measured data when available. Imported and simulated views use the most recent capture day of their selected cohort as the end of the window. Live views use the current UTC day. **Imported + simulated** is an explicit selection. Recommendation rate uses explicit judgments, first-party citation rate uses answers with citation data, and all observed citations count distinct cited URLs per answer across domains.
+
 ## Entities
 
 | Table                  | Responsibility                                                                                                                                   |

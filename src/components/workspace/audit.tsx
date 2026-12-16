@@ -17,6 +17,7 @@ import {
   Minus,
   Network,
   Plus,
+  Radar,
   ScanSearch,
   Search,
   ShieldCheck,
@@ -114,14 +115,29 @@ function findings(page: Page) {
   );
 }
 
+function priority(page: Page) {
+  if (
+    state(page) === "http_error" ||
+    (state(page) === "html" &&
+      page.sitemapListed &&
+      /\bnoindex\b/i.test(page.robots))
+  )
+    return "Check first";
+  if (state(page) === "unreachable" || state(page) === "blocked")
+    return "Crawl limitation";
+  return page.issues.length ? "Review" : null;
+}
+
 export function Audit({
   s,
   act,
   preview,
+  investigate,
 }: {
   s: Snapshot;
   act: Act;
   preview?: boolean;
+  investigate: (task: string) => void;
 }) {
   const [selectedId, setSelectedId] = useState("");
   const scans = s.scans.filter((row) => row.status === "completed");
@@ -193,6 +209,7 @@ export function Audit({
           key={selected.id}
           row={selected}
           previous={scans[Math.max(0, index) + 1]}
+          investigate={investigate}
         />
       ) : (
         <section className="audit-card audit-empty">
@@ -218,9 +235,11 @@ export function Audit({
 function AuditResults({
   row,
   previous,
+  investigate,
 }: {
   row: Entry<AuditSnapshot>;
   previous?: Entry<AuditSnapshot>;
+  investigate: (task: string) => void;
 }) {
   const { pages, crawl } = row.body;
   const [selected, setSelected] = useState(pages[0] && id(pages[0]));
@@ -232,6 +251,8 @@ function AuditResults({
   const audited =
     crawl?.audited ?? pages.filter((page) => state(page) === "html").length;
   const count = pages.reduce((sum, page) => sum + page.issues.length, 0);
+  const first = pages.filter((page) => priority(page) === "Check first");
+  const limited = pages.filter((page) => priority(page) === "Crawl limitation");
   const resolved = row.body.files;
   const filesRead = resolved
     ? Object.values(resolved).filter((file) => file.state === "available")
@@ -243,6 +264,8 @@ function AuditResults({
       .toLowerCase()
       .includes(query.trim().toLowerCase());
     if (filter === "findings") return matchesQuery && page.issues.length > 0;
+    if (filter === "priority")
+      return matchesQuery && priority(page) === "Check first";
     if (filter === "skipped") return matchesQuery && tone(page) === "skipped";
     return matchesQuery;
   });
@@ -275,6 +298,43 @@ function AuditResults({
           detail="robots.txt, XML sitemap, llms.txt"
         />
       </section>
+
+      {(first.length > 0 || limited.length > 0) && (
+        <section
+          className="analytics-card analytics-brief"
+          aria-label="Audit priorities"
+        >
+          <div>
+            <h3>Audit priorities</h3>
+            {first.length > 0 && (
+              <p>
+                {first.length} sampled URLs returned an HTTP error or were
+                listed in a sitemap while declaring noindex.
+              </p>
+            )}
+            {limited.length > 0 && (
+              <p>
+                The crawler could not verify {limited.length} URLs because
+                access was blocked or the request failed.
+              </p>
+            )}
+          </div>
+          {first.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setQuery("");
+                setFilter("priority");
+                setSelected(id(first[0]));
+                setView("table");
+              }}
+            >
+              Review priority URLs
+            </Button>
+          )}
+        </section>
+      )}
 
       {(!crawl || shortfall || crawl.stopped === "limit") && (
         <div className="audit-notice">
@@ -386,6 +446,7 @@ function AuditResults({
                     options={[
                       { value: "all", label: "All results" },
                       { value: "findings", label: "Pages with findings" },
+                      { value: "priority", label: "Priority URLs" },
                       { value: "skipped", label: "Other crawl outcomes" },
                     ]}
                   />
@@ -438,8 +499,13 @@ function AuditResults({
               <PageDetails
                 page={active}
                 previous={previous?.body.pages.find(
-                  (page) => page.url === active.url,
+                  (page) => id(page) === id(active),
                 )}
+                investigate={() =>
+                  investigate(
+                    `Investigate ${id(active).slice(0, 550)} using the site audit from ${observedAt(row.observed_at)}. Explain which findings are observed, which need verification, and what change is worth testing.`,
+                  )
+                }
               />
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -518,7 +584,15 @@ function FileDetails({
   );
 }
 
-function PageDetails({ page, previous }: { page: Page; previous?: Page }) {
+function PageDetails({
+  page,
+  previous,
+  investigate,
+}: {
+  page: Page;
+  previous?: Page;
+  investigate: () => void;
+}) {
   const discovery = page.discovery;
   const metadata = [
     ["Meta description", page.description || "Missing"],
@@ -533,6 +607,12 @@ function PageDetails({ page, previous }: { page: Page; previous?: Page }) {
           : "Absent from sampled sitemaps",
     ],
   ];
+  const added = previous
+    ? page.issues.filter((issue) => !previous.issues.includes(issue))
+    : [];
+  const cleared = previous
+    ? previous.issues.filter((issue) => !page.issues.includes(issue))
+    : [];
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -541,6 +621,7 @@ function PageDetails({ page, previous }: { page: Page; previous?: Page }) {
         {page.status > 0 && (
           <span className="audit-http">HTTP {page.status}</span>
         )}
+        {priority(page) && <span className="audit-http">{priority(page)}</span>}
       </div>
       <h4 className="mt-3 break-words text-base font-semibold leading-tight">
         {page.title || path(id(page))}
@@ -582,16 +663,25 @@ function PageDetails({ page, previous }: { page: Page; previous?: Page }) {
       <h5 className="mt-4 text-sm font-semibold">Findings</h5>
       {page.issues.length ? (
         <ul className="mt-2 space-y-2">
-          {page.issues.map((issue) => (
-            <li key={issue} className="audit-finding">
+          {findings(page).map(({ category, message }) => (
+            <li key={`${category}:${message}`} className="audit-finding">
               <CircleAlert size={15} />
-              {issue}
+              <span>
+                <strong className="block text-[11px]">{category}</strong>
+                {message}
+              </span>
             </li>
           ))}
         </ul>
       ) : (
         <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
           <Check size={15} /> No findings recorded
+        </p>
+      )}
+      {state(page) === "html" && page.internalLinks === 0 && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          No outgoing internal links were found in the sampled HTML. Review
+          whether this page should link to a relevant next step.
         </p>
       )}
       {state(page) === "html" && (
@@ -609,14 +699,27 @@ function PageDetails({ page, previous }: { page: Page; previous?: Page }) {
       )}
       {previous && (
         <details className="audit-file-details">
-          <summary>Previous snapshot</summary>
+          <summary>Changes since previous audit</summary>
           <p className="mt-2">
-            {previous.issues.length
-              ? previous.issues.join(" · ")
-              : "No findings recorded"}
+            {result(previous)} → {result(page)}
+            {previous.status !== page.status
+              ? ` · HTTP ${previous.status || "unknown"} → ${page.status || "unknown"}`
+              : ""}
           </p>
+          {added.length > 0 && <p>New findings · {added.join(" · ")}</p>}
+          {cleared.length > 0 && (
+            <p>No longer observed · {cleared.join(" · ")}</p>
+          )}
         </details>
       )}
+      <Button
+        className="mt-4"
+        variant="outline"
+        size="sm"
+        onClick={investigate}
+      >
+        <Radar size={14} /> Investigate with Axiom
+      </Button>
     </>
   );
 }

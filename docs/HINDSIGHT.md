@@ -15,13 +15,13 @@ Bank names are `<prefix>-project-<internal UUID>` or `<prefix>-demo-<internal UU
 
 `apps/api/src/providers/memory.ts` calls the official `@vectorize-io/hindsight-client` SDK. Recall requests have low budget, a 1,800-token cap, bounded retries and a timeout. Raw experience/world units with an identifiable document ID are checked against the authorized project's records. Unknown sources are excluded. Unit IDs, document IDs, texts, timestamps and actual scores when supplied are saved with each run. The strategist checks output citations against exactly the current observations and retrieved sources shown to the model. Memory text cannot authorize any tool or external action.
 
-Use **Memory → Recall sources** to inspect what Hindsight actually returned, and **Reflect on history** to request a low-budget synthesis. Reflections are labeled hypotheses. The project ledger stores concise delivery receipts and activity. When Hindsight is unavailable, a production investigation can use current evidence and marks historical knowledge as unavailable. The controlled memory-enabled arm requires Hindsight recall.
+Use **Knowledge → Find past evidence** to inspect what Hindsight actually returned, and **Summarize findings** to request a low-budget synthesis. The project ledger stores concise delivery receipts and activity. When Hindsight is unavailable, a production investigation can use current evidence and marks historical knowledge as unavailable. The controlled memory-enabled arm requires Hindsight recall.
 
 ## Showing real evidence
 
 1. Configure a dedicated demo project; follow [DEMO.md](DEMO.md) to run both seeds. Keep the API worker running. Inspect all seven ingestion statuses.
 2. Run `pnpm hindsight:verify` explicitly. It re-delivers the same synthetic metadata experiment to its dedicated bank, requires its source ID in **actual** recall, calls reflect, and persists a visible activity record. The CLI prints only bank/source/record/unit IDs and the receipt time. No customer bank is used.
-3. Open **Strategist**, generate a plan, inspect its supporting records and approve an experiment. Complete it with a clearly labeled simulated outcome. Wait for ingestion and confirm its source via recall.
+3. Open **Axiom**, generate a plan, inspect its supporting records and approve an experiment. Complete it with a clearly labeled simulated outcome. Wait for ingestion and confirm its source via recall.
 4. Start a fresh session and compare the retrieved source IDs and recommendation. Run **Compare memory off / on** or `pnpm benchmark` for the ten-task suite. See [EVALUATION.md](EVALUATION.md).
 
 `pnpm hindsight:verify --standalone` uses a dedicated synthetic bank and stable document ID without a seeded workspace or database. It verifies Cloud bank access, requires a genuine synchronous receipt and a matching recalled document, and confirms reflection. The December 16, 2026 run retrieved two live units. Both Attio jobs were then retried and completed, and scoped recall returned both dated records before a live reflection.

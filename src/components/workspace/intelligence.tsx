@@ -1,13 +1,11 @@
 "use client";
 import { useState } from "react";
-import { ScanSearch, UsersRound } from "lucide-react";
+import { ScanSearch, UsersRound, Globe2 } from "lucide-react";
 import { type Snapshot } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
-import {
-  CompetitorDashboard,
-  type LoadAnalytics,
-} from "./analytics";
+import { CompetitorDashboard, type LoadAnalytics } from "./analytics";
 import { JobState, input, panel, small, type Act } from "./learning";
+import type { Navigate } from "./navigation";
 const date = (v: string) =>
   new Date(v).toLocaleDateString("en-US", {
     timeZone: "UTC",
@@ -97,11 +95,13 @@ export function Competitors({
   act,
   load,
   inspect,
+  investigate,
 }: {
   s: Snapshot;
   act: Act;
   load?: LoadAnalytics;
   inspect?: (id: string) => void;
+  investigate: (task: string) => void;
 }) {
   return (
     <div className="space-y-5">
@@ -109,8 +109,73 @@ export function Competitors({
         s={s}
         load={load}
         inspect={inspect ?? (() => undefined)}
+        investigate={investigate}
       />
       <CompetitorAudits s={s} act={act} />
+    </div>
+  );
+}
+
+export function Integrations({
+  s,
+  act,
+  go,
+  preview,
+}: Props & { go: Navigate; preview: boolean }) {
+  const captureStatus = s.capabilities.find(
+    (p) => p.provider === "brightdata",
+  )?.status;
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <section className={panel}>
+          <h3 className="flex items-center gap-2">
+            <Globe2 size={16} /> Bright Data
+          </h3>
+          <p className={small}>
+            Capture responses from ChatGPT, Gemini, and Google AI Mode.
+          </p>
+          <p className="text-xs font-medium">
+            {preview
+              ? "Available in your workspace"
+              : (captureStatus?.replaceAll("_", " ") ?? "Status unavailable")}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => go("AI Visibility")}
+          >
+            Open AI Visibility
+          </Button>
+        </section>
+        <section className={panel}>
+          <h3 className="flex items-center gap-2">
+            <ScanSearch size={16} /> Website crawler
+          </h3>
+          <p className={small}>
+            Inspect reachable public pages, crawl coverage, and discovery files.
+          </p>
+          <p className="text-xs font-medium">
+            {s.scans.some((scan) => scan.status === "completed")
+              ? "Completed audit available"
+              : "Ready to run an audit"}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => go("Site Audit")}>
+            Open Site Audit
+          </Button>
+        </section>
+      </div>
+      {preview ? (
+        <section className={panel}>
+          <h3>Google Search Console</h3>
+          <p className={small}>
+            Import a Search Console CSV in your workspace to compare clicks,
+            impressions, and average position.
+          </p>
+        </section>
+      ) : (
+        <SearchConsoleImports s={s} act={act} />
+      )}
     </div>
   );
 }
@@ -163,8 +228,8 @@ function CompetitorAudits({ s, act }: { s: Snapshot; act: Act }) {
               <ul className="mt-2 space-y-1">
                 {r.body.pages.slice(0, 6).map((p) => (
                   <li key={p.url} className="text-[11px] text-muted-foreground">
-                    <span className="text-foreground">{p.title || p.url}</span> ·{" "}
-                    {p.words} words ·{" "}
+                    <span className="text-foreground">{p.title || p.url}</span>{" "}
+                    · {p.words} words ·{" "}
                     <a
                       className="underline underline-offset-2"
                       href={p.url}

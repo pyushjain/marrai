@@ -8,9 +8,10 @@ import {
   LayoutGrid,
   Menu,
   PanelLeftClose,
+  Plug,
   ScanSearch,
   Settings2,
-  Sparkles,
+  Radar,
   UsersRound,
   X,
 } from "lucide-react";
@@ -25,22 +26,23 @@ const groups = [
     "Workspace",
     [
       ["Overview", LayoutGrid],
-      ["Visibility", ChartNoAxesCombined],
+      ["AI Visibility", ChartNoAxesCombined],
       ["Competitors", UsersRound],
-      ["Site audit", ScanSearch],
+      ["Site Audit", ScanSearch],
     ],
   ],
   [
-    "Agents",
+    "Intelligence",
     [
-      ["Strategist", Sparkles],
+      ["Axiom", Radar],
       ["Experiments", FlaskConical],
-      ["Memory", BrainCircuit],
+      ["Knowledge", BrainCircuit],
     ],
   ],
   [
     "Organization",
     [
+      ["Integrations", Plug],
       ["Activity", Activity],
       ["Settings", Settings2],
     ],
@@ -51,8 +53,15 @@ export type Navigate = (tab: Tab) => void;
 
 const tabs = groups.flatMap(([, items]) => items.map(([name]) => name));
 export const tabSlug = (tab: Tab) => tab.toLowerCase().replaceAll(" ", "-");
+const legacyTabs = new Map<string, Tab>([
+  ["visibility", "AI Visibility"],
+  ["strategist", "Axiom"],
+  ["memory", "Knowledge"],
+]);
 export const tabFromSlug = (slug?: string | null): Tab =>
-  tabs.find((name) => tabSlug(name) === slug) ?? "Overview";
+  tabs.find((name) => tabSlug(name) === slug) ??
+  (slug ? legacyTabs.get(slug) : undefined) ??
+  "Overview";
 
 export function Sidebar({
   tab,
@@ -100,7 +109,7 @@ export function Sidebar({
           setOpen(false);
         }}
         aria-label="Organization settings"
-        className="mb-7 mt-1 flex items-center gap-2.5 rounded-[10px] border bg-white p-2.5 text-left shadow-xs hover:border-zinc-300"
+        className="mb-5 mt-1 flex items-center gap-2.5 rounded-lg border bg-card p-2.5 text-left hover:border-zinc-300"
       >
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#202826] text-sm font-semibold text-white">
           {(organization || s?.project.profile.brand || domain)
@@ -117,7 +126,7 @@ export function Sidebar({
         </div>
         <ChevronRight size={15} className="ml-auto text-muted-foreground" />
       </button>
-      <nav aria-label="Workspace screens" className="space-y-7">
+      <nav aria-label="Workspace screens" className="space-y-5">
         {groups.map(([label, items]) => (
           <div key={label}>
             <p className="mb-2 px-3 text-[11px] font-medium tracking-wide text-muted-foreground">

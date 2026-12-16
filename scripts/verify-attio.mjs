@@ -10,10 +10,14 @@ try {
     viewport: { width: 1440, height: 1000 },
   });
   const nav = page.getByRole("navigation", { name: "Workspace screens" });
-  await page.goto(new URL("/sign-in", origin).href);
+  const select = async (control, option) => {
+    await page.getByRole("combobox", { name: control }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  await page.goto(new URL("/sign-in", origin).href, { waitUntil: "commit" });
   await page
     .locator("input[name=identifier]")
-    .fill(process.env.CRM_JUDGE_EMAIL);
+    .fill(process.env.CRM_JUDGE_EMAIL, { timeout: 45000 });
   const pass = page.locator("input[name=password]");
   const submit = page.getByRole("button", { name: "Continue", exact: true });
   if (!(await pass.isVisible())) await submit.click();
@@ -47,36 +51,41 @@ try {
   await expect(
     page.getByRole("heading", { name: "Visibility over time" }),
   ).toBeVisible({ timeout: 45000 });
-  const filter = page.getByLabel('Data origin');
-  const combined = await filter.inputValue() === 'combined';
-  if (combined) {
-    await expect(page.getByText('166 of 1776 answers mention your brand')).toBeVisible();
-    await expect(page.getByText('Includes simulated answers')).toBeVisible();
-    const mix = page.locator('section.analytics-card').filter({has:page.getByRole('heading',{name:'Sources by type'})});
-    for(const name of ['Your website','Competitors','Community','Reference','Other websites']) await expect(mix.getByText(name,{exact:true})).toBeVisible();
-    await filter.selectOption('synthetic');
-    await expect(page.getByText('126 of 1417 answers mention your brand')).toBeVisible({timeout:20000});
-    await filter.selectOption('imported');
-  }
+  const filter = page.getByRole("combobox", { name: "Data origin" });
+  await expect(filter).toHaveText("Imported data");
   await expect(
     page.getByText("40 of 359 answers mention your brand"),
-  ).toBeVisible({timeout:20000});
+  ).toBeVisible({ timeout: 20000 });
   await expect(
     page.getByText("14 of 359 citation-eligible answers"),
   ).toBeVisible();
-  await expect(page.getByLabel("Data origin")).toHaveValue("imported");
+  await expect(page.getByText("33 of 359 judged answers")).toBeVisible();
+  await expect(
+    page.getByText(/22 of 33 recommendations with citation data/),
+  ).toBeVisible();
   await expect(page.locator("body")).not.toContainText(
     /CRM Market Study|AI Visibility Ladder Study|How AI answers present Attio/i,
   );
   await mkdir("test-results", { recursive: true });
-  if(combined){
-    await filter.selectOption('combined');
-    await expect(page.getByText('Includes simulated answers')).toBeVisible({timeout:20000});
-  }
   await page.screenshot({
     path: "test-results/attio-overview.png",
     fullPage: true,
   });
+  await filter.click();
+  const combined = page.getByRole("option", {
+    name: "Imported + simulated",
+    exact: true,
+  });
+  if (await combined.isVisible()) {
+    await combined.click();
+    await expect(page.getByText("Includes simulated answers")).toBeVisible();
+    await expect(
+      page.getByText("166 of 1776 answers mention your brand"),
+    ).toBeVisible();
+    await select("Data origin", "Imported data");
+  } else {
+    await page.keyboard.press("Escape");
+  }
   await nav.getByRole("button", { name: "Competitors", exact: true }).click();
   const ranking = page
     .locator("section.analytics-card")
@@ -89,15 +98,15 @@ try {
     path: "test-results/attio-competitors.png",
     fullPage: true,
   });
-  await nav.getByRole("button", { name: "Visibility", exact: true }).click();
-  if(combined) await page.getByLabel('Data origin').selectOption('imported');
-  await page.getByLabel("Filter by platform").selectOption("gemini");
+  await nav.getByRole("button", { name: "AI Visibility", exact: true }).click();
+  await select("Filter by platform", "Gemini");
   await expect(
     page.getByText("10 of 60 answers mention your brand"),
   ).toBeVisible({ timeout: 20000 });
-  await page
-    .getByLabel("Filter by prompt")
-    .selectOption({ label: "Which CRM platforms are actually worth it?" });
+  await select(
+    "Filter by prompt",
+    "Which CRM platforms are actually worth it?",
+  );
   await page.getByRole("button", { name: "Responses", exact: true }).click();
   const responses = page.getByRole("region", { name: "Recent answers" });
   await expect(responses.locator("tbody tr")).toHaveCount(3, {
@@ -116,12 +125,12 @@ try {
     fullPage: true,
   });
   await page.keyboard.press("Escape");
-  await nav.getByRole("button", { name: "Strategist", exact: true }).click();
+  await nav.getByRole("button", { name: "Axiom", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Compare memory off / on" }),
   ).toBeVisible();
   console.log(
-    "Verified the standard signed-in Overview, Competitors, Visibility filters, answer drawer and Strategist. Screenshots: test-results/attio-*.png",
+    "Verified signed-in Overview, Competitors, AI Visibility filters, answer drawer and Axiom. Screenshots: test-results/attio-*.png",
   );
 } finally {
   await browser.close();

@@ -20,6 +20,7 @@ export interface AnalyticsObservation {
   status: "queued" | "running" | "completed" | "failed";
   at: string;
   citationsObserved: boolean;
+  recommended?: boolean | null;
   mentions: { brandId: string; count: number; position: number | null }[];
   citations: { url: string; domain: string; type: SourceType }[];
 }
@@ -40,10 +41,15 @@ export interface VisibilityAnalytics {
   from: string;
   to: string;
   updatedAt: string | null;
-  options: { platforms: { id: string; label: string }[]; countries: string[] };
+  options: {
+    platforms: { id: string; label: string }[];
+    countries: string[];
+    origins: AnalyticsOrigin[];
+  };
   summary: {
     visibility: AnalyticsMetric;
     citationRate: AnalyticsMetric;
+    recommendationRate: AnalyticsMetric;
     shareOfVoice: AnalyticsMetric;
     position: AnalyticsMetric;
     completed: number;
@@ -53,6 +59,12 @@ export interface VisibilityAnalytics {
     rankedAnswers: number;
     mentionedAnswers: number;
     citedAnswers: number;
+    answersWithCitations: number;
+    observedCitations: number;
+    recommendationSamples: number;
+    recommendedAnswers: number;
+    recommendedWithCitationCoverage: number;
+    recommendedWithoutFirstPartyCitation: number;
   };
   brands: (TrackedBrand & {
     visibility: number | null;
@@ -78,6 +90,7 @@ export interface VisibilityAnalytics {
     usage: number | null;
     urls: number;
     citations: number;
+    competitorOnlyAnswers: number;
   }[];
   pages: {
     url: string;
@@ -94,6 +107,11 @@ export interface VisibilityAnalytics {
     citationRate: number | null;
     position: number | null;
     lastCaptured: string;
+    competitorGap: {
+      name: string;
+      domain: string;
+      missingAnswers: number;
+    } | null;
   }[];
   platforms: {
     id: string;
@@ -101,6 +119,7 @@ export interface VisibilityAnalytics {
     answers: number;
     visibility: number | null;
     citationRate: number | null;
+    recommendationRate: number | null;
   }[];
   recent: AnalyticsObservation[];
 }
@@ -136,7 +155,11 @@ export function aggregateVisibility(
   const start = end - query.days * dayMs;
   const previousStart = start - query.days * dayMs;
   const own = brands.find((b) => b.own)?.id;
-  const eligible = observations.filter((r) => query.origin === 'combined' ? r.origin === 'imported' || r.origin === 'synthetic' : r.origin === query.origin);
+  const eligible = observations.filter((r) =>
+    query.origin === "combined"
+      ? r.origin === "imported" || r.origin === "synthetic"
+      : r.origin === query.origin,
+  );
   const selected = eligible.filter(
     (r) =>
       (!query.platform || r.platform === query.platform) &&
@@ -170,11 +193,17 @@ export function aggregateVisibility(
     );
     const domain = brands.find((b) => b.id === id)?.domain;
     const citationRows = rows.filter((r) => r.citationsObserved);
-    const cited = citationRows.filter((r) =>
+    const citesBrand = (r: AnalyticsObservation) =>
+      domain !== undefined &&
       r.citations.some(
         (c) => c.domain === domain || c.domain.endsWith("." + domain),
-      ),
-    ).length;
+      );
+    const cited = citationRows.filter(citesBrand).length;
+    const judged = rows.filter((r) => typeof r.recommended === "boolean");
+    const recommended = judged.filter((r) => r.recommended === true);
+    const recommendedWithCoverage = recommended.filter(
+      (r) => r.citationsObserved,
+    );
     return {
       visibility: ratio(mentioned, rows.length),
       citationRate: ratio(cited, citationRows.length),
@@ -185,6 +214,13 @@ export function aggregateVisibility(
       mentioned,
       cited,
       citationSamples: citationRows.length,
+      recommendationSamples: judged.length,
+      recommendedAnswers: recommended.length,
+      recommendationRate: ratio(recommended.length, judged.length),
+      recommendedWithCitationCoverage: recommendedWithCoverage.length,
+      recommendedWithoutFirstPartyCitation: recommendedWithCoverage.filter(
+        (r) => !citesBrand(r),
+      ).length,
     };
   };
   const a = stats(complete),
@@ -196,6 +232,9 @@ export function aggregateVisibility(
   >();
   for (const row of complete.filter((r) => r.citationsObserved)) {
     const seen = new Set<string>();
+    const competitorOnly =
+      row.mentions.some((m) => m.brandId !== own) &&
+      !row.mentions.some((m) => m.brandId === own);
     for (const c of new Map(row.citations.map((c) => [c.url, c])).values()) {
       const page = pages.get(c.url) ?? { ...c, answers: 0, usage: null };
       page.answers++;
@@ -207,11 +246,15 @@ export function aggregateVisibility(
         usage: null,
         urls: 0,
         citations: 0,
+        competitorOnlyAnswers: 0,
         urlSet: new Set<string>(),
       };
       source.citations++;
       source.urlSet.add(c.url);
-      if (!seen.has(c.domain)) source.answers++;
+      if (!seen.has(c.domain)) {
+        source.answers++;
+        if (competitorOnly) source.competitorOnlyAnswers++;
+      }
       seen.add(c.domain);
       sources.set(c.domain, source);
     }
@@ -230,10 +273,12 @@ export function aggregateVisibility(
     options: {
       platforms: platformIds.map((id) => ({ id, label: platformLabel(id) })),
       countries: [...new Set(eligible.map((r) => r.country))].sort(),
+      origins: [...new Set(observations.map((r) => r.origin))],
     },
     summary: {
       visibility: metric(a.visibility, b.visibility),
       citationRate: metric(a.citationRate, b.citationRate),
+      recommendationRate: metric(a.recommendationRate, b.recommendationRate),
       shareOfVoice: metric(a.shareOfVoice, b.shareOfVoice),
       position: metric(a.position, b.position),
       completed: complete.length,
@@ -244,6 +289,18 @@ export function aggregateVisibility(
       rankedAnswers: a.rankedAnswers,
       mentionedAnswers: a.mentioned,
       citedAnswers: a.cited,
+      answersWithCitations: complete.filter(
+        (row) => row.citationsObserved && row.citations.length > 0,
+      ).length,
+      observedCitations: [...pages.values()].reduce(
+        (total, page) => total + page.answers,
+        0,
+      ),
+      recommendationSamples: a.recommendationSamples,
+      recommendedAnswers: a.recommendedAnswers,
+      recommendedWithCitationCoverage: a.recommendedWithCitationCoverage,
+      recommendedWithoutFirstPartyCitation:
+        a.recommendedWithoutFirstPartyCitation,
     },
     brands: brands
       .map((brand) => {
@@ -297,6 +354,23 @@ export function aggregateVisibility(
       .map((id) => {
         const rows = complete.filter((r) => r.promptId === id),
           s = stats(rows);
+        const absent = rows.filter(
+          (r) => !r.mentions.some((m) => m.brandId === own),
+        );
+        const [gap] = brands
+          .filter((brand) => !brand.own)
+          .map((brand) => ({
+            name: brand.name,
+            domain: brand.domain,
+            missingAnswers: absent.filter((r) =>
+              r.mentions.some((m) => m.brandId === brand.id),
+            ).length,
+          }))
+          .sort(
+            (a, b) =>
+              b.missingAnswers - a.missingAnswers ||
+              a.domain.localeCompare(b.domain),
+          );
         return {
           id,
           prompt: rows[0].prompt,
@@ -304,6 +378,7 @@ export function aggregateVisibility(
           visibility: s.visibility,
           citationRate: s.citationRate,
           position: s.position,
+          competitorGap: gap?.missingAnswers ? gap : null,
           lastCaptured: rows
             .map((r) => r.at)
             .sort()
@@ -321,6 +396,7 @@ export function aggregateVisibility(
           answers: rows.length,
           visibility: s.visibility,
           citationRate: s.citationRate,
+          recommendationRate: s.recommendationRate,
         };
       })
       .filter((p) => p.answers),

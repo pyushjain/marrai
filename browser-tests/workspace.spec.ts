@@ -61,7 +61,9 @@ test("visibility analytics filters, exports, and opens captured evidence", async
   await expect(range).toBeFocused();
   await expect(dates).toHaveCount(0);
   await range.press("Space");
+  await expect(dates.getByRole("option", { name: "Last 30 days", selected: true })).toBeFocused();
   await page.keyboard.press("ArrowUp");
+  await expect(dates.getByRole("option", { name: "Last 7 days" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(range).toHaveText("Last 7 days");
   await expect(
@@ -126,13 +128,14 @@ test("workspace navigation fits a narrow screen and filters responses", async ({
   for (const name of [
     "Overview",
     "Competitors",
-    "Site audit",
-    "Strategist",
+    "Site Audit",
+    "Axiom",
     "Experiments",
-    "Memory",
+    "Knowledge",
+    "Integrations",
     "Activity",
     "Settings",
-    "Visibility",
+    "AI Visibility",
   ]) {
     await page.getByRole("button", { name: "Open menu" }).click();
     await page
@@ -177,10 +180,10 @@ test("workspace tabs survive reload and follow browser history", async ({
   const heading = (name: string) =>
     page.getByRole("heading", { name, level: 1 });
 
-  await nav.getByRole("button", { name: "Visibility", exact: true }).click();
-  await expect(page).toHaveURL(/\/demo\?ref=workspace&tab=visibility$/);
+  await nav.getByRole("button", { name: "AI Visibility", exact: true }).click();
+  await expect(page).toHaveURL(/\/demo\?ref=workspace&tab=ai-visibility$/);
   await page.reload();
-  await expect(heading("Visibility")).toBeVisible();
+  await expect(heading("AI Visibility")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Visibility over time" }),
   ).toBeVisible();
@@ -191,11 +194,20 @@ test("workspace tabs survive reload and follow browser history", async ({
   await expect(heading("Competitors")).toBeVisible();
 
   await page.goBack();
-  await expect(heading("Visibility")).toBeVisible();
+  await expect(heading("AI Visibility")).toBeVisible();
   await page.goForward();
   await expect(heading("Competitors")).toBeVisible();
   await nav.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\?ref=workspace$/);
+  await page.getByRole("button", { name: "Investigate with Axiom" }).click();
+  await expect(heading("Axiom")).toBeVisible();
+  await expect(
+    page.getByText(/Investigate the visibility results/),
+  ).toBeVisible();
+  await page.goto("/demo?tab=strategist");
+  await expect(heading("Axiom")).toBeVisible();
+  await page.goto("/demo?tab=memory");
+  await expect(heading("Knowledge")).toBeVisible();
 });
 
 test("onboarding validates competitors, preserves edits and previews a first prompt", async ({
@@ -255,7 +267,7 @@ test("site audit connects canvas nodes, discovery files, and filtered crawl resu
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/demo");
-  await page.getByRole("button", { name: "Site audit", exact: true }).click();
+  await page.getByRole("button", { name: "Site Audit", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Crawl explorer" }),
   ).toBeVisible();

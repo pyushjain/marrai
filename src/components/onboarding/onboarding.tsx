@@ -203,7 +203,7 @@ function Wizard({
     join
       ? "We found your team through your verified work email. You’ll share their prompts, experiments and memory."
       : "Your agents will use this information to track your brand in AI answers.",
-    "Give your Strategist a starting point. You can update it in Settings.",
+    "Give Axiom a starting point. You can update it in Settings.",
   ];
   return (
     <div className="setup">
@@ -604,7 +604,7 @@ function WorkspacePreview({
             </div>
             <div className="flex items-center gap-2.5 text-sm font-medium">
               <Sparkles size={16} className="text-emerald-700" />
-              Strategist
+              Axiom
             </div>
             <p className="-mt-3 text-[14px] leading-relaxed text-zinc-600">
               {join

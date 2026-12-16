@@ -87,6 +87,9 @@ test("visibility, share, ranks and citations each use their own eligible denomin
   assert.equal(report.summary.shareOfVoice.value, 0.75);
   assert.equal(report.summary.citationRate.value, 1);
   assert.equal(report.summary.citationSamples, 1);
+  assert.equal(report.summary.answersWithCitations, 1);
+  assert.equal(report.summary.observedCitations, 2);
+  assert.equal(report.summary.recommendationRate.value, null);
   assert.equal(report.summary.position.value, 2);
   assert.equal(report.summary.rankedAnswers, 1);
   assert.equal(report.summary.failed, 1);
@@ -383,6 +386,41 @@ test(
         ),
         [],
       );
+      const metrics = await analytics(s.db, p, { days: 30 }, now);
+      assert.equal(metrics.query.origin, "live");
+      assert.deepEqual(
+        new Set(metrics.options.origins),
+        new Set(["live", "synthetic"]),
+      );
+      assert.equal(metrics.summary.recommendedAnswers, 2);
+      assert.equal(metrics.summary.recommendedWithCitationCoverage, 1);
+      assert.equal(metrics.summary.recommendedWithoutFirstPartyCitation, 1);
+
+      const otherStore = new Store(other);
+      const tracked = await otherStore.add({
+        kind: "prompt",
+        title: prompt.title,
+        body: {},
+      });
+      const historicalDate = "2026-10-03T12:00:00Z";
+      await otherStore.add({
+        kind: "visibility",
+        title: prompt.title,
+        origin: "imported",
+        at: historicalDate,
+        body: { ...body, promptId: tracked.id, at: historicalDate },
+      });
+      await otherStore.add({
+        kind: "visibility",
+        title: prompt.title,
+        origin: "synthetic",
+        at: now,
+        body: { ...body, promptId: tracked.id },
+      });
+      const historical = await analytics(s.db, other, { days: 30 }, now);
+      assert.equal(historical.query.origin, "imported");
+      assert.equal(historical.to, "2026-10-03");
+      assert.equal(historical.summary.completed, 1);
       await s.update(prompt.id, "archived", prompt.body);
       assert.equal(
         (

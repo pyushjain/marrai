@@ -131,7 +131,7 @@ export async function persistFacts(db: Database, project: Project, row: Entry) {
       capture?.snapshotId ?? b.snapshotId ?? null,
       fact.citationsObserved,
       capture?.searched ?? null,
-      b.recommended ?? null,
+      fact.recommended,
       b.error ?? null,
       fact.at,
       row.created_at,
@@ -203,20 +203,31 @@ export async function analytics(
   },
   now = new Date().toISOString(),
 ) {
-  // A workspace containing only imported responses should open populated. An
-  // explicitly selected origin (including an empty live cohort) always wins.
+  const { rows: cohorts } = await db.query<{
+    origin: AnalyticsObservation["origin"];
+    latest: string;
+  }>(
+    `select origin,to_char(max(observed_at) at time zone 'UTC','YYYY-MM-DD') as latest
+     from marrai.visibility_responses where project_id=$1 and observed_at < ($2::date + 1)::timestamp at time zone 'UTC'
+     group by origin order by max(observed_at) filter(where status='completed') desc nulls last,max(observed_at) desc,origin`,
+    [project.id, now.slice(0, 10)],
+  );
   const origin =
     filters.origin ??
     (project.demo
       ? "synthetic"
-      : ((
-          await db.query<{ origin: AnalyticsQuery["origin"] }>(
-            `select case when bool_or(origin='imported') and bool_or(origin='synthetic') then 'combined'
-                else (array_agg(origin order by observed_at desc))[1] end as origin
-              from (select origin,max(observed_at) as observed_at from marrai.visibility_responses where project_id=$1 group by origin) cohorts`,
-            [project.id],
-          )
-        ).rows[0]?.origin ?? "live"));
+      : (cohorts.find((cohort) => cohort.origin !== "synthetic")?.origin ??
+        cohorts[0]?.origin ??
+        "live"));
+  const origins = origin === "combined" ? ["imported", "synthetic"] : [origin];
+  const end =
+    origin === "live" || project.demo
+      ? now
+      : (cohorts
+          .filter((cohort) => origins.includes(cohort.origin))
+          .map((cohort) => cohort.latest)
+          .sort()
+          .at(-1) ?? now);
   const query: AnalyticsQuery = { ...filters, origin };
   const brands = (
     await db.query<TrackedBrand>(
@@ -228,7 +239,7 @@ export async function analytics(
   const rows = (
     await db.query<AnalyticsObservation>(
       `select r.id,r.prompt_id as "promptId",r.prompt_text as prompt,r.provider,r.platform,r.model,r.country,r.origin,r.status,
-      to_char(r.observed_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at,r.citations_observed as "citationsObserved",
+      to_char(r.observed_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at,r.citations_observed as "citationsObserved",r.recommended,
       coalesce((select jsonb_agg(jsonb_build_object('brandId',m.brand_id,'count',m.occurrences,'position',k.position))
         from marrai.brand_mentions m join marrai.tracked_brands b on b.project_id=m.project_id and b.id=m.brand_id and b.active
         left join marrai.brand_rankings k on k.project_id=m.project_id and k.response_id=m.response_id and k.brand_id=m.brand_id
@@ -239,20 +250,17 @@ export async function analytics(
     from marrai.visibility_responses r where r.project_id=$1 and r.origin=any($2::text[])
       and r.observed_at >= ($3::date - ($4::int * 2 - 1))::timestamp at time zone 'UTC'
       and r.observed_at < ($3::date + 1)::timestamp at time zone 'UTC'`,
-      [
-        project.id,
-        origin === "combined" ? ["imported", "synthetic"] : [origin],
-        now.slice(0, 10),
-        query.days,
-      ],
+      [project.id, origins, end.slice(0, 10), query.days],
     )
   ).rows;
-  return aggregateVisibility(
+  const report = aggregateVisibility(
     brands.length ? brands : projectBrands(project),
     rows,
     query,
-    now,
+    end,
   );
+  report.options.origins = cohorts.map((cohort) => cohort.origin);
+  return report;
 }
 
 const count = z.number().int().nonnegative();

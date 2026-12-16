@@ -25,3 +25,7 @@ Dependency review: updated affected transitive packages within supported ranges 
 ## Axiom milestone 1
 
 Verified Cloud bank access after replacing an inference-only key, ran a live retain/recall/reflect check in a dedicated synthetic bank, and recovered both dated Attio retention jobs. The configured GPT-5 Nano deployment returned validated structured output with low reasoning effort and provider token counts. Production runs now assemble bounded, inspectable analytics and relevant audit evidence separately from the controlled paired snapshot. See [PROGRESS.md](../PROGRESS.md) for continuation.
+
+## Axiom milestone 2
+
+Shipped workspace navigation with legacy links, measured analytics defaults, coverage-aware metrics, competitor prompt and citation gaps, and contextual investigations from dashboards and audits. Verified the measured and combined Attio cohorts against the existing hosted data. Google Search Console uses CSV imports. The Command Center and workflow execution are subsequent milestones.

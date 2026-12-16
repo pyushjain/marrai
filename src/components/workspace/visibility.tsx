@@ -35,18 +35,21 @@ export function VisibilityScreen({
   preview,
   load,
   inspect,
+  investigate,
 }: {
   s: Snapshot;
   act: Act;
   preview: boolean;
   load?: LoadAnalytics;
   inspect: (id: string) => void;
+  investigate: (task: string) => void;
 }) {
   return (
     <AnalyticsDashboard
       s={s}
       load={load}
       inspect={inspect}
+      investigate={investigate}
       mode="visibility"
       promptManager={<PromptManager s={s} act={act} preview={preview} />}
     />
@@ -90,10 +93,12 @@ function PromptManager({
               onValueChange={(value) =>
                 setPlatform(value as VisibilityPlatform)
               }
-              options={Object.entries(visibilityPlatforms).map(([value, p]) => ({
-                value,
-                label: p.label,
-              }))}
+              options={Object.entries(visibilityPlatforms).map(
+                ([value, p]) => ({
+                  value,
+                  label: p.label,
+                }),
+              )}
             />
             {visibilityPlatforms[platform].localized ? (
               <DashboardSelect

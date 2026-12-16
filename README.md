@@ -8,21 +8,22 @@ SEO teams can usually see a drop in citations. It is harder to answer *“What d
 
 ## The product
 
-For the hackathon's **signed-in Attio CRM workspace**, see [provisioning and the judge walkthrough](docs/ATTIO-STUDY.md). It uses the published visibility study and the normal Clerk workspace, with dated source records for the Strategist.
+For the hackathon's **signed-in Attio CRM workspace**, see [provisioning and the judge walkthrough](docs/ATTIO-STUDY.md). It uses the published visibility study and the normal Clerk workspace, with dated source records for Axiom.
 
 With the frontend running, open [the read-only workspace preview](http://localhost:3000/demo) without signing in. Its fictional responses, memories and scripted comparison illustrate the interface. It never calls a model or accesses a project. Use the signed-in workspace for the live demonstration.
 
 | Workspace screen | What you can do |
 |---|---|
-| Overview | Review AI visibility, first-party citation rate, share of voice and recommendation rate. Select a chart date to prepare a Strategist question. |
-| Visibility | Capture ChatGPT, Gemini, and Google AI Mode answers through Bright Data. Compare trends by prompt and market and inspect citations. |
+| Overview | Review mentions, recommendations, first-party citation rate, tracked mention share and explicit rank. Send a measured gap to Axiom. |
+| AI Visibility | Capture ChatGPT, Gemini, and Google AI Mode answers through Bright Data. Compare trends by prompt and market and inspect citations. |
 | Site audit | Crawl up to 20 reachable HTML pages, check discovery files, and inspect the crawl map, findings, and previous snapshots. |
 | Activity | Open the source record for a recent observation or decision. |
 | Settings | Review a draft from an audit or confirm a business profile. |
 | Competitors | Compare observed mentions, cited responses, citation gaps and public page audits for up to three competitors. |
 | Experiments | Propose from a recommendation, approve, start, evaluate, classify results and record confounders. |
-| Memory | Inspect source IDs and sync status, retry failed retention, recall actual units and reflect on history. |
-| Strategist | Start a fresh evidence-backed session, give feedback, or compare two independently generated recommendations using one current-evidence snapshot. |
+| Knowledge | Review business context and saved decisions, find past evidence, and summarize findings. |
+| Axiom | Start an evidence-backed investigation, give feedback, or compare two independently generated recommendations using one current-evidence snapshot. |
+| Integrations | Review Bright Data and crawl status and import your own Google Search Console CSV. |
 
 ## Run locally
 

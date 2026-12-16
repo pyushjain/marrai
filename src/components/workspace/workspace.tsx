@@ -14,7 +14,6 @@ import {
   LoaderCircle,
   PanelLeftOpen,
   RefreshCw,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
@@ -22,14 +21,14 @@ import type { Entry, Snapshot, Profile } from "@marrai/contracts";
 import { apiClient } from "./client";
 import {
   Strategy,
-  Memory,
+  Knowledge,
   Experiments,
   ProfileForm,
   panel,
   small,
   type Act,
 } from "./learning";
-import { Competitors } from "./intelligence";
+import { Competitors, Integrations } from "./intelligence";
 import { VisibilityScreen } from "./visibility";
 import type { LoadAnalytics } from "./analytics";
 import { Audit } from "./audit";
@@ -188,9 +187,13 @@ export function Dashboard({
       window.history.pushState(null, "", url);
       window.dispatchEvent(new Event(tabChange));
     }
-    if (next !== "Strategist") setQuestion("");
+    if (next !== "Axiom") setQuestion("");
     setFailure("");
     window.scrollTo(0, 0);
+  }
+  function investigate(task: string) {
+    setQuestion(task);
+    go("Axiom");
   }
   const act: Act = async (path, payload, method = "POST") => {
     if (!request) {
@@ -242,13 +245,10 @@ export function Dashboard({
       setFailure(e instanceof Error ? e.message : "Record unavailable");
     }
   }
-  const status = s?.capabilities.find(
-    (c) => c.provider === "hindsight",
-  )?.status;
   return (
     <div className={"dashboard" + (collapsed ? " collapsed" : "")}>
       <div className="dashboard-main">
-        <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3 border-b bg-white px-4 sm:px-7 xl:px-9">
+        <header className="sticky top-0 z-20 flex h-[54px] items-center gap-3 border-b bg-background px-4 sm:px-7 xl:px-9">
           <Sidebar
             {...{ tab, go, s, domain, preview }}
             organization={member?.organization}
@@ -277,17 +277,6 @@ export function Dashboard({
                 {preview ? "Synthetic preview · Read only" : "Synthetic demo"}
               </span>
             )}
-            {status && tab !== "Overview" && tab !== "Visibility" && (
-              <button
-                className="hidden items-center gap-2 text-xs text-muted-foreground md:flex"
-                onClick={() => go("Memory")}
-              >
-                <span
-                  className={`size-1.5 rounded-full ${status === "operational" ? "bg-emerald-500" : "bg-amber-500"}`}
-                />
-                Hindsight · {status.replaceAll("_", " ")}
-              </button>
-            )}
             {!preview && s && (
               <button
                 className="icon-button"
@@ -304,20 +293,20 @@ export function Dashboard({
             {account}
           </div>
         </header>
-        <div className="mx-auto max-w-[1480px] space-y-5 px-4 py-6 sm:px-7 xl:px-9 xl:py-8">
+        <main className="mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-7 xl:px-9 xl:py-7">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h1 className="text-[24px] font-semibold tracking-[-.035em]">
+              <h1 className="text-[26px] font-semibold tracking-[-.04em]">
                 {tab}
               </h1>
               {(tab === "Overview" ||
-                tab === "Visibility" ||
+                tab === "AI Visibility" ||
                 tab === "Competitors" ||
-                tab === "Site audit") && (
+                tab === "Site Audit") && (
                 <p className="mt-1 text-[13px] text-muted-foreground">
                   {tab === "Overview"
                     ? "Your brand’s presence across AI search, at a glance."
-                    : tab === "Visibility"
+                    : tab === "AI Visibility"
                       ? "Measure how AI sees your brand. Explore the answers behind the numbers."
                       : tab === "Competitors"
                         ? "Compare visibility, rankings and mentions against your competitors."
@@ -325,13 +314,6 @@ export function Dashboard({
                 </p>
               )}
             </div>
-            {tab !== "Strategist" &&
-              tab !== "Overview" &&
-              tab !== "Visibility" && (
-                <Button onClick={() => go("Strategist")}>
-                  <Sparkles /> {preview ? "View strategy" : "Ask Strategist"}
-                </Button>
-              )}
           </div>
           {(error || failure) && (
             <div
@@ -373,19 +355,26 @@ export function Dashboard({
                   go={go}
                   inspect={openRecord}
                   load={loadAnalytics}
+                  investigate={investigate}
                 />
               )}
-              {tab === "Visibility" && (
+              {tab === "AI Visibility" && (
                 <VisibilityScreen
                   s={s}
                   act={act}
                   preview={preview}
                   load={loadAnalytics}
                   inspect={openRecord}
+                  investigate={investigate}
                 />
               )}
-              {tab === "Site audit" && (
-                <Audit s={s} act={act} preview={preview} />
+              {tab === "Site Audit" && (
+                <Audit
+                  s={s}
+                  act={act}
+                  preview={preview}
+                  investigate={investigate}
+                />
               )}
               {tab === "Competitors" && (
                 <Competitors
@@ -393,9 +382,10 @@ export function Dashboard({
                   act={act}
                   load={loadAnalytics}
                   inspect={openRecord}
+                  investigate={investigate}
                 />
               )}
-              {tab === "Strategist" && (
+              {tab === "Axiom" && (
                 <Strategy
                   initialTask={question}
                   runs={s.runs}
@@ -414,13 +404,16 @@ export function Dashboard({
                   go={go}
                 />
               )}
-              {tab === "Memory" && (
-                <Memory
+              {tab === "Knowledge" && (
+                <Knowledge
                   data={s.memory}
                   act={act}
                   inspect={openRecord}
-                  status={status}
+                  profile={s.project.profile}
                 />
+              )}
+              {tab === "Integrations" && (
+                <Integrations s={s} act={act} go={go} preview={preview} />
               )}
               {tab === "Activity" && (
                 <section className={panel}>
@@ -441,7 +434,7 @@ export function Dashboard({
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className={small}>
-                      Give the Strategist your goals and limits for {domain}.
+                      Give Axiom your goals and constraints for {domain}.
                     </p>
                     {s.scans.some(
                       (r) =>
@@ -462,7 +455,7 @@ export function Dashboard({
                     ) : (
                       <Button
                         variant="outline"
-                        onClick={() => go("Site audit")}
+                        onClick={() => go("Site Audit")}
                       >
                         Audit site for suggestions
                       </Button>
@@ -479,11 +472,32 @@ export function Dashboard({
                     p={draft ? { ...s.project, profile: draft } : s.project}
                     act={act}
                   />
+                  <details className={panel}>
+                    <summary className="font-medium">
+                      Provider diagnostics
+                    </summary>
+                    <dl className="divide-y">
+                      {s.capabilities.map((capability) => (
+                        <div
+                          key={capability.provider}
+                          className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+                        >
+                          <dt className="capitalize">{capability.provider}</dt>
+                          <dd className="text-muted-foreground">
+                            {capability.status.replaceAll("_", " ")}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <p className={small}>
+                      Hindsight project bank · {s.memory.bank}
+                    </p>
+                  </details>
                 </div>
               )}
             </fieldset>
           )}
-        </div>
+        </main>
       </div>
       {(notice || busy) && (
         <div
@@ -595,6 +609,13 @@ function VisibilityEvidence({ record }: { record: Entry }) {
       </div>
       {record.status === "completed" ? (
         <>
+          {typeof body.recommended === "boolean" && (
+            <p className="text-xs text-muted-foreground">
+              {body.recommended
+                ? "The answer recommended your brand."
+                : "The answer did not recommend your brand."}
+            </p>
+          )}
           {counts && (
             <div>
               <h3 className="mb-2">Brand mentions</h3>

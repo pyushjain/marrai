@@ -164,6 +164,8 @@ export function observationFromEntry(
       completed && typeof b.at === "string" ? b.at : row.observed_at,
     ).toISOString(),
     citationsObserved: completed && capture?.citationsObserved !== false,
+    recommended:
+      completed && typeof b.recommended === "boolean" ? b.recommended : null,
     mentions: completed
       ? brands.flatMap((brand) => {
           const count =

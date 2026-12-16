@@ -5,6 +5,7 @@ import type {
   Experiment,
   MemoryUnit,
   Project,
+  Profile,
   StrategyResult,
   Snapshot,
   SyncEvent,
@@ -15,7 +16,7 @@ import {
   ArrowUpRight,
   Columns2,
   FlaskConical,
-  Sparkles,
+  Radar,
 } from "lucide-react";
 import type { Navigate } from "./navigation";
 import { Button } from "@/components/ui/button";
@@ -224,8 +225,8 @@ export function Strategy({
         <div className={panel + " agent"}>
           <label className="font-semibold">
             <span className="flex items-center gap-2 text-emerald-800">
-              <Sparkles size={16} />
-              Ask the Strategist
+              <Radar size={16} />
+              Investigation question
             </span>
             <textarea
               className={input + " mt-3! resize-y"}
@@ -243,7 +244,7 @@ export function Strategy({
                 act("/strategist/runs", { task });
               }}
             >
-              Start fresh session <ArrowRight />
+              Run investigation <ArrowRight />
             </Button>
             <Button
               variant="outline"
@@ -383,7 +384,10 @@ export function Strategy({
                         label="Recommendation decision"
                         defaultValue="approved"
                         options={[
-                          { value: "approved", label: "Approve recommendation" },
+                          {
+                            value: "approved",
+                            label: "Approve recommendation",
+                          },
                           { value: "rejected", label: "Reject recommendation" },
                         ]}
                       />
@@ -438,11 +442,11 @@ export function Experiments({
           <FlaskConical size={20} className="text-emerald-700" />
           <h3>Plan your first experiment</h3>
           <p>
-            Start a Strategist session, review the evidence and propose a
+            Run an Axiom investigation, review the evidence and propose a
             measurable change.
           </p>
-          <Button onClick={() => go("Strategist")}>
-            Open Strategist <ArrowRight />
+          <Button onClick={() => go("Axiom")}>
+            Open Axiom <ArrowRight />
           </Button>
         </section>
       )}
@@ -467,10 +471,11 @@ export function Experiments({
               <p className={small}>
                 Confounders · {r.body.outcome.confounders}
               </p>
-              <button className="link" onClick={() => go("Memory")}>
-                Hindsight sync ·{" "}
-                {events.find((e) => e.source_id === r.id)?.status ??
-                  "No recent event"}{" "}
+              <button className="link" onClick={() => go("Knowledge")}>
+                {events.find((e) => e.source_id === r.id)?.status ===
+                "completed"
+                  ? "View saved outcome"
+                  : "View outcome in Knowledge"}{" "}
                 <ArrowRight size={13} />
               </button>
             </div>
@@ -591,32 +596,54 @@ export interface MemoryView {
   events: SyncEvent[];
   activity: Entry<{ hypothesis?: string; units?: MemoryUnit[] }>[];
 }
-export function Memory({
+export function Knowledge({
   data,
   act,
   inspect,
-  status,
+  profile,
 }: {
   data: MemoryView;
   act: Act;
   inspect: Inspect;
-  status?: string;
+  profile: Partial<Profile>;
 }) {
   const [task, set] = useState(
     "What constraints and experiment outcomes should inform the next decision?",
   );
   return (
     <>
+      <section className={panel}>
+        <h3>Business context</h3>
+        {profile.audience || profile.goals || profile.constraints ? (
+          <dl className="grid gap-3 sm:grid-cols-3">
+            {[
+              ["Audience", profile.audience],
+              ["Goals", profile.goals],
+              ["Constraints", profile.constraints],
+            ].map(
+              ([name, value]) =>
+                value && (
+                  <div key={name}>
+                    <dt className="text-xs text-muted-foreground">{name}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ),
+            )}
+          </dl>
+        ) : (
+          <p className={small}>
+            Add audience, goals, and constraints in Settings to give Axiom
+            business context.
+          </p>
+        )}
+      </section>
       <div className={panel + " agent"}>
         <h3 className="flex items-center gap-2">
-          <BrainCircuit size={17} className="text-emerald-700" /> Hindsight{" "}
-          {status && (
-            <span className={small}>· {status.replaceAll("_", " ")}</span>
-          )}
+          <BrainCircuit size={17} className="text-emerald-700" /> Explore past
+          decisions
         </h3>
-        <p className={small}>Project bank · {data.bank}</p>
         <label className="block font-medium">
-          Memory question
+          Question about your history
           <input
             className={input}
             value={task}
@@ -629,14 +656,14 @@ export function Memory({
             disabled={task.trim().length < 3}
             onClick={() => act("/memory/recall", { task })}
           >
-            Recall sources
+            Find past evidence
           </Button>{" "}
           <Button
             variant="outline"
             disabled={task.trim().length < 3}
             onClick={() => act("/memory/reflect", { task })}
           >
-            Reflect on history
+            Summarize findings
           </Button>
         </div>
       </div>
@@ -644,43 +671,55 @@ export function Memory({
         <article key={r.id} className={panel}>
           <strong>{r.title}</strong>
           {r.body.hypothesis ? (
-            <p>Reflection hypothesis: {r.body.hypothesis}</p>
+            <p>{r.body.hypothesis}</p>
           ) : (
             <Units units={r.body.units ?? []} inspect={inspect} />
           )}
         </article>
       ))}
-      <h3 className="font-semibold">Retention ledger</h3>
+      <h3 className="font-semibold">Saved observations and decisions</h3>
       {!data.events.length && (
         <p>
-          Confirm a business constraint or complete an experiment to retain an
-          experience.
+          Confirm business context or record an experiment outcome to build your
+          history.
         </p>
       )}
-      {data.events.map((e) => (
-        <article key={e.id} className={panel}>
-          <p>{e.payload.text}</p>
-          <p className={small}>
-            {e.payload.category.replaceAll("_", " ")} · {e.payload.origin} ·{" "}
-            {new Date(e.payload.at).toLocaleDateString("en-US", {
-              timeZone: "UTC",
-            })}
-          </p>
-          <Source id={e.source_id} inspect={inspect} />{" "}
-          <span className="ml-2 rounded bg-muted px-2 py-1 text-xs font-medium">
-            {e.status === "completed" ? "Ingestion confirmed" : e.status}
-          </span>{" "}
-          {e.error}
-          {e.status === "failed" && (
-            <Button
-              variant="outline"
-              onClick={() => act(`/memory/${e.id}/retry`, {})}
-            >
-              Retry retention
-            </Button>
-          )}
-        </article>
-      ))}
+      {data.events
+        .filter((e) => e.status === "completed")
+        .map((e) => (
+          <article key={e.id} className={panel}>
+            <p>{e.payload.text}</p>
+            <p className={small}>
+              {e.payload.category.replaceAll("_", " ")} · {e.payload.origin} ·{" "}
+              {new Date(e.payload.at).toLocaleDateString("en-US", {
+                timeZone: "UTC",
+              })}
+            </p>
+            <Source id={e.source_id} inspect={inspect} />
+          </article>
+        ))}
+      {data.events.some((event) => event.status !== "completed") && (
+        <details className={panel}>
+          <summary className="font-medium">Knowledge sync diagnostics</summary>
+          {data.events
+            .filter((event) => event.status !== "completed")
+            .map((event) => (
+              <div key={event.id} className="space-y-2 border-t pt-3">
+                <p>{event.payload.text}</p>
+                <p className={small}>{event.error ?? event.status}</p>
+                {event.status === "failed" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => act(`/memory/${event.id}/retry`, {})}
+                  >
+                    Retry sync
+                  </Button>
+                )}
+              </div>
+            ))}
+        </details>
+      )}
     </>
   );
 }

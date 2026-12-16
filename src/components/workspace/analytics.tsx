@@ -60,6 +60,48 @@ const dateRanges = [
   { value: "30", label: "Last 30 days" },
   { value: "90", label: "Last 90 days" },
 ];
+const originLabel: Record<AnalyticsQuery["origin"], string> = {
+  live: "Live captures",
+  imported: "Imported data",
+  synthetic: "Simulated data",
+  combined: "Imported + simulated",
+};
+const originNote: Record<AnalyticsQuery["origin"], string> = {
+  live: "Live captures",
+  imported: "Measured imports",
+  synthetic: "Simulated observations",
+  combined: "Includes simulated answers",
+};
+function OriginFilter({
+  data,
+  origin,
+  onChange,
+}: {
+  data: VisibilityAnalytics | undefined;
+  origin: AnalyticsQuery["origin"];
+  onChange: (origin: AnalyticsQuery["origin"]) => void;
+}) {
+  const options = new Set<AnalyticsQuery["origin"]>([
+    "live",
+    "imported",
+    ...(data?.options.origins ?? []),
+    origin,
+  ]);
+  if (options.has("synthetic") && data?.options.origins?.includes("imported"))
+    options.add("combined");
+  return (
+    <DashboardSelect
+      label="Data origin"
+      icon={<SlidersHorizontal />}
+      value={origin}
+      onValueChange={(value) => onChange(value as AnalyticsQuery["origin"])}
+      options={[...options].map((value) => ({
+        value,
+        label: originLabel[value],
+      }))}
+    />
+  );
+}
 const types: Record<SourceType, { label: string; color: string }> = {
   first_party: { label: "Your website", color: "#4d79e6" },
   competitor: { label: "Competitors", color: "#ba87b9" },
@@ -261,6 +303,7 @@ export function AnalyticsDashboard({
   mode = "overview",
   promptManager,
   onTrack,
+  investigate,
 }: {
   s: Snapshot;
   load?: LoadAnalytics;
@@ -268,10 +311,12 @@ export function AnalyticsDashboard({
   mode?: "overview" | "visibility";
   promptManager?: ReactNode;
   onTrack?: () => void;
+  investigate: (task: string) => void;
 }) {
   const [query, setQuery] = useState<AnalyticsQuery>({
     days: 30,
-    origin: s.analytics?.query.origin ?? (s.project.demo ? "synthetic" : "live"),
+    origin:
+      s.analytics?.query.origin ?? (s.project.demo ? "synthetic" : "live"),
   });
   const [view, setView] = useState<"performance" | "prompts" | "answers">(
     "performance",
@@ -335,24 +380,12 @@ export function AnalyticsDashboard({
             ]}
           />
           {!s.project.demo && (
-            <DashboardSelect
-              label="Data origin"
-              icon={<SlidersHorizontal />}
-              value={query.origin}
-              onValueChange={(v) =>
-                change({ origin: v as AnalyticsQuery["origin"] })
+            <OriginFilter
+              data={data ?? s.analytics}
+              origin={query.origin}
+              onChange={(origin) =>
+                change({ origin, platform: undefined, country: undefined })
               }
-              options={[
-                { value: "live", label: "Live data" },
-                { value: "imported", label: "Imported data" },
-                ...(s.analytics?.query.origin === "combined"
-                  ? [{ value: "combined", label: "Imported + simulated" }]
-                  : []),
-                ...(s.analytics?.query.origin === "combined" ||
-                s.analytics?.query.origin === "synthetic"
-                  ? [{ value: "synthetic", label: "Simulated data" }]
-                  : []),
-              ]}
             />
           )}
         </div>
@@ -446,12 +479,17 @@ export function AnalyticsDashboard({
                       ·
                     </>
                   )}
-                  {data.query.origin === 'combined' ? 'Includes simulated answers' : data.query.origin === 'synthetic' ? 'Illustrative data' : 'Observed answers'}
+                  {originNote[data.query.origin]}
                 </span>
               </div>
               <Summary data={data} />
               {data.summary.completed ? (
                 <>
+                  <VisibilityBrief
+                    data={data}
+                    domain={s.project.domain}
+                    investigate={investigate}
+                  />
                   <div className="analytics-main-grid">
                     <VisibilityTrend data={data} />
                     <BrandRankings data={data} />
@@ -522,15 +560,16 @@ export function AnalyticsDashboard({
                 count toward share of voice, not visibility.
               </p>
               <p>
-                <strong>Citation rate</strong> uses only answers with available
-                citation data. A cited page is counted once per answer. Other
-                visible links are stored separately and do not count as
-                citations.
+                <strong>First-party citation rate</strong> uses answers with
+                citation data and counts those citing your domain or a
+                subdomain. All observed citations count distinct cited URLs per
+                answer across domains. Citation coverage shows how many answers
+                supplied citation data, including answers with zero citations.
               </p>
               <p>
-                <strong>Average position</strong> uses explicit numbered brand
-                lists only; prose order is never treated as a ranking. A dash
-                means no eligible observations, not zero.
+                <strong>Recommendation rate</strong> uses answers with an
+                explicit recommendation judgment. Average position uses explicit
+                numbered brand lists. A dash means no eligible observations.
               </p>
               <p>
                 <strong>Change</strong> compares the selected period with the
@@ -564,6 +603,87 @@ export function AnalyticsDashboard({
   );
 }
 
+function VisibilityBrief({
+  data,
+  domain,
+  investigate,
+}: {
+  data: VisibilityAnalytics;
+  domain: string;
+  investigate: (task: string) => void;
+}) {
+  const s = data.summary;
+  const ask = (task: string) =>
+    investigate(
+      `${task} Use the project evidence for ${domain} and check the ${originLabel[data.query.origin].toLowerCase()} selection from ${data.from} through ${data.to} UTC. ${data.query.platform ? `Focus on ${platformLabel(data.query.platform)}. ` : ""}${data.query.country ? `Market ${country(data.query.country)}.` : ""}`,
+    );
+  const citationGap = s.recommendedWithoutFirstPartyCitation > 0;
+  const focus = data.prompts.find(
+    (prompt) => prompt.id === data.query.promptId,
+  );
+  const change = s.visibility.delta;
+  return (
+    <section
+      className="analytics-card analytics-brief"
+      aria-label="Visibility briefing"
+    >
+      <div className="min-w-0">
+        <h3>
+          {citationGap
+            ? "Recommendations without first-party citations"
+            : "Search visibility briefing"}
+        </h3>
+        {citationGap ? (
+          <p>
+            {s.recommendedWithoutFirstPartyCitation} of{" "}
+            {s.recommendedWithCitationCoverage} recommendations with citation
+            data omitted a link to your domain.
+          </p>
+        ) : (
+          <p>
+            {s.mentionedAnswers} of {s.completed} answers mentioned your brand.{" "}
+            {change === null
+              ? "There is no comparable prior window."
+              : Math.abs(change) < 0.0005
+                ? "Mention rate held steady."
+                : `Mention rate moved ${change > 0 ? "up" : "down"} ${Math.abs(change * 100).toFixed(1)} percentage points from the prior window.`}
+          </p>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            ask(
+              `${citationGap ? "Investigate the gap between recommendations and first-party citations. Separate each possible explanation from observed evidence." : "Investigate the visibility results and propose one measurable next step."}${focus ? ` Prompt: ${focus.prompt}` : ""}`.slice(
+                0,
+                750,
+              ),
+            )
+          }
+        >
+          <Radar size={14} /> Investigate with Axiom
+        </Button>
+      </div>
+      <dl className="analytics-coverage">
+        <div>
+          <dt>Citation data available</dt>
+          <dd>
+            {s.citationSamples} / {s.completed}
+          </dd>
+        </div>
+        <div>
+          <dt>Answers with any citation</dt>
+          <dd>{s.answersWithCitations}</dd>
+        </div>
+        <div>
+          <dt>All observed citations</dt>
+          <dd>{s.observedCitations.toLocaleString()}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 function Summary({ data }: { data: VisibilityAnalytics }) {
   const s = data.summary;
   const items: {
@@ -574,7 +694,7 @@ function Summary({ data }: { data: VisibilityAnalytics }) {
     rank?: boolean;
   }[] = [
     {
-      label: "Visibility",
+      label: "Brand mentions",
       icon: <Eye size={14} />,
       metric: s.visibility,
       hint: `${s.mentionedAnswers} of ${s.completed} answers mention your brand`,
@@ -586,10 +706,18 @@ function Summary({ data }: { data: VisibilityAnalytics }) {
       hint: "Your share of tracked brand mentions",
     },
     {
-      label: "Citation rate",
+      label: "First-party citation rate",
       icon: <Link2 size={14} />,
       metric: s.citationRate,
       hint: `${s.citedAnswers} of ${s.citationSamples} citation-eligible answers`,
+    },
+    {
+      label: "Brand recommendations",
+      icon: <Check size={14} />,
+      metric: s.recommendationRate,
+      hint: s.recommendationSamples
+        ? `${s.recommendedAnswers} of ${s.recommendationSamples} judged answers`
+        : "No recommendation judgments",
     },
     {
       label: "Average position",
@@ -600,15 +728,15 @@ function Summary({ data }: { data: VisibilityAnalytics }) {
     },
   ];
   return (
-    <section className="analytics-summary" aria-label="Visibility metrics">
+    <section
+      className="analytics-summary visibility-summary"
+      aria-label="Visibility metrics"
+    >
       {items.map((item) => (
         <div className="analytics-stat" key={item.label}>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {item.icon}
             {item.label}
-            <span title={item.hint} tabIndex={0}>
-              <Info size={11} className="text-zinc-400" />
-            </span>
           </span>
           <div className="my-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <strong>
@@ -679,13 +807,7 @@ function VisibilityTrend({ data }: { data: VisibilityAnalytics }) {
               margin={{ top: 14, right: 16, bottom: 0, left: 0 }}
             >
               <defs>
-                <linearGradient
-                  id="trend-own-area"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
+                <linearGradient id="trend-own-area" x1="0" y1="0" x2="0" y2="1">
                   <stop
                     offset="0%"
                     stopColor={colors[ownIndex % colors.length]}
@@ -1188,12 +1310,15 @@ function Platforms({
                 className="block h-full rounded-full"
                 style={{
                   width: `${(p.visibility ?? 0) * 100}%`,
-                  background: colors[i],
+                  background: colors[i % colors.length],
                 }}
               />
             </span>
             <span className="mt-1.5 block text-[10px] text-muted-foreground">
-              {p.answers} answers · {percent(p.citationRate)} citation rate
+              {p.answers} answers · {percent(p.citationRate)} first-party
+              citation rate
+              {p.recommendationRate !== null &&
+                ` · ${percent(p.recommendationRate)} recommended`}
             </span>
           </button>
         ))}
@@ -1304,6 +1429,12 @@ function Responses({
                         Absent
                       </span>
                     )}
+                    {typeof r.recommended === "boolean" &&
+                      r.status === "completed" && (
+                        <span className="block text-[10px] text-muted-foreground">
+                          {r.recommended ? "Recommended" : "No recommendation"}
+                        </span>
+                      )}
                   </td>
                   <td>{r.citationsObserved ? r.citations.length : "—"}</td>
                   <td className="text-xs text-muted-foreground">
@@ -1348,14 +1479,17 @@ export function CompetitorDashboard({
   s,
   load,
   inspect,
+  investigate,
 }: {
   s: Snapshot;
   load?: LoadAnalytics;
   inspect: (id: string) => void;
+  investigate: (task: string) => void;
 }) {
   const [query, setQuery] = useState<AnalyticsQuery>({
     days: 30,
-    origin: s.analytics?.query.origin ?? (s.project.demo ? "synthetic" : "live"),
+    origin:
+      s.analytics?.query.origin ?? (s.project.demo ? "synthetic" : "live"),
   });
   const [focusId, setFocusId] = useState("");
   const [chartView, setChartView] = useState<"line" | "bar">("line");
@@ -1424,6 +1558,13 @@ export function CompetitorDashboard({
               ...s.prompts.map((p) => ({ value: p.id, label: p.title })),
             ]}
           />
+          {!s.project.demo && (
+            <OriginFilter
+              data={data ?? s.analytics}
+              origin={query.origin}
+              onChange={(origin) => change({ origin, platform: undefined })}
+            />
+          )}
         </div>
         <Button
           variant="outline"
@@ -1469,7 +1610,7 @@ export function CompetitorDashboard({
               {data.summary.pending > 0 && (
                 <>{data.summary.pending} pending prompts · </>
               )}
-              {data.query.origin === 'combined' ? 'Includes simulated answers' : data.query.origin === 'synthetic' ? 'Illustrative data' : 'Observed answers'}
+              {originNote[data.query.origin]}
             </span>
           </div>
           {!data.summary.completed ? (
@@ -1507,6 +1648,7 @@ export function CompetitorDashboard({
                 <UnderperformingPrompts
                   data={data}
                   onSelect={(id) => change({ promptId: id })}
+                  investigate={investigate}
                 />
               </div>
             </>
@@ -1536,13 +1678,19 @@ function CompetitorVisibility({
   );
   const plotted = data.trend.map((p) => ({
     at: p.at,
-    ...Object.fromEntries(brands.map((b, i) => [`brand${i}`, p.visibility[b.id]])),
+    ...Object.fromEntries(
+      brands.map((b, i) => [`brand${i}`, p.visibility[b.id]]),
+    ),
   }));
-  const areaId =
-    focus || brands.find((b) => b.own)?.id || brands[0]?.id || "";
+  const areaId = focus || brands.find((b) => b.own)?.id || brands[0]?.id || "";
   const areaColor =
     palette.get(areaId) ??
-    colors[Math.max(0, brands.findIndex((b) => b.id === areaId)) % colors.length];
+    colors[
+      Math.max(
+        0,
+        brands.findIndex((b) => b.id === areaId),
+      ) % colors.length
+    ];
   return (
     <section className="analytics-card" aria-label="Competitor visibility">
       <div className="analytics-card-head">
@@ -1551,7 +1699,10 @@ function CompetitorVisibility({
           <p>How often AI mentions each brand in your tracked prompts</p>
         </div>
         <div className="analytics-segment">
-          <button aria-pressed={view === "line"} onClick={() => setView("line")}>
+          <button
+            aria-pressed={view === "line"}
+            onClick={() => setView("line")}
+          >
             Line view
           </button>
           <button aria-pressed={view === "bar"} onClick={() => setView("bar")}>
@@ -1873,8 +2024,7 @@ function RecentMentions({
     .filter(
       (r) =>
         r.status === "completed" &&
-        (!focus ||
-          r.mentions.some((m) => m.brandId === focus && m.count > 0)),
+        (!focus || r.mentions.some((m) => m.brandId === focus && m.count > 0)),
     )
     .slice(0, 6);
   const download = () => {
@@ -1897,9 +2047,7 @@ function RecentMentions({
       ]),
     ]
       .map((row) =>
-        row
-          .map((v) => `"${String(v ?? "").replaceAll('"', '""')}"`)
-          .join(","),
+        row.map((v) => `"${String(v ?? "").replaceAll('"', '""')}"`).join(","),
       )
       .join("\r\n");
     const url = URL.createObjectURL(
@@ -1995,15 +2143,23 @@ function RecentMentions({
 }
 
 function TopSources({ data }: { data: VisibilityAnalytics }) {
-  const rows = data.sources.slice(0, 5);
+  const rows = data.sources
+    .filter((s) => s.competitorOnlyAnswers > 0)
+    .sort(
+      (a, b) =>
+        b.competitorOnlyAnswers - a.competitorOnlyAnswers ||
+        a.domain.localeCompare(b.domain),
+    )
+    .slice(0, 5);
   return (
     <section className="analytics-card">
       <div className="analytics-card-head">
         <div>
-          <h3>Top sources</h3>
-          <p>Websites shaping competitor answers</p>
+          <h3>Sources in competitor-only answers</h3>
+          <p>
+            Cited when a tracked competitor appeared and your brand was absent
+          </p>
         </div>
-        <span className="analytics-count">{data.sources.length} domains</span>
       </div>
       {rows.length ? (
         <ul className="source-rank">
@@ -2021,24 +2177,26 @@ function TopSources({ data }: { data: VisibilityAnalytics }) {
                   <span className="source-rank-track">
                     <i
                       style={{
-                        width: `${(s.usage ?? 0) * 100}%`,
+                        width: `${(s.competitorOnlyAnswers / rows[0].competitorOnlyAnswers) * 100}%`,
                         background: types[s.type].color,
                       }}
                     />
                   </span>
                 </span>
-                <span className="source-rank-value">{percent(s.usage)}</span>
+                <span className="source-rank-value">
+                  {s.competitorOnlyAnswers}
+                </span>
               </a>
             </li>
           ))}
         </ul>
       ) : (
-        <Empty title="No sources yet">
-          Citations will appear once captured answers include source links.
+        <Empty title="No sources in this selection">
+          Try a broader period to find competitor-only answers with citations.
         </Empty>
       )}
       <p className="analytics-footnote">
-        Usage across {data.summary.citationSamples} citation-eligible answers.
+        Counts show answers per domain. An answer can cite several domains.
       </p>
     </section>
   );
@@ -2047,20 +2205,30 @@ function TopSources({ data }: { data: VisibilityAnalytics }) {
 function UnderperformingPrompts({
   data,
   onSelect,
+  investigate,
 }: {
   data: VisibilityAnalytics;
   onSelect: (id: string) => void;
+  investigate: (task: string) => void;
 }) {
   const rows = data.prompts
-    .filter((p) => p.visibility === null || p.visibility < 0.5)
-    .sort((a, b) => (a.visibility ?? -1) - (b.visibility ?? -1))
+    .flatMap((prompt) =>
+      prompt.competitorGap ? [{ ...prompt, gap: prompt.competitorGap }] : [],
+    )
+    .sort(
+      (a, b) =>
+        b.gap.missingAnswers - a.gap.missingAnswers ||
+        a.prompt.localeCompare(b.prompt),
+    )
     .slice(0, 5);
   return (
     <section className="analytics-card">
       <div className="analytics-card-head">
         <div>
-          <h3>Underperforming prompts</h3>
-          <p>Questions where your brand appears least often</p>
+          <h3>Prompt gaps</h3>
+          <p>
+            Questions where a tracked rival appeared and your brand was absent
+          </p>
         </div>
         <span className="analytics-count">{rows.length} prompts</span>
       </div>
@@ -2070,8 +2238,8 @@ function UnderperformingPrompts({
             <thead>
               <tr>
                 <th>Prompt</th>
-                <th>Visibility</th>
-                <th>Answers</th>
+                <th>Tracked rival</th>
+                <th>Missed answers</th>
               </tr>
             </thead>
             <tbody>
@@ -2085,22 +2253,35 @@ function UnderperformingPrompts({
                       {p.prompt}
                     </button>
                   </td>
-                  <td className="font-medium">{percent(p.visibility)}</td>
-                  <td className="text-muted-foreground">{p.answers}</td>
+                  <td className="font-medium">{p.gap.name}</td>
+                  <td className="text-muted-foreground">
+                    {p.gap.missingAnswers} / {p.answers}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : (
-        <Empty title="Strong coverage">
-          Your brand appears in at least half of the answers for every tracked
-          prompt.
+        <Empty title="No observed prompt gaps">
+          No tracked rival appeared without your brand in this selection.
         </Empty>
       )}
-      <p className="analytics-footnote">
-        Click a prompt to filter the dashboard to its answers.
-      </p>
+      {rows[0] && (
+        <div className="px-5 py-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              investigate(
+                `Investigate why ${rows[0].gap.name} appears without our brand for this prompt: ${rows[0].prompt.slice(0, 600)}. Use project evidence from the ${originLabel[data.query.origin].toLowerCase()} cohort (${data.from} through ${data.to}) and suggest one measurable response.`,
+              )
+            }
+          >
+            <Radar size={14} /> Investigate top gap
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

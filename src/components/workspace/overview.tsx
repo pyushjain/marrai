@@ -17,18 +17,21 @@ export function Overview({
   go,
   inspect,
   load,
+  investigate,
 }: {
   s: Snapshot;
   go: Navigate;
   inspect: (id: string) => void;
   load?: LoadAnalytics;
+  investigate: (task: string) => void;
 }) {
   return (
     <AnalyticsDashboard
       s={s}
       inspect={inspect}
       load={load}
-      onTrack={() => go("Visibility")}
+      onTrack={() => go("AI Visibility")}
+      investigate={investigate}
     />
   );
 }

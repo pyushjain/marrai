@@ -9,8 +9,15 @@
 - Reuse `investigate()` and `investigationEvidence()` in `apps/api/src/workflows/strategy.ts`, `investigationVisibility()` in the visibility repository, and the existing workspace components, Clerk guards, leased jobs, experiment lifecycle and SQL schema. No migration or dependency change is required.
 - Lint, workspace typecheck, the production API and Next.js builds, and all 36 backend tests with disposable PostgreSQL passed.
 
-## Resume at Milestone 2
+## Milestone 2 · Navigation and analytics
 
-Refine workspace navigation and existing analytics. Start in `src/components/workspace/{navigation,workspace,analytics,overview}.tsx` and reuse `src/app/globals.css` and the shadcn controls. Keep existing URLs viable when labeling Strategist as Axiom and Memory as Knowledge. Default the Attio study to measured results and keep simulations explicit. Use the existing signed-in judge account and preserve the imported data.
+- Sidebar and deep links now use Axiom, AI Visibility and Knowledge. The legacy URLs still resolve, and Integrations uses existing Bright Data, crawler and Search Console CSV paths. Technical provider diagnostics are accessible in Settings.
+- Overview and AI Visibility separate mention share, explicit recommendations, first-party citations, coverage, observed citations and explicit ranks. Competitors highlights gaps by prompt and sources in competitor-only answers. Site Audit separates HTTP and indexability priorities from crawler limitations, with page comparisons and contextual links to Axiom.
+- Read-only live data verified the measured Attio default and the 359-answer baseline, including 22 recommendations without a first-party citation. The combined cohort returned 1,776 completed answers when explicitly selected. No study data was replaced.
+- Lint, typecheck, production builds, 36 backend tests and six Chromium tests passed. The signed-in Attio browser check also passed on the configured development origin.
 
-The Command Center, opportunities, workflow canvas, Knowledge redesign, browser journeys and submission artifacts belong to later milestones. The paired live evaluation remains unrun.
+## Resume at Milestone 3
+
+Build the Axiom Command Center over the current investigation jobs and evidence manifests. Start in `src/components/workspace/learning.tsx`, `apps/api/src/workflows/strategy.ts`, and `apps/api/src/jobs.ts`. Reuse the links that prefill investigations from analytics, competitor gaps and audit findings. Add saved investigation state and structured execution events without representing model reasoning as progress.
+
+Opportunities, workflow canvas, the full Knowledge experience, live paired evaluation and submission artifacts remain for later milestones.

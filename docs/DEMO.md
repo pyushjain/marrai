@@ -16,15 +16,15 @@ For a quick UI rehearsal, open [the read-only preview](http://localhost:3000/dem
    ```
 
    Seeding requires the configured organization and reserved fictional domain. Only an empty matching project can be initialized as a demo. Its namespace is separate from all customer banks. Reload the workspace. **Synthetic demo** must be visible. Expect seven weekly panels, 35 responses, five prompts, three competitors, three historical experiments, a rejection, prior/current budget constraints, and a competitor event. No real company performance is represented.
-4. In **Memory**, wait for ingestion confirmations. `pnpm hindsight:verify` exercises retain, recall and reflect with the actual provider, requiring a real retrieved source ID. A failed or unconfigured integration is a blocker, not a reason to show a fixture as live.
+4. In **Knowledge**, confirm that the seeded observations appear under **Saved observations and decisions**. `pnpm hindsight:verify` exercises retain, recall and reflect with the actual provider and requires a real retrieved source ID.
 
 ## First 60 seconds
 
 | Time | Show | What matters |
 |---|---|---|
 | 0–10s | Overview → select the last date on the seven-week Synthetic panel → **Investigate** | Visibility declined in this fixed fictional prompt panel. This is an observation, not an explanation. |
-| 10–30s | Strategist → review the question with the two sample counts → **Compare memory off / on** | Identical current observations and model. Only one arm retrieves past experience. Pre-run one real pair before judging if model latency is high. |
-| 30–45s | Open a source from Retrieved memories and check the supporting IDs | Find the metadata failure, promising comparison content or four-hour constraint. Compare against actual source records in Memory/Experiments. Do not claim an outcome the model did not cite. |
+| 10–30s | Axiom → review the question with the two sample counts → **Compare memory off / on** | Identical current observations and model. The enabled arm retrieves past experience. Pre-run one real pair before judging if model latency is high. |
+| 30–45s | Open a source from Retrieved memories and check the supporting IDs | Find the metadata failure, promising comparison content or four-hour constraint. Compare against actual source records in Knowledge and Experiments. |
 | 45–60s | Show the proposed change, uncertainty and success criteria | The recommendation is actionable and testable; the site is never changed automatically. |
 
 ## Close the learning loop
@@ -32,8 +32,8 @@ For a quick UI rehearsal, open [the read-only preview](http://localhost:3000/dem
 1. Start a **fresh session** asking “Design a small comparison-content experiment informed by our previous trials.” Inspect the recommendation, current sources and retrieved history.
 2. **Propose experiment → Approve → Start experiment → Begin evaluation.** The hypothesis, baseline, criteria and observation window predate evaluation.
 3. Choose an outcome and enter a conspicuous **simulated** result, e.g. “In a simulated repeat panel, the comparison page was cited in two of five responses versus one of five at baseline.” Confounders: “Small sample; competitor guide changed during the same window.” Record as promising or inconclusive as appropriate. No causal claim.
-4. In **Memory**, locate the experiment UUID, confirm ingestion, then **Recall sources** with the experiment title and outcome. **Reflect on history** requests a synthesis rather than a fact. If the expected source has not appeared, show that status and retry recall later.
-5. Open the workspace in a fresh browser tab → **Strategist → Start fresh session**. Ask “What does the newly completed comparison-page experiment suggest we test next?” Inspect whether the returned memory/source ID matches the new experiment and how it informed the recommendation. An unchanged plan can still be evidence-informed; surface uncertainty or a retrieval miss honestly.
+4. In **Knowledge**, confirm the outcome in **Saved observations and decisions**, then use **Find past evidence** with the experiment title and outcome. **Summarize findings** requests a synthesis. If the expected source is missing, show that status and try again later.
+5. Open the workspace in a fresh browser tab → **Axiom → Run investigation**. Ask “What does the newly completed comparison-page experiment suggest we test next?” Inspect whether the returned source matches the new experiment and how it informed the recommendation.
 6. `pnpm benchmark` runs all ten pairs and stores real answers and measurements. See [evaluation methodology](EVALUATION.md).
 
 ## Submission checklist · human verification required
