@@ -7,7 +7,6 @@ import type {
   StrategyResult,
   Visibility,
 } from "@marrai/contracts";
-import { reports } from "../../../apps/api/src/workflows/reports";
 import { demoInvestigation } from "./investigations";
 import {
   aggregateVisibility,
@@ -448,16 +447,6 @@ export const preview: Snapshot = {
   runs,
   prompts,
   visibility: visibility.slice(0, 50),
-  reports: reports(project, visibility),
-  promptReports: Object.fromEntries(
-    prompts.map((prompt) => [
-      prompt.id,
-      reports(
-        project,
-        visibility.filter((row) => row.body.promptId === prompt.id),
-      ),
-    ]),
-  ),
   benchmarks: [
     entry("benchmark", "comparison", task, {
       task,

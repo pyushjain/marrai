@@ -4,7 +4,7 @@ import { ScanSearch, UsersRound } from "lucide-react";
 import { type Snapshot } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { CompetitorDashboard, type LoadAnalytics } from "./analytics";
-import { JobState, input, small, type Act } from "./learning";
+import { JobState, input, small, type Act } from "./forms";
 import { Card, CardHead } from "./cards";
 const date = (v: string) =>
   new Date(v).toLocaleDateString("en-US", {

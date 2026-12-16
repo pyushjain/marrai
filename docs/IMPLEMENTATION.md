@@ -20,7 +20,7 @@ Final local verification: frozen install, lint, workspace typecheck, API/Next pr
 
 Outstanding gates: supply provider credentials, verify a signed-in browser session with real Clerk membership and hosted Supabase, confirm live Hindsight retain/recall/reflect and retrieval of new feedback, run the ten live benchmark pairs, and deploy/submit with operator authorization. No benchmark numbers or cloud deployment are claimed. See the deployment, providers, demo and evaluation documents for exact procedures.
 
-Dependency review: updated affected transitive packages within supported ranges and kept the existing shadcn build tooling in dev dependencies (the app consumes its CSS at build time). Final `pnpm audit --prod --audit-level high`: zero high/critical, three moderate advisories in the transitive CSS selector parser used by Cheerio. The crawler's selectors are static application strings. Revisit when the upstream parser dependency updates; this audit is not a security certification.
+Dependency review at this milestone: `pnpm audit --prod --audit-level high` reported zero high/critical and three moderate advisories in the transitive CSS selector parser used by Cheerio. The crawler's selectors are static application strings. Revisit when the upstream parser dependency updates; this audit is not a security certification.
 
 ## Axiom milestone 1
 

@@ -52,4 +52,4 @@ The default query scope is `all`. The public preview uses the same aggregation c
 
 Samples are weighted per answer. Platform/prompt composition can change, so comparisons describe observed samples, not causal lift. Missing days are null chart gaps. Failed captures are shown separately and do not count as zero-visibility answers. Sentiment is not displayed because the current capture pipeline does not produce a supported sentiment measurement.
 
-The existing agent/competitor compatibility reports still use the legacy report contract; this migration targets the Overview and Visibility dashboards.
+The workspace snapshot includes normalized analytics and the 50 most recent visibility records. It no longer computes `reports` or `promptReports` on each refresh. The project’s `/overview`, `/citations` and `/competitors` API endpoints still return the legacy reports.

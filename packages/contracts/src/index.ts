@@ -318,9 +318,7 @@ export const approvalAction = z.enum([
   "audit_competitor",
   "record_user_feedback",
 ]);
-export type ApprovalAction = z.infer<typeof approvalAction>;
 export const approvalStatus = z.enum(["pending", "approved", "rejected"]);
-export type ApprovalStatus = z.infer<typeof approvalStatus>;
 export const investigationApproval = z.strictObject({
   id: z.string().min(1).max(120),
   action: approvalAction,
@@ -346,17 +344,6 @@ export const investigationLayout = z.strictObject({
   pinned: z.array(z.string()).max(12),
 });
 export type InvestigationLayout = z.infer<typeof investigationLayout>;
-export const investigationStep = z.strictObject({
-  tool: toolName,
-  input: z.record(z.string(), z.unknown()).default({}),
-  purpose: z.string().max(300).optional(),
-});
-export type InvestigationStep = z.infer<typeof investigationStep>;
-export const investigationPlan = z.strictObject({
-  title: line,
-  steps: z.array(investigationStep).min(1).max(10),
-});
-export type InvestigationPlan = z.infer<typeof investigationPlan>;
 const cardBase = {
   id: z.string().min(1).max(120),
   title: line,
@@ -560,8 +547,6 @@ export interface Snapshot {
   project: Project;
   runs: Entry<StrategyResult>[];
   memory: MemoryView;
-  reports: SignalReport[];
-  promptReports?: Record<string, SignalReport[]>;
   visibility: Entry<Visibility>[];
   prompts: Entry[];
   imports: Entry<ImportSnapshot>[];

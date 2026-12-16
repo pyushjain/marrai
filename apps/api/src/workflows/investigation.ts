@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  investigationLayout,
   investigationResult,
   toolNames,
   type Evidence,
@@ -399,9 +398,6 @@ export async function investigateTask(
     memoryRecall,
   });
   return result;
-}
-export function layoutOf(body: InvestigationResult) {
-  return investigationLayout.parse(body.layout ?? {});
 }
 export async function updateApprovalCard(
   body: InvestigationResult,

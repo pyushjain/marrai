@@ -61,6 +61,3 @@ export const aiPlatforms = [
     iconAlt: "Deepseek logo",
   },
 ] as const satisfies readonly AiPlatform[];
-
-export const aiPlatformNames = aiPlatforms.map((platform) => platform.name);
-

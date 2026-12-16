@@ -21,18 +21,13 @@ import { Dialog } from "radix-ui";
 import type { Entry, Snapshot, Profile } from "@marrai/contracts";
 import { apiClient, type RequestApi } from "./client";
 import { recordDetails, recordLabel } from "./record-details";
-import {
-  ProfileForm,
-  panel,
-  small,
-  type Act,
-} from "./learning";
+import { ProfileForm, panel, small, type Act } from "./forms";
 import { Competitors } from "./intelligence";
 import { VisibilityScreen } from "./visibility";
 import type { LoadAnalytics } from "./analytics";
 import { Audit } from "./audit";
 import { Overview, ActivityList } from "./overview";
-import { Axiom } from "./axiom";
+import { AxiomCommandCenter } from "./axiom/axiom-command-center";
 import type { Benchmark } from "./axiom/model";
 import { Sidebar, tabFromSlug, tabSlug, type Tab } from "./navigation";
 import { Button } from "@/components/ui/button";
@@ -256,8 +251,6 @@ export function Dashboard({
       const result = await request(path, payload, method);
       if (path === "/profile/suggest") setDraft(result);
       if (path === "" && method === "PATCH") setDraft(undefined);
-      if (path === "/strategist/runs" || path === "/benchmark")
-        window.scrollTo(0, 0);
       setNotice(
         path === "/refresh"
           ? "Workspace refreshed"
@@ -443,7 +436,7 @@ export function Dashboard({
                 />
               )}
               {tab === "Axiom" && (
-                <Axiom
+                <AxiomCommandCenter
                   key={question}
                   initialTask={question}
                   investigations={s.investigations ?? []}

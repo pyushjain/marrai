@@ -1,7 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Entry, Visibility, ImportSnapshot } from "@marrai/contracts";
 import { keywordChanges } from "./signals.ts";
-import { reports, visibilityReportLimit } from "./reports.ts";
 import { ApiError } from "../errors.ts";
 import { bank } from "../providers/memory.ts";
 import { statuses } from "../providers/status.ts";
@@ -38,16 +37,11 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       ),
       s.db
         .query<Entry<Visibility>>(
-          `with recent as (
-           select id,project_id,kind,title,provider,origin,status,observed_at,created_at,body,
-             row_number() over (order by observed_at desc,id) as position
+          `select id,project_id,kind,title,provider,origin,status,observed_at,created_at,
+             body - 'importDetails' as body
            from marrai.records where project_id=$1 and kind='visibility'
-           order by observed_at desc,id limit $2
-         )
-         select id,project_id,kind,title,provider,origin,status,observed_at,created_at,
-            (case when position<=50 then body else body-'text'-'linkedSources' end) - 'importDetails' as body
-         from recent order by position`,
-          [s.project.id, visibilityReportLimit],
+           order by observed_at desc,id limit 50`,
+          [s.project.id],
         )
         .then((result) => result.rows),
       listPrompts(s.db, s.project),
@@ -68,15 +62,9 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       benchmarks,
       runs,
       memory: { bank: bank(s.project), events: ledger.rows, activity },
-      reports: reports(s.project, visibility),
-      promptReports: Object.fromEntries(
-        [...Map.groupBy(visibility, (row) => row.body.promptId)].map(
-          ([id, rows]) => [id, reports(s.project, rows)],
-        ),
-      ),
       rivals,
       keywordChanges: keywordChanges(imports),
-      visibility: visibility.slice(0, 50),
+      visibility,
       prompts,
       imports,
       scans,

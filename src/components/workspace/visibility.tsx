@@ -16,7 +16,7 @@ import {
 } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { AnalyticsDashboard, type LoadAnalytics } from "./analytics";
-import { input, type Act } from "./learning";
+import { input, type Act } from "./forms";
 import { SearchConsoleImports } from "./intelligence";
 import { DashboardSelect } from "./select";
 

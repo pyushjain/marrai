@@ -29,10 +29,6 @@ test("visibility analytics filters, exports, and opens captured evidence", async
     page.getByText("450 completed answers", { exact: false }),
   ).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1050 });
-  await page.screenshot({
-    path: "/tmp/opencode/visibility-revamp-desktop.png",
-    fullPage: true,
-  });
   const legend = page.getByRole("button", {
     name: "RelayNest You",
     exact: true,
@@ -149,10 +145,6 @@ test("workspace navigation fits a narrow screen and filters responses", async ({
       name,
     ).toBeLessThanOrEqual(375);
   }
-  await page.screenshot({
-    path: "/tmp/opencode/visibility-revamp-mobile.png",
-    fullPage: true,
-  });
   const prompt = page.getByRole("combobox", { name: "Filter by prompt" });
   await prompt.click();
   const prompts = page.getByRole("listbox", { name: "Filter by prompt" });

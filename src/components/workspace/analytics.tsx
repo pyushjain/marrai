@@ -47,7 +47,6 @@ import {
   type VisibilityAnalytics,
 } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
-import { percent } from "./metrics";
 import { DashboardSelect } from "./select";
 
 export type LoadAnalytics = (
@@ -72,6 +71,11 @@ const date = (at: string) =>
     day: "numeric",
     timeZone: "UTC",
   });
+const percentFormat = new Intl.NumberFormat("en-US", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+const percent = (n: number | null | undefined) => n == null ? "—" : percentFormat.format(n);
 const position = (n: number | null) => (n === null ? "—" : n.toFixed(1));
 const country = (id: string) =>
   id === "default"
@@ -167,7 +171,7 @@ function Delta({
     </span>
   );
 }
-export function BrandMark({
+function BrandMark({
   name,
   color,
   small = false,

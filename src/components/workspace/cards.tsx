@@ -36,12 +36,10 @@ export function EmptyState({
   icon,
   title,
   children,
-  action,
 }: {
   icon: ReactNode;
   title: string;
   children: ReactNode;
-  action?: ReactNode;
 }) {
   return (
     <div className="analytics-empty">
@@ -50,19 +48,7 @@ export function EmptyState({
       </span>
       <h3>{title}</h3>
       <p>{children}</p>
-      {action && <div className="mt-5">{action}</div>}
     </div>
-  );
-}
-
-export function StatusPill({ status }: { status: string }) {
-  return (
-    <span
-      className={`response-status ${status}`}
-      aria-label={`Status: ${status.replaceAll("_", " ")}`}
-    >
-      {status.replaceAll("_", " ")}
-    </span>
   );
 }
 
@@ -73,7 +59,6 @@ export function StatStrip({
     label: string;
     value: ReactNode;
     hint?: ReactNode;
-    icon?: ReactNode;
   }[];
 }) {
   return (
@@ -81,7 +66,6 @@ export function StatStrip({
       {items.map((item) => (
         <div className="analytics-stat" key={item.label}>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {item.icon}
             {item.label}
           </span>
           <div className="my-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">

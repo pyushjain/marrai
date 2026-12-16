@@ -30,7 +30,7 @@ import type {
   Snapshot,
 } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
-import { JobState, type Act } from "./learning";
+import { JobState, type Act } from "./forms";
 import { DashboardSelect } from "./select";
 import "./audit.css";
 
