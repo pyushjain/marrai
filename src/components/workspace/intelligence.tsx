@@ -1,10 +1,13 @@
 "use client";
 import { useState } from "react";
-import { visibilityPlatforms, type Snapshot } from "@marrai/contracts";
+import { ScanSearch, UsersRound } from "lucide-react";
+import { type Snapshot } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
+import {
+  CompetitorDashboard,
+  type LoadAnalytics,
+} from "./analytics";
 import { JobState, input, panel, small, type Act } from "./learning";
-const pct = (n: number | null) =>
-  n === null ? "No sample" : `${(100 * n).toFixed(1)}%`;
 const date = (v: string) =>
   new Date(v).toLocaleDateString("en-US", {
     timeZone: "UTC",
@@ -89,121 +92,115 @@ export function SearchConsoleImports({ s, act }: Props) {
     </section>
   );
 }
-export function Competitors({ s, act }: Props) {
+export function Competitors({
+  s,
+  act,
+  load,
+  inspect,
+}: {
+  s: Snapshot;
+  act: Act;
+  load?: LoadAnalytics;
+  inspect?: (id: string) => void;
+}) {
   return (
-    <>
-      <p className={small}>
-        Tracked domains:{" "}
-        {[s.project.domain, ...s.project.competitors].join(" · ")}
-      </p>
-      <section className={panel}>
-        <h3 className="font-semibold">Public content observations</h3>
-        {!s.project.competitors.length && (
-          <p className={small}>This project has no tracked competitors.</p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {s.project.competitors.map((d) => (
+    <div className="space-y-5">
+      <CompetitorDashboard
+        s={s}
+        load={load}
+        inspect={inspect ?? (() => undefined)}
+      />
+      <CompetitorAudits s={s} act={act} />
+    </div>
+  );
+}
+
+function CompetitorAudits({ s, act }: { s: Snapshot; act: Act }) {
+  const competitors = s.project.competitors;
+  return (
+    <section className="analytics-card">
+      <div className="analytics-card-head">
+        <div>
+          <h3 className="flex items-center gap-2">
+            <UsersRound size={15} /> Competitor site observations
+          </h3>
+          <p>Audit competitor pages to compare public content coverage</p>
+        </div>
+        <span className="analytics-count">{competitors.length} tracked</span>
+      </div>
+      {!competitors.length ? (
+        <div className="px-5 pb-6 text-xs text-muted-foreground">
+          This project has no tracked competitors yet.
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2 border-t bg-[#fafbfc] px-5 py-3">
+          {competitors.map((d) => (
             <Button
               key={d}
               variant="outline"
+              size="sm"
               onClick={() => act("/competitors/scan", { domain: d })}
             >
+              <ScanSearch size={13} />
               Audit {d}
             </Button>
           ))}
         </div>
+      )}
+      <div className="divide-y">
         {s.rivals.map((r) => (
-          <div key={r.id}>
-            <strong>
-              {r.title} · {r.status}
-            </strong>
+          <div key={r.id} className="px-5 py-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <strong className="text-[13px]">{r.title}</strong>
+              <span
+                className={`response-status ${r.status}`}
+                aria-label={`Status: ${r.status}`}
+              >
+                {r.status}
+              </span>
+            </div>
             {r.status === "completed" ? (
-              r.body.pages.map((p) => (
-                <p key={p.url}>
-                  {p.title} · {p.words} words · {p.url}
-                </p>
-              ))
+              <ul className="mt-2 space-y-1">
+                {r.body.pages.slice(0, 6).map((p) => (
+                  <li key={p.url} className="text-[11px] text-muted-foreground">
+                    <span className="text-foreground">{p.title || p.url}</span> ·{" "}
+                    {p.words} words ·{" "}
+                    <a
+                      className="underline underline-offset-2"
+                      href={p.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {p.url.replace(/^https?:\/\//, "")}
+                    </a>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <JobState row={r} />
             )}
           </div>
         ))}
+        {!s.rivals.length && (
+          <p className="px-5 py-6 text-[11px] text-muted-foreground">
+            No competitor audits yet. Run one to compare page coverage and
+            content depth.
+          </p>
+        )}
         {s.scans
           .find((r) => r.status === "completed")
-          ?.body.pages.map((p) => (
-            <p className={small} key={p.url}>
-              Your site: {p.title} · {p.words} words · {p.url}
+          ?.body.pages.slice(0, 3)
+          .map((p) => (
+            <p
+              className="border-t px-5 py-3 text-[11px] text-muted-foreground"
+              key={p.url}
+            >
+              Your site ·{" "}
+              <span className="text-foreground">{p.title || p.url}</span> ·{" "}
+              {p.words} words · {p.url.replace(/^https?:\/\//, "")}
             </p>
           ))}
-      </section>
-      {s.reports.length === 0 && (
-        <p className={panel}>
-          Run a tracked prompt to compare observed mentions and cited domains.
-        </p>
-      )}
-      {s.reports.map((g) => (
-        <section
-          key={[g.provider, g.model, g.origin, g.platform, g.country].join()}
-          className={panel}
-        >
-          <h3 className="font-semibold">
-            {g.platform ? visibilityPlatforms[g.platform].label : g.provider} ·{" "}
-            {g.country ?? g.model}
-          </h3>
-          <p className={small}>
-            {g.n} successful responses · {g.origin} · {date(g.from)} –{" "}
-            {date(g.to)}
-          </p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr>
-                  {["Domain", "Mentions", "Share", "Cited responses"].map(
-                    (h) => (
-                      <th key={h}>{h}</th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {g.competitors.map((c) => (
-                  <tr key={c.domain}>
-                    <td>{c.domain}</td>
-                    <td>{c.mentions}</td>
-                    <td>{pct(c.share)}</td>
-                    <td>{c.citedResponses}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className={small}>
-            Share denominator: total counted mentions of the tracked business
-            and its competitors in these samples. A mention does not establish a
-            citation.
-          </p>
-          <details>
-            <summary>
-              Responses citing competitors without a first-party citation (
-              {g.gaps.length} recent sources)
-            </summary>
-            {g.gaps.map((v) => (
-              <p key={v.recordId + v.url}>
-                {v.prompt}:{" "}
-                <a
-                  className="underline"
-                  href={v.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {v.domain}
-                </a>{" "}
-                · {v.recordId}
-              </p>
-            ))}
-          </details>
-        </section>
-      ))}
-    </>
+      </div>
+    </section>
   );
 }

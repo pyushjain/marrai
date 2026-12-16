@@ -131,51 +131,51 @@ export function Audit({
     currentJob?.status === "queued" || currentJob?.status === "running";
   return (
     <div className="audit space-y-5">
-      <header className="audit-hero">
-        <div className="audit-orbit" aria-hidden="true" />
-        <div className="relative flex min-w-0 items-start gap-4">
-          <span className="audit-hero-icon">
-            <Network size={23} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-[29px]">
-              Technical audit
-            </h2>
-            <p className="mt-1 break-all font-mono text-sm text-emerald-200/80">
-              {s.project.domain}
-            </p>
-            <p className="mt-3 text-sm text-slate-300">
-              Inspect crawl coverage, indexability, and site discovery files.
-            </p>
+      <header className="analytics-card">
+        <div className="flex flex-wrap items-start justify-between gap-4 p-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="audit-hero-icon">
+              <Network size={20} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold tracking-tight">
+                Technical audit
+              </h2>
+              <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
+                {s.project.domain}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Inspect crawl coverage, indexability, and site discovery files.
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="relative flex flex-wrap items-center gap-2">
-          {scans.length > 0 && (
-            <select
-              className="audit-history"
-              aria-label="Audit snapshot"
-              value={index <= 0 ? "" : selectedId}
-              onChange={(event) => setSelectedId(event.target.value)}
-            >
-              <option value="">
-                Latest · {observedAt(scans[0].observed_at)}
-              </option>
-              {scans.slice(1).map((row) => (
-                <option key={row.id} value={row.id}>
-                  {observedAt(row.observed_at)}
+          <div className="flex flex-wrap items-center gap-2">
+            {scans.length > 0 && (
+              <select
+                className="audit-history"
+                aria-label="Audit snapshot"
+                value={index <= 0 ? "" : selectedId}
+                onChange={(event) => setSelectedId(event.target.value)}
+              >
+                <option value="">
+                  Latest · {observedAt(scans[0].observed_at)}
                 </option>
-              ))}
-            </select>
-          )}
-          {!preview && (
-            <Button
-              size="lg"
-              disabled={scanning}
-              onClick={() => void act("/scans", {})}
-            >
-              <ScanSearch /> {scanning ? "Audit in progress" : "Run audit"}
-            </Button>
-          )}
+                {scans.slice(1).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {observedAt(row.observed_at)}
+                  </option>
+                ))}
+              </select>
+            )}
+            {!preview && (
+              <Button
+                disabled={scanning}
+                onClick={() => void act("/scans", {})}
+              >
+                <ScanSearch /> {scanning ? "Audit in progress" : "Run audit"}
+              </Button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -245,7 +245,10 @@ function AuditResults({
   });
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <section
+        className="analytics-summary audit-summary"
+        aria-label="Audit metrics"
+      >
         <Stat
           icon={Layers3}
           label="HTML pages audited"
@@ -255,23 +258,20 @@ function AuditResults({
               ? `${crawl.discovered} URLs discovered · target ${crawl.target}`
               : `${pages.length} saved crawl nodes`
           }
-          tone="mint"
         />
         <Stat
           icon={CircleAlert}
           label="Page findings"
           value={count}
           detail={`Across ${pages.filter((page) => page.issues.length).length} crawl nodes`}
-          tone="amber"
         />
         <Stat
           icon={FileCode2}
           label="Discovery files available"
           value={filesRead === null ? "—" : `${filesRead} / 3`}
           detail="robots.txt, XML sitemap, llms.txt"
-          tone="blue"
         />
-      </div>
+      </section>
 
       {(!crawl || shortfall || crawl.stopped === "limit") && (
         <div className="audit-notice">
@@ -464,27 +464,23 @@ function Stat({
   label,
   value,
   detail,
-  tone,
 }: {
   icon: typeof Layers3;
   label: string;
   value: string | number;
   detail: string;
-  tone: string;
 }) {
   return (
-    <article className="audit-card audit-stat">
-      <div>
-        <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
-        <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">
-          {value}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
-      </div>
-      <span className={`audit-icon ${tone}`}>
-        <Icon size={18} />
+    <div className="analytics-stat">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon size={14} />
+        {label}
       </span>
-    </article>
+      <div className="my-3">
+        <strong>{value}</strong>
+      </div>
+      <p className="text-[11px] text-muted-foreground">{detail}</p>
+    </div>
   );
 }
 
@@ -699,10 +695,10 @@ function CrawlCanvas({
       context.beginPath();
       context.lineWidth = highlighted ? 2 : 1.25;
       context.strokeStyle = highlighted
-        ? "#78e1b9"
+        ? "#0f9f6e"
         : sitemap
-          ? "#7794b9"
-          : "#4b6872";
+          ? "#94a9c4"
+          : "#cfd6de";
       context.setLineDash(sitemap ? [4, 4] : []);
       context.moveTo(fromX, fromY);
       context.bezierCurveTo(middle, fromY, middle, toY, node.x, toY);
@@ -805,7 +801,7 @@ function CrawlCanvas({
                   <strong className="block truncate font-mono text-[13px]">
                     {nodeLabel(id(page))}
                   </strong>
-                  <span className="block truncate text-[11px] text-slate-300">
+                  <span className="block truncate text-[11px] text-slate-500">
                     {result(page)}
                   </span>
                 </span>
@@ -815,7 +811,7 @@ function CrawlCanvas({
         </div>
       </div>
       <div className="audit-map-footer">
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
           <span>
             <i className="audit-dot clear" /> Clear
           </span>

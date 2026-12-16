@@ -310,11 +310,18 @@ export function Dashboard({
               <h1 className="text-[24px] font-semibold tracking-[-.035em]">
                 {tab}
               </h1>
-              {(tab === "Overview" || tab === "Visibility") && (
+              {(tab === "Overview" ||
+                tab === "Visibility" ||
+                tab === "Competitors" ||
+                tab === "Site audit") && (
                 <p className="mt-1 text-[13px] text-muted-foreground">
                   {tab === "Overview"
                     ? "Your brand’s presence across AI search, at a glance."
-                    : "Measure how AI sees your brand. Explore the answers behind the numbers."}
+                    : tab === "Visibility"
+                      ? "Measure how AI sees your brand. Explore the answers behind the numbers."
+                      : tab === "Competitors"
+                        ? "Compare visibility, rankings and mentions against your competitors."
+                        : "Audit crawl coverage, discovery files and on-page signals."}
                 </p>
               )}
             </div>
@@ -380,7 +387,14 @@ export function Dashboard({
               {tab === "Site audit" && (
                 <Audit s={s} act={act} preview={preview} />
               )}
-              {tab === "Competitors" && <Competitors s={s} act={act} />}
+              {tab === "Competitors" && (
+                <Competitors
+                  s={s}
+                  act={act}
+                  load={loadAnalytics}
+                  inspect={openRecord}
+                />
+              )}
               {tab === "Strategist" && (
                 <Strategy
                   initialTask={question}

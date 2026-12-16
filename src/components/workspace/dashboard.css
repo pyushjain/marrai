@@ -699,3 +699,119 @@
     min-height: 36px;
   }
 }
+
+/* Competitor dashboard: recent mentions and ranked sources. */
+.mention-list {
+  border-top: 1px solid #f0f1f4;
+}
+.mention-list > li + li {
+  border-top: 1px solid #f0f1f4;
+}
+.mention-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 20px;
+  text-align: left;
+  transition: background 0.15s;
+}
+.mention-row:hover {
+  background: #fafbfc;
+}
+.mention-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid #eef0f3;
+  border-radius: 8px;
+  background: #fbfcfd;
+  color: #8a9099;
+}
+.mention-body {
+  min-width: 0;
+  flex: 1;
+}
+.mention-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #2b3037;
+  font-size: 12px;
+  font-weight: 550;
+}
+.mention-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: #8a9099;
+  font-size: 10.5px;
+}
+.mention-sep {
+  color: #c6cad1;
+}
+.mention-brands {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-right: 2px;
+}
+.mention-brands .brand-mark + .brand-mark {
+  margin-left: -6px;
+}
+.mention-brands .brand-mark {
+  box-shadow: 0 0 0 2px #fff;
+}
+.source-rank {
+  border-top: 1px solid #f0f1f4;
+}
+.source-rank > li + li {
+  border-top: 1px solid #f0f1f4;
+}
+.source-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 20px;
+  transition: background 0.15s;
+}
+.source-rank-row:hover {
+  background: #fafbfc;
+}
+.source-rank-body {
+  min-width: 0;
+  flex: 1;
+}
+.source-rank-domain {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #3a4048;
+  font-size: 11.5px;
+}
+.source-rank-track {
+  display: block;
+  overflow: hidden;
+  height: 3px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: #f0f2f5;
+}
+.source-rank-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.source-rank-value {
+  flex: none;
+  color: #3a4048;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
