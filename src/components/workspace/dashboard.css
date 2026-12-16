@@ -1,7 +1,11 @@
-.dashboard {
+.dashboard,
+.dashboard-select-content {
   --background: #fff;
   --foreground: #191c20;
   --card: #fff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--card-foreground);
   --primary: #17221f;
   --primary-foreground: #fff;
   --accent: #e3f6ee;
@@ -10,6 +14,8 @@
   --border: #e4e7ea;
   --input: #dde2e4;
   --ring: #129569;
+}
+.dashboard {
   --green: #00875e;
   --rail: 216px;
   color: var(--foreground);
@@ -100,28 +106,17 @@
   justify-content: space-between;
   gap: 12px;
 }
-.analytics-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.analytics-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
-  max-width: 250px;
-  border: 1px solid var(--analytics-border);
-  border-radius: 6px;
-  background: #fff;
-  padding: 6px 9px;
-  color: #777e88;
 }
-.analytics-filter select {
-  appearance: none;
-  font-size: 11px;
-  cursor: pointer;
-  width: 100%;
-  text-overflow: ellipsis;
-  background: transparent;
+.analytics-filters > button {
+  width: 9.25rem;
 }
-.analytics-filter select:focus {
-  box-shadow: none;
+.analytics-filters > .analytics-prompt-filter {
+  width: 10.5rem;
 }
 .analytics-tabs {
   display: flex;
@@ -512,17 +507,14 @@
   .analytics-stat {
     padding: 16px;
   }
-  .analytics-toolbar {
-    align-items: flex-start;
-  }
-  .analytics-toolbar > div {
+  .analytics-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
-  .analytics-filter {
-    max-width: 100%;
-  }
-  .dashboard .analytics-filter select {
-    font-size: 12px;
+  .analytics-filters > button,
+  .analytics-filters > .analytics-prompt-filter {
+    width: 100%;
   }
   .analytics-card-head {
     padding-inline: 16px;
@@ -580,14 +572,14 @@
 .dashboard .link:hover {
   text-decoration: underline;
 }
-.dashboard :is(input, textarea, select) {
+.dashboard :is(input, textarea) {
   color: var(--foreground);
   outline-offset: 0;
   font-weight: 400;
   letter-spacing: normal;
   min-width: 0;
 }
-.dashboard :is(input, textarea, select):focus {
+.dashboard :is(input, textarea):focus {
   border-color: var(--ring);
   box-shadow: 0 0 0 3px #12aa7314;
   outline: none;
@@ -690,7 +682,7 @@
   .dashboard .metric {
     padding: 13px;
   }
-  .dashboard :is(input, select, textarea) {
+  .dashboard :is(input, textarea) {
     font-size: 16px;
   }
   .dashboard [data-slot="button"] {

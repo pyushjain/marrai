@@ -3,7 +3,8 @@
 import { useState } from "react";
 import {
   Archive,
-  ChevronDown,
+  Globe2,
+  MapPin,
   MessageSquareText,
   Play,
   Plus,
@@ -17,6 +18,16 @@ import { Button } from "@/components/ui/button";
 import { AnalyticsDashboard, type LoadAnalytics } from "./analytics";
 import { input, type Act } from "./learning";
 import { SearchConsoleImports } from "./intelligence";
+import { DashboardSelect } from "./select";
+
+const captureMarkets = [
+  { value: "US", label: "United States" },
+  { value: "IN", label: "India" },
+  { value: "GB", label: "United Kingdom" },
+  { value: "CA", label: "Canada" },
+  { value: "AU", label: "Australia" },
+  { value: "DE", label: "Germany" },
+];
 
 export function VisibilityScreen({
   s,
@@ -71,47 +82,27 @@ function PromptManager({
           <span className="analytics-count">{active.length} / 5 active</span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-y bg-[#fafbfc] px-5 py-3">
-          <div className="flex flex-wrap gap-2">
-            <label className="analytics-filter">
-              <span className="sr-only">Capture platform</span>
-              <select
-                aria-label="Capture platform"
-                value={platform}
-                onChange={(e) =>
-                  setPlatform(e.target.value as VisibilityPlatform)
-                }
-              >
-                {Object.entries(visibilityPlatforms).map(([key, p]) => (
-                  <option key={key} value={key}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={12} />
-            </label>
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <DashboardSelect
+              label="Capture platform"
+              icon={<Globe2 />}
+              value={platform}
+              onValueChange={(value) =>
+                setPlatform(value as VisibilityPlatform)
+              }
+              options={Object.entries(visibilityPlatforms).map(([value, p]) => ({
+                value,
+                label: p.label,
+              }))}
+            />
             {visibilityPlatforms[platform].localized ? (
-              <label className="analytics-filter">
-                <span className="sr-only">Capture country</span>
-                <select
-                  aria-label="Capture country"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                >
-                  {[
-                    ["US", "United States"],
-                    ["IN", "India"],
-                    ["GB", "United Kingdom"],
-                    ["CA", "Canada"],
-                    ["AU", "Australia"],
-                    ["DE", "Germany"],
-                  ].map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={12} />
-              </label>
+              <DashboardSelect
+                label="Capture country"
+                icon={<MapPin />}
+                value={country}
+                onValueChange={setCountry}
+                options={captureMarkets}
+              />
             ) : (
               <span className="self-center text-xs text-muted-foreground">
                 Provider default market

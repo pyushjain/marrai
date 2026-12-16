@@ -37,13 +37,33 @@ test("visibility analytics filters, exports, and opens captured evidence", async
   await legend.click();
   await expect(legend).toHaveAttribute("aria-pressed", "false");
   await legend.click();
-  await page
-    .getByRole("combobox", { name: "Filter by platform" })
-    .selectOption("chatgpt");
+  const platform = page.getByRole("combobox", { name: "Filter by platform" });
+  await platform.click();
+  await page.getByRole("option", { name: "ChatGPT", exact: true }).click();
   await expect(
     page.getByText("150 completed answers", { exact: false }),
   ).toBeVisible();
-  await page.getByRole("combobox", { name: "Date range" }).selectOption("7");
+  await platform.click();
+  await page.getByRole("option", { name: "All platforms" }).click();
+  await expect(platform).toHaveText("All platforms");
+  await expect(
+    page.getByText("450 completed answers", { exact: false }),
+  ).toBeVisible();
+  await platform.click();
+  await page.getByRole("option", { name: "ChatGPT", exact: true }).click();
+  const range = page.getByRole("combobox", { name: "Date range" });
+  await range.press("Space");
+  const dates = page.getByRole("listbox", { name: "Date range" });
+  await expect(
+    dates.getByRole("option", { name: "Last 30 days", selected: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(range).toBeFocused();
+  await expect(dates).toHaveCount(0);
+  await range.press("Space");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(range).toHaveText("Last 7 days");
   await expect(
     page.getByText("35 completed answers", { exact: false }),
   ).toBeVisible();
@@ -90,12 +110,10 @@ test("visibility analytics filters, exports, and opens captured evidence", async
   await expect(
     page.getByRole("heading", { name: "Visibility over time" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("combobox", { name: "Filter by platform" }),
-  ).toHaveValue("chatgpt");
+  await expect(platform).toHaveText("ChatGPT");
   await expect(
     page.getByRole("combobox", { name: "Filter by prompt" }),
-  ).toHaveValue("prompt-0");
+  ).toHaveText("Which shared inbox tools work for small teams?");
   expect(calls).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -132,9 +150,16 @@ test("workspace navigation fits a narrow screen and filters responses", async ({
     path: "/tmp/opencode/visibility-revamp-mobile.png",
     fullPage: true,
   });
-  await page
-    .getByRole("combobox", { name: "Filter by prompt" })
-    .selectOption("prompt-0");
+  const prompt = page.getByRole("combobox", { name: "Filter by prompt" });
+  await prompt.click();
+  const prompts = page.getByRole("listbox", { name: "Filter by prompt" });
+  await expect(prompts).toBeInViewport({ ratio: 1 });
+  const option = prompts.getByRole("option", {
+    name: "Which shared inbox tools work for small teams?",
+    exact: true,
+  });
+  await expect(option).toBeInViewport({ ratio: 1 });
+  await option.click();
   await page.getByRole("button", { name: "Responses", exact: true }).click();
   await expect(
     page
@@ -248,9 +273,8 @@ test("site audit connects canvas nodes, discovery files, and filtered crawl resu
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(page.getByText("103%", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Page list" }).click();
-  await page
-    .getByRole("combobox", { name: "Filter crawl pages" })
-    .selectOption("skipped");
+  await page.getByRole("combobox", { name: "Filter crawl pages" }).click();
+  await page.getByRole("option", { name: "Other crawl outcomes" }).click();
   await page.getByRole("button", { name: /integrations\/legacy/ }).click();
   await expect(
     page.getByRole("complementary", { name: "Page details" }),

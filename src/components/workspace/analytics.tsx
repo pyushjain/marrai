@@ -16,6 +16,7 @@ import {
   Info,
   Link2,
   ListOrdered,
+  MapPin,
   MessageSquareText,
   Radar,
   Search,
@@ -48,11 +49,17 @@ import {
 } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { percent } from "./metrics";
+import { DashboardSelect } from "./select";
 
 export type LoadAnalytics = (
   query: AnalyticsQuery,
 ) => Promise<VisibilityAnalytics>;
 const colors = ["#4d79e6", "#d6a653", "#73a79a", "#ba87b9", "#ea947a"];
+const dateRanges = [
+  { value: "7", label: "Last 7 days" },
+  { value: "30", label: "Last 30 days" },
+  { value: "90", label: "Last 90 days" },
+];
 const types: Record<SourceType, { label: string; color: string }> = {
   first_party: { label: "Your website", color: "#4d79e6" },
   competitor: { label: "Competitors", color: "#ba87b9" },
@@ -135,34 +142,6 @@ function useAnalytics(
   };
 }
 
-function Filter({
-  label,
-  icon,
-  value,
-  onChange,
-  children,
-}: {
-  label: string;
-  icon?: ReactNode;
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
-}) {
-  return (
-    <label className="analytics-filter">
-      {icon}
-      <span className="sr-only">{label}</span>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {children}
-      </select>
-      <ChevronDown size={12} aria-hidden="true" />
-    </label>
-  );
-}
 function Delta({
   value,
   inverse = false,
@@ -292,7 +271,7 @@ export function AnalyticsDashboard({
 }) {
   const [query, setQuery] = useState<AnalyticsQuery>({
     days: 30,
-    origin: s.project.demo ? "synthetic" : "live",
+    origin: s.analytics?.query.origin ?? (s.project.demo ? "synthetic" : "live"),
   });
   const [view, setView] = useState<"performance" | "prompts" | "answers">(
     "performance",
@@ -308,73 +287,77 @@ export function AnalyticsDashboard({
   return (
     <div className="analytics space-y-5">
       <div className="analytics-toolbar">
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <Filter
+        <div className="analytics-filters">
+          <DashboardSelect
             label="Date range"
-            icon={<CalendarDays size={13} />}
+            icon={<CalendarDays />}
             value={String(query.days)}
-            onChange={(v) =>
+            onValueChange={(v) =>
               change({ days: Number(v) as AnalyticsQuery["days"] })
             }
-          >
-            <option value="7">Last 7 days</option>
-            <option value="30">Last 30 days</option>
-            <option value="90">Last 90 days</option>
-          </Filter>
-          <Filter
+            options={dateRanges}
+          />
+          <DashboardSelect
             label="Filter by platform"
-            icon={<Globe2 size={13} />}
+            icon={<Globe2 />}
             value={query.platform || ""}
-            onChange={(v) => change({ platform: v || undefined })}
-          >
-            <option value="">All platforms</option>
-            {options?.platforms.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </Filter>
-          <Filter
+            onValueChange={(v) => change({ platform: v || undefined })}
+            options={[
+              { value: "", label: "All platforms" },
+              ...(options?.platforms ?? []).map((p) => ({
+                value: p.id,
+                label: p.label,
+              })),
+            ]}
+          />
+          <DashboardSelect
             label="Filter by market"
+            icon={<MapPin />}
             value={query.country || ""}
-            onChange={(v) => change({ country: v || undefined })}
-          >
-            <option value="">All markets</option>
-            {options?.countries.map((c) => (
-              <option key={c} value={c}>
-                {country(c)}
-              </option>
-            ))}
-          </Filter>
-          <Filter
+            onValueChange={(v) => change({ country: v || undefined })}
+            options={[
+              { value: "", label: "All markets" },
+              ...(options?.countries ?? []).map((c) => ({
+                value: c,
+                label: country(c),
+              })),
+            ]}
+          />
+          <DashboardSelect
             label="Filter by prompt"
-            icon={<SlidersHorizontal size={13} />}
+            icon={<MessageSquareText />}
+            className="analytics-prompt-filter"
             value={query.promptId || ""}
-            onChange={(v) => change({ promptId: v || undefined })}
-          >
-            <option value="">All prompts</option>
-            {s.prompts.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </Filter>
+            onValueChange={(v) => change({ promptId: v || undefined })}
+            options={[
+              { value: "", label: "All prompts" },
+              ...s.prompts.map((p) => ({ value: p.id, label: p.title })),
+            ]}
+          />
           {!s.project.demo && (
-            <Filter
+            <DashboardSelect
               label="Data origin"
+              icon={<SlidersHorizontal />}
               value={query.origin}
-              onChange={(v) =>
+              onValueChange={(v) =>
                 change({ origin: v as AnalyticsQuery["origin"] })
               }
-            >
-              <option value="live">Live data</option>
-              <option value="imported">Imported data</option>
-            </Filter>
+              options={[
+                { value: "live", label: "Live data" },
+                { value: "imported", label: "Imported data" },
+                ...(s.analytics?.query.origin === "combined"
+                  ? [{ value: "combined", label: "Imported + simulated" }]
+                  : []),
+                ...(s.analytics?.query.origin === "combined" ||
+                s.analytics?.query.origin === "synthetic"
+                  ? [{ value: "synthetic", label: "Simulated data" }]
+                  : []),
+              ]}
+            />
           )}
         </div>
         <Button
           variant="outline"
-          size="sm"
           disabled={!data?.summary.completed}
           onClick={() => data && exportCsv(data)}
         >
@@ -463,7 +446,7 @@ export function AnalyticsDashboard({
                       ·
                     </>
                   )}
-                  {s.project.demo ? "Illustrative data" : "Observed answers"}
+                  {data.query.origin === 'combined' ? 'Includes simulated answers' : data.query.origin === 'synthetic' ? 'Illustrative data' : 'Observed answers'}
                 </span>
               </div>
               <Summary data={data} />
@@ -1262,12 +1245,18 @@ function Responses({
             aria-label="Search responses"
           />
         </label>
-        <Filter label="Response status" value={status} onChange={setStatus}>
-          <option value="">All statuses</option>
-          {["completed", "queued", "running", "failed"].map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </Filter>
+        <DashboardSelect
+          label="Response status"
+          value={status}
+          onValueChange={setStatus}
+          options={[
+            { value: "", label: "All statuses" },
+            { value: "completed", label: "Completed" },
+            { value: "queued", label: "Queued" },
+            { value: "running", label: "Running" },
+            { value: "failed", label: "Failed" },
+          ]}
+        />
       </div>
       {rows.length ? (
         <div className="analytics-table-scroll">
@@ -1366,7 +1355,7 @@ export function CompetitorDashboard({
 }) {
   const [query, setQuery] = useState<AnalyticsQuery>({
     days: 30,
-    origin: s.project.demo ? "synthetic" : "live",
+    origin: s.analytics?.query.origin ?? (s.project.demo ? "synthetic" : "live"),
   });
   const [focusId, setFocusId] = useState("");
   const [chartView, setChartView] = useState<"line" | "bar">("line");
@@ -1391,62 +1380,53 @@ export function CompetitorDashboard({
   return (
     <div className="analytics space-y-5">
       <div className="analytics-toolbar">
-        <div className="flex min-w-0 flex-wrap gap-2">
-          <Filter
+        <div className="analytics-filters">
+          <DashboardSelect
             label="Focus brand"
-            icon={<UsersRound size={13} />}
+            icon={<UsersRound />}
             value={focus}
-            onChange={setFocusId}
-          >
-            {(data?.brands ?? []).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-                {b.own ? " (you)" : ""}
-              </option>
-            ))}
-          </Filter>
-          <Filter
+            onValueChange={setFocusId}
+            options={(data?.brands ?? []).map((b) => ({
+              value: b.id,
+              label: b.own ? `${b.name} (you)` : b.name,
+            }))}
+          />
+          <DashboardSelect
             label="Date range"
-            icon={<CalendarDays size={13} />}
+            icon={<CalendarDays />}
             value={String(query.days)}
-            onChange={(v) =>
+            onValueChange={(v) =>
               change({ days: Number(v) as AnalyticsQuery["days"] })
             }
-          >
-            <option value="7">Last 7 days</option>
-            <option value="30">Last 30 days</option>
-            <option value="90">Last 90 days</option>
-          </Filter>
-          <Filter
+            options={dateRanges}
+          />
+          <DashboardSelect
             label="Filter by platform"
-            icon={<Globe2 size={13} />}
+            icon={<Globe2 />}
             value={query.platform || ""}
-            onChange={(v) => change({ platform: v || undefined })}
-          >
-            <option value="">All platforms</option>
-            {options?.platforms.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </Filter>
-          <Filter
+            onValueChange={(v) => change({ platform: v || undefined })}
+            options={[
+              { value: "", label: "All platforms" },
+              ...(options?.platforms ?? []).map((p) => ({
+                value: p.id,
+                label: p.label,
+              })),
+            ]}
+          />
+          <DashboardSelect
             label="Filter by prompt"
-            icon={<SlidersHorizontal size={13} />}
+            icon={<MessageSquareText />}
+            className="analytics-prompt-filter"
             value={query.promptId || ""}
-            onChange={(v) => change({ promptId: v || undefined })}
-          >
-            <option value="">All prompts</option>
-            {s.prompts.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </Filter>
+            onValueChange={(v) => change({ promptId: v || undefined })}
+            options={[
+              { value: "", label: "All prompts" },
+              ...s.prompts.map((p) => ({ value: p.id, label: p.title })),
+            ]}
+          />
         </div>
         <Button
           variant="outline"
-          size="sm"
           disabled={!data?.summary.completed}
           onClick={() => data && exportCsv(data)}
         >
@@ -1489,7 +1469,7 @@ export function CompetitorDashboard({
               {data.summary.pending > 0 && (
                 <>{data.summary.pending} pending prompts · </>
               )}
-              {s.project.demo ? "Illustrative data" : "Observed answers"}
+              {data.query.origin === 'combined' ? 'Includes simulated answers' : data.query.origin === 'synthetic' ? 'Illustrative data' : 'Observed answers'}
             </span>
           </div>
           {!data.summary.completed ? (

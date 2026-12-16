@@ -11,6 +11,7 @@ import {
   FileText,
   GitFork,
   Globe2,
+  History,
   Layers3,
   Maximize,
   Minus,
@@ -29,6 +30,7 @@ import type {
 } from "@marrai/contracts";
 import { Button } from "@/components/ui/button";
 import { JobState, type Act } from "./learning";
+import { DashboardSelect } from "./select";
 import "./audit.css";
 
 type Page = AuditSnapshot["pages"][number];
@@ -149,23 +151,24 @@ export function Audit({
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {scans.length > 0 && (
-              <select
-                className="audit-history"
-                aria-label="Audit snapshot"
+              <DashboardSelect
+                label="Audit snapshot"
+                icon={<History />}
                 value={index <= 0 ? "" : selectedId}
-                onChange={(event) => setSelectedId(event.target.value)}
-              >
-                <option value="">
-                  Latest · {observedAt(scans[0].observed_at)}
-                </option>
-                {scans.slice(1).map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {observedAt(row.observed_at)}
-                  </option>
-                ))}
-              </select>
+                onValueChange={setSelectedId}
+                options={[
+                  {
+                    value: "",
+                    label: `Latest · ${observedAt(scans[0].observed_at)}`,
+                  },
+                  ...scans.slice(1).map((row) => ({
+                    value: row.id,
+                    label: observedAt(row.observed_at),
+                  })),
+                ]}
+              />
             )}
             {!preview && (
               <Button
@@ -376,16 +379,16 @@ function AuditResults({
                       onChange={(event) => setQuery(event.target.value)}
                     />
                   </label>
-                  <select
-                    className="audit-filter"
-                    aria-label="Filter crawl pages"
+                  <DashboardSelect
+                    label="Filter crawl pages"
                     value={filter}
-                    onChange={(event) => setFilter(event.target.value)}
-                  >
-                    <option value="all">All results</option>
-                    <option value="findings">Pages with findings</option>
-                    <option value="skipped">Other crawl outcomes</option>
-                  </select>
+                    onValueChange={setFilter}
+                    options={[
+                      { value: "all", label: "All results" },
+                      { value: "findings", label: "Pages with findings" },
+                      { value: "skipped", label: "Other crawl outcomes" },
+                    ]}
+                  />
                 </div>
                 <div className="audit-page-list">
                   {matching.length ? (

@@ -20,16 +20,6 @@
   color: #0d7a56;
   border: 1px solid color-mix(in srgb, #129569 22%, #fff);
 }
-.dashboard .audit select.audit-history {
-  max-width: 100%;
-  min-height: 2.25rem;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  background: #fff;
-  color: var(--foreground);
-  padding: 0 0.6rem;
-  font-size: 0.75rem;
-}
 .audit-card {
   min-width: 0;
   border: 1px solid #e9ebef;
@@ -351,20 +341,17 @@
 .audit-page-row[aria-pressed="true"] {
   background: var(--accent);
 }
-.audit-filter,
-.audit-search {
-  min-height: 2rem;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  background: var(--background);
-  padding: 0.25rem 0.5rem;
-  color: var(--foreground);
-  font-size: 0.75rem;
-}
 .audit-search {
   display: flex;
+  min-height: 2.25rem;
   align-items: center;
   gap: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--background);
+  padding: 0.25rem 0.75rem;
+  color: var(--foreground);
+  font-size: 0.75rem;
 }
 .audit-search input {
   width: 9rem;

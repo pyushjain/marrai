@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import type { Navigate } from "./navigation";
 import { Button } from "@/components/ui/button";
+import { DashboardSelect } from "./select";
 
 export type Act = (
   path: string,
@@ -367,7 +368,7 @@ export function Strategy({
                       Propose experiment
                     </Button>
                     <form
-                      className="grid gap-2 md:grid-cols-[auto_1fr_auto]"
+                      className="grid items-center gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
                       onSubmit={(e) => {
                         e.preventDefault();
                         const f = new FormData(e.currentTarget);
@@ -377,14 +378,15 @@ export function Strategy({
                         );
                       }}
                     >
-                      <select
+                      <DashboardSelect
                         name="decision"
-                        aria-label="Recommendation decision"
-                        className={input}
-                      >
-                        <option value="approved">Approve recommendation</option>
-                        <option value="rejected">Reject recommendation</option>
-                      </select>
+                        label="Recommendation decision"
+                        defaultValue="approved"
+                        options={[
+                          { value: "approved", label: "Approve recommendation" },
+                          { value: "rejected", label: "Reject recommendation" },
+                        ]}
+                      />
                       <input
                         required
                         name="reason"
@@ -551,15 +553,17 @@ export function Experiments({
                 });
               }}
             >
-              <select
-                aria-label="Outcome"
-                className={input}
+              <DashboardSelect
+                label="Outcome"
                 name="classification"
-              >
-                {["promising", "unsuccessful", "inconclusive"].map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
+                className="w-full sm:w-52"
+                defaultValue="promising"
+                options={[
+                  { value: "promising", label: "Promising" },
+                  { value: "unsuccessful", label: "Unsuccessful" },
+                  { value: "inconclusive", label: "Inconclusive" },
+                ]}
+              />
               <input
                 required
                 name="observed"
