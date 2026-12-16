@@ -29,7 +29,8 @@ export function bank(p: Pick<Project, "id" | "demo">) {
 }
 const client = () =>
   new HindsightClient({
-    baseUrl: config.HINDSIGHT_API_URL!,
+    // The SDK adds /v1/default itself. The Cloud console may display a versioned URL.
+    baseUrl: config.HINDSIGHT_API_URL!.replace(/\/v1\/?$/, ""),
     apiKey: config.HINDSIGHT_API_KEY,
     maxAttempts: 2,
     userAgent: "marrai/0.1",

@@ -62,7 +62,7 @@ test("official Hindsight client sends stable source documents, reads returned un
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  process.env.HINDSIGHT_API_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  process.env.HINDSIGHT_API_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
   process.env.HINDSIGHT_API_KEY = "local-test-only";
   process.env.HINDSIGHT_BANK_PREFIX = "marrai";
   try {
