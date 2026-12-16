@@ -19,6 +19,9 @@ import {
   ListChecks,
   ScanSearch,
   ArrowRight,
+  Check,
+  Clipboard,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardRenderer, type CardContext } from "./card-renderer";
@@ -59,6 +62,7 @@ export function InvestigationCanvas({
   const [renaming, setRenaming] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
   const [dropTarget, setDropTarget] = useState("");
   const dragging = useRef("");
   const busy = useRef(false);
@@ -101,6 +105,32 @@ export function InvestigationCanvas({
       setWorking(false);
     }
   }
+  function exportPayload() {
+    return JSON.stringify(
+      { ...result, title: row.title },
+      null,
+      2,
+    );
+  }
+  async function copyResult() {
+    try {
+      await navigator.clipboard.writeText(exportPayload());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError("Could not copy this result to the clipboard.");
+    }
+  }
+  function downloadResult() {
+    const url = URL.createObjectURL(
+      new Blob([exportPayload()], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${row.title.replace(/[^0-9A-Za-z_-]+/g, "-").replace(/^-|-$/g, "") || "axiom-result"}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
   return (
     <section className="ax-result" aria-label="Investigation result">
       <div className="ax-workbench">
@@ -118,6 +148,26 @@ export function InvestigationCanvas({
               </button>
             ))}
           </nav>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              title={copied ? "Copied result" : "Copy result as JSON"}
+              aria-label={copied ? "Copied result" : "Copy result as JSON"}
+              onClick={() => void copyResult()}
+            >
+              {copied ? <Check /> : <Clipboard />}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              title="Export result as JSON"
+              aria-label="Export result as JSON"
+              onClick={downloadResult}
+            >
+              <Download />
+            </Button>
+          </div>
           {patch && (
             <div className="flex flex-wrap items-center gap-1">
               <Button

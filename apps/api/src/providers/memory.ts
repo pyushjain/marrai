@@ -18,7 +18,10 @@ export const experience = z.strictObject({
   sourceId: z.uuid(),
   text: z.string().min(1).max(6000),
   // Retain jobs queued by older releases can still be delivered as historical insights.
-  category: z.preprocess((value) => value === "experiment_outcome" ? "learned_insight" : value, category),
+  category: z.preprocess(
+    (value) => (value === "experiment_outcome" ? "learned_insight" : value),
+    category,
+  ),
   origin,
   at: z.iso.datetime(),
 });
@@ -155,7 +158,9 @@ export class HindsightMemoryProvider implements MemoryProvider {
     });
   }
 }
+
 export const memory = new HindsightMemoryProvider();
+
 export function probeMemory() {
   // The SDK exposes an unauthenticated version endpoint but has no bank-list wrapper.
   return callMemory("bank_access", async () => {

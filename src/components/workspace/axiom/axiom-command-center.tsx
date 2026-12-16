@@ -8,6 +8,7 @@ import {
 import Link from "next/link";
 import {
   ArrowUpRight,
+  BrainCircuit,
   CircleAlert,
   Clock3,
   GitBranch,
@@ -31,12 +32,16 @@ import type { CardContext } from "./card-renderer";
 import { InvestigationHistory } from "./investigation-history";
 import { InvestigationInspector } from "./investigation-inspector";
 import { InvestigationCanvas } from "./investigation-canvas";
+import { AxiomMarkdown } from "./axiom-markdown";
+import { EvidenceRefs } from "./evidence-refs";
 import { WorkspaceBaseline } from "./workspace-baseline";
 import { Drawer } from "./drawer";
 import { useMedia } from "./hooks/use-media";
 import {
   dateLabel,
+  humanize,
   isActive,
+  memoryLinks,
   resultOf,
   type Benchmark,
   type InspectorView,
@@ -162,6 +167,8 @@ function InvestigationDesk({
   const [error, setError] = useState("");
   const [turns, setTurns] = useState<AxiomTurn[]>([]);
   const [threads, setThreads] = useState<AxiomThread[]>([]);
+  const [progress, setProgress] = useState("");
+  const [retrying, setRetrying] = useState("");
   const [inspected, setInspected] = useState<string>();
   const [loaded, setLoaded] = useState(!stream);
   const scroll = useRef<HTMLDivElement>(null);
@@ -195,6 +202,26 @@ function InvestigationDesk({
       }
     }
     void refresh();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [path, preparing, request, stream]);
+  const reloadChats = useCallback(async (query = "") => {
+    if (!request || !stream) return;
+    try {
+      setThreads(
+        await request<AxiomThread[]>(
+          `/conversations${query ? `?query=${encodeURIComponent(query)}` : ""}`,
+        ),
+      );
+    } catch {
+      // The chat list is supplementary; the conversation itself still works.
+    }
+  }, [request, stream]);
+  useEffect(() => {
+    if (!request || !stream) return;
+    let live = true;
     void request<AxiomThread[]>("/conversations")
       .then((rows) => {
         if (live) setThreads(rows);
@@ -202,9 +229,8 @@ function InvestigationDesk({
       .catch(() => {});
     return () => {
       live = false;
-      clearTimeout(timer);
     };
-  }, [path, preparing, request, stream]);
+  }, [request, stream]);
   useEffect(() => {
     if (followStream.current && scroll.current)
       scroll.current.scrollTop = scroll.current.scrollHeight;
@@ -285,6 +311,7 @@ function InvestigationDesk({
     lock.current = true;
     setPreparing(true);
     setError("");
+    setProgress("");
     followStream.current = true;
     let id: string | undefined;
     let finished = false;
@@ -297,13 +324,14 @@ function InvestigationDesk({
             const turn = event.turn;
             id = turn.id;
             finished = turn.status !== "running";
-            setTask("");
+            setProgress("");
+            if (turn.status !== "running") setTask("");
             setTurns((rows) =>
               rows.some((row) => row.id === turn.id)
                 ? rows.map((row) => (row.id === turn.id ? turn : row))
                 : [...rows, turn],
             );
-          } else {
+          } else if (event.type === "text") {
             const turnId = id;
             setTurns((rows) =>
               rows.map((row) =>
@@ -312,7 +340,7 @@ function InvestigationDesk({
                   : row,
               ),
             );
-          }
+          } else setProgress(event.label);
         },
       );
       if (!finished)
@@ -326,6 +354,90 @@ function InvestigationDesk({
     } finally {
       lock.current = false;
       setPreparing(false);
+      setProgress("");
+      void reloadChats();
+    }
+  }
+  async function retry(turn: AxiomTurn) {
+    if (!stream || lock.current || retrying) return;
+    lock.current = true;
+    setRetrying(turn.id);
+    setError("");
+    setProgress("");
+    let current = turn;
+    try {
+      await stream(path + `/turns/${turn.id}/retry`, {}, (event) => {
+        if (event.type === "turn") {
+          current = event.turn;
+          setProgress("");
+          setTurns((rows) =>
+            rows.map((row) => (row.id === current.id ? current : row)),
+          );
+        } else if (event.type === "text") {
+          setTurns((rows) =>
+            rows.map((row) =>
+              row.id === turn.id
+                ? { ...row, answer: row.answer + event.delta }
+                : row,
+            ),
+          );
+        } else setProgress(event.label);
+      });
+      if (current.status === "running")
+        throw Error("Axiom's retry was interrupted. Refresh the conversation.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not retry this response.");
+    } finally {
+      lock.current = false;
+      setRetrying("");
+      setProgress("");
+      void reloadChats();
+    }
+  }
+  async function renameChat(id: string, title: string) {
+    if (!request) return;
+    try {
+      const updated = await request<AxiomThread>(
+        `/conversations/${id}`,
+        "PATCH",
+        { title },
+      );
+      setThreads((rows) =>
+        rows.map((row) => (row.id === id ? { ...row, ...updated } : row)),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not rename this chat.");
+    }
+  }
+  async function saveChat(id: string, saved: boolean) {
+    if (!request) return;
+    try {
+      const updated = await request<AxiomThread>(
+        `/conversations/${id}`,
+        "PATCH",
+        { saved },
+      );
+      setThreads((rows) =>
+        rows
+          .map((row) => (row.id === id ? { ...row, ...updated } : row))
+          .sort(
+            (a, b) =>
+              Number(Boolean(b.saved)) - Number(Boolean(a.saved)) ||
+              String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")),
+          ),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save this chat.");
+    }
+  }
+  async function deleteChat(id: string) {
+    if (!request) return;
+    try {
+      await request(`/conversations/${id}`, "DELETE");
+      setThreads((rows) => rows.filter((row) => row.id !== id));
+      if (id === thread) newRun();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete this chat.");
     }
   }
   const updateRow = useCallback((row: Entry) => {
@@ -390,6 +502,13 @@ function InvestigationDesk({
         }),
     };
   }
+  const lastTurn = turns.at(-1);
+  const turnSuggestions =
+    lastTurn?.suggestedFollowUps?.length
+      ? lastTurn.suggestedFollowUps
+      : lastTurn?.investigations.flatMap(
+          (entry) => resultOf(entry as Investigation)?.followUps ?? [],
+        ) ?? [];
   const inspectorResult = resultOf(inspectorRow);
   const context =
     inspectorRow &&
@@ -404,6 +523,10 @@ function InvestigationDesk({
       thread={thread}
       {...{ select, workspace, domain, preparing }}
       compare={() => open({ tab: "compare" })}
+      rename={stream ? renameChat : undefined}
+      save={stream ? saveChat : undefined}
+      remove={stream ? deleteChat : undefined}
+      refresh={stream ? reloadChats : undefined}
     />
   );
   const inspectorProps = {
@@ -428,7 +551,7 @@ function InvestigationDesk({
       aria-label="Axiom intelligence workspace"
     >
       {libraryDock && (
-        <aside className="ax-library" aria-label="Investigation library">
+        <aside className="ax-library" aria-label="Chat library">
           {library}
         </aside>
       )}
@@ -437,8 +560,8 @@ function InvestigationDesk({
           <div className="ax-location">
             {!libraryDock && (
               <button
-                title="Investigation history"
-                aria-label="Investigation history"
+                title="Chats"
+                aria-label="Chats"
                 onClick={() => {
                   rememberFocus();
                   setHistory(true);
@@ -448,7 +571,7 @@ function InvestigationDesk({
               </button>
             )}
             <Telescope size={14} />
-            <span>{selected ? "Investigation" : "Axiom"}</span>
+            <span>{selected ? "Investigation" : "Chat"}</span>
             {selected && (
               <>
                 <b>/</b>
@@ -478,7 +601,10 @@ function InvestigationDesk({
           </div>
           <h2>
             {selected?.title ??
-              (missing ? "Investigation unavailable" : "Marketing chat")}
+              (missing
+                ? "Investigation unavailable"
+                : threads.find((chat) => chat.id === thread)?.title ||
+                  "Marketing chat")}
           </h2>
           {selected ? (
             parent && (
@@ -594,17 +720,29 @@ function InvestigationDesk({
             <article key={turn.id} className="ax-chat-turn">
               <p className="ax-chat-question">{turn.question}</p>
               {turn.answer && (
-                <div className="ax-chat-answer">{turn.answer}</div>
+                <div className="ax-chat-answer">
+                  <AxiomMarkdown text={turn.answer} />
+                </div>
               )}
               {turn.status === "running" && (
                 <p role="status" className="ax-muted">
-                  Axiom is responding…
+                  {progress || "Axiom is responding…"}
                 </p>
               )}
               {turn.error && (
-                <p role="alert" className="ax-error">
-                  {turn.error}
-                </p>
+                <div role="alert" className="ax-error ax-chat-error">
+                  <span>{turn.error}</span>
+                  {stream && turn.status === "failed" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!!retrying}
+                      onClick={() => void retry(turn)}
+                    >
+                      {retrying === turn.id ? "Retrying…" : "Retry"}
+                    </Button>
+                  )}
+                </div>
               )}
               {turn.investigations.map((entry) => {
                 const row = entry as Investigation;
@@ -620,6 +758,74 @@ function InvestigationDesk({
                     >
                       <PanelRight size={14} /> {row.title}
                     </button>
+                    {!!data.evidence.length && (
+                      <div className="ax-inline-refs">
+                        <EvidenceRefs
+                          ids={data.evidence.slice(0, 6).map((e) => e.id)}
+                          result={data}
+                          inspect={(sourceId, tab) => {
+                            setInspected(row.id);
+                            open({ tab: tab ?? "evidence", id: sourceId });
+                          }}
+                        />
+                      </div>
+                    )}
+                    {!!data.memories.length && (
+                      <div className="ax-inline-memories">
+                        <p className="ax-overline">
+                          <BrainCircuit size={13} /> Recalled business
+                          experience
+                        </p>
+                        {data.memories.slice(0, 4).map((memory) => {
+                          const links = memoryLinks(data, memory.sourceId);
+                          const original = data.evidence.find(
+                            (item) => item.id === memory.sourceId,
+                          );
+                          return (
+                            <details key={memory.id} className="ax-memory-card">
+                              <summary>
+                                <span>
+                                  {humanize(memory.category)}{" "}
+                                  {memory.at ? `· ${dateLabel(memory.at)}` : ""}
+                                </span>
+                                <small>
+                                  {links.length
+                                    ? `Influenced ${links.length} conclusion${links.length === 1 ? "" : "s"}`
+                                    : "Context only"}
+                                </small>
+                              </summary>
+                              <div>
+                                <blockquote>{memory.text}</blockquote>
+                                {memory.score != null && (
+                                  <p className="ax-small ax-muted">
+                                    Recall relevance: {memory.score}
+                                  </p>
+                                )}
+                                <p className="ax-small">
+                                  {links.length
+                                    ? `Used in: ${links
+                                        .map((link) => link.title)
+                                        .join(", ")}`
+                                    : "Retrieved as historical context; no conclusion in this reply directly cites it."}
+                                </p>
+                                {original && (
+                                  <button
+                                    type="button"
+                                    className="ax-library-row"
+                                    onClick={() => {
+                                      setInspected(row.id);
+                                      open({ tab: "memory", id: memory.sourceId });
+                                    }}
+                                  >
+                                    {original.title}
+                                  </button>
+                                )}
+                              </div>
+                            </details>
+                          );
+                        })}
+                      </div>
+                    )}
                     <InvestigationCanvas
                       row={row}
                       result={data}
@@ -667,7 +873,7 @@ function InvestigationDesk({
               }
               run={() => void run()}
               followUp={!!result || turns.length > 0}
-              suggestions={result?.followUps ?? []}
+              suggestions={result?.followUps?.length ? result.followUps : turnSuggestions}
               choose={draft}
             />
           ) : (
@@ -695,8 +901,8 @@ function InvestigationDesk({
         <Drawer
           open
           close={() => setHistory(false)}
-          title="Investigation history"
-          description="Conversations and saved investigations"
+          title="Chats"
+          description="Your conversations with Axiom"
           side="left"
           restore={restore}
         >

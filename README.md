@@ -36,11 +36,12 @@ cp -n apps/api/.env.example apps/api/.env
 1. In `.env.local` set the Clerk publishable and secret keys; leave `NEXT_PUBLIC_API_BASE_URL=http://localhost:4000` for local use.
 2. In `apps/api/.env` set the **same** Clerk secret, `CLERK_ISSUER` (exact Clerk Frontend API origin in the token's `iss`), allowed `FRONTEND_ORIGINS`, and the Supabase Postgres **session pooler** `DATABASE_URL`. No browser Supabase key or PostgREST service-role key is needed.
 3. In that file set `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY` and an environment-specific `HINDSIGHT_BANK_PREFIX`. Set the reasoning provider and its **deployment name**, not a guessed public model ID. See [provider settings](docs/PROVIDERS.md).
-4. Apply each unapplied migration in order. For a **new development database**, run both commands below. For an existing database, run only the visibility migration and backfill. The commands use the URL from the API env file without printing it:
+4. Apply each unapplied migration in order. For a **new development database**, run all three migrations below. For an existing database, apply only the migrations it is missing (the visibility backfill follows the visibility migration). The commands use the URL from the API env file without printing it:
 
 ```sh
 node --env-file=apps/api/.env -e "require('node:child_process').execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-f','supabase/migrations/202612150001_workspaces.sql'],{stdio:'inherit'})"
 node --env-file=apps/api/.env -e "require('node:child_process').execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-f','supabase/migrations/202612160001_visibility.sql'],{stdio:'inherit'})"
+node --env-file=apps/api/.env -e "require('node:child_process').execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-f','supabase/migrations/202612170001_conversations.sql'],{stdio:'inherit'})"
 pnpm db:backfill-visibility
 pnpm dev:api       # terminal 1: Fastify + persistent worker
 pnpm dev:web       # terminal 2: Next.js (pnpm dev is also supported)

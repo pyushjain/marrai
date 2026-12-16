@@ -1461,3 +1461,143 @@ ol.ax-highlights {
   max-height: 26vh;
   overflow: auto;
 }
+
+.ax-conversation-row {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+.ax-conversation-row .ax-library-row {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.ax-conversation-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.ax-conversation-action:hover,
+.ax-conversation-action:focus-visible {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.ax-bookmarked {
+  color: var(--primary);
+}
+.ax-conversation-edit {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ax-conversation-edit input {
+  min-width: 0;
+  flex: 1;
+}
+.ax-conversation-edit button {
+  display: inline-flex;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.ax-inline-refs {
+  padding: 8px 12px 0;
+}
+.ax-inline-memories {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px 0;
+}
+.ax-inline-memories > p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.ax-memory-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  padding: 8px 10px;
+}
+.ax-memory-card summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+.ax-memory-card summary small {
+  color: var(--muted-foreground);
+  text-align: right;
+}
+.ax-memory-card > div {
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+.ax-memory-card blockquote {
+  margin: 0 0 6px;
+  border-left: 2px solid var(--border);
+  padding-left: 10px;
+}
+.ax-chat-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ax-markdown {
+  display: grid;
+  gap: 0.7em;
+  overflow-wrap: anywhere;
+}
+.ax-markdown > :first-child {
+  margin-top: 0;
+}
+.ax-markdown > :last-child {
+  margin-bottom: 0;
+}
+.ax-markdown p,
+.ax-markdown h3,
+.ax-markdown h4,
+.ax-markdown ul {
+  margin: 0;
+}
+.ax-markdown ul {
+  display: grid;
+  gap: 0.3em;
+  padding-left: 1.25em;
+  list-style: disc;
+}
+.ax-markdown pre {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--background);
+  font-size: 0.82rem;
+}
+.ax-markdown :not(pre) > code {
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  background: var(--muted);
+  font-size: 0.88em;
+}
+.ax-markdown a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ax-chat-answer.ax-chat-answer {
+  white-space: normal;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}

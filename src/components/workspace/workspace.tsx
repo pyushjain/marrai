@@ -73,14 +73,18 @@ export function Workspace({
   }, [api, root]);
   const axiomRequest: RequestApi = useCallback(async <T,>(path: string, method = "GET", payload?: unknown) => {
     const value = await api<T>(root + path, method, payload);
-    if (method !== "GET" && !path.endsWith("/feedback")) {
+    if (method !== "GET" && path === "/benchmark") {
       ++snapshotVersion.current;
       set((current) => {
         if (!current) return current;
-        if (path === "/benchmark") {
-          const row = value as Benchmark;
-          return { ...current, benchmarks: [row, ...current.benchmarks.filter((b) => b.id !== row.id)] };
-        }
+        const row = value as Benchmark;
+        return { ...current, benchmarks: [row, ...current.benchmarks.filter((b) => b.id !== row.id)] };
+      });
+    }
+    if (method !== "GET" && path.startsWith("/investigations") && !path.endsWith("/feedback")) {
+      ++snapshotVersion.current;
+      set((current) => {
+        if (!current) return current;
         const row = value as NonNullable<Snapshot["investigations"]>[number];
         const rows = current.investigations ?? [];
         return { ...current, investigations: rows.some((r) => r.id === row.id) ? rows.map((r) => r.id === row.id ? row : r) : [row, ...rows] };
