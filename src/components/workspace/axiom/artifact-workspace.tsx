@@ -27,16 +27,16 @@ const KIND_LABELS: Record<AxiomArtifact["kind"], string> = {
   memory_timeline: "Memory Timeline",
 };
 
-function artifactIcon(kind: AxiomArtifact["kind"]) {
+function ArtifactKindIcon({ kind }: { kind: AxiomArtifact["kind"] }) {
   switch (kind) {
     case "comparison":
-      return GitCompareArrows;
+      return <GitCompareArrows size={13} />;
     case "action_plan":
-      return ListChecks;
+      return <ListChecks size={13} />;
     case "memory_timeline":
-      return History;
+      return <History size={13} />;
     default:
-      return FileBarChart2;
+      return <FileBarChart2 size={13} />;
   }
 }
 
@@ -138,8 +138,6 @@ export function ArtifactWorkspace({
 
   if (!active) return null;
 
-  const Icon = artifactIcon(active.kind);
-
   async function copyMarkdown() {
     try {
       await navigator.clipboard.writeText(artifactToMarkdown(active));
@@ -182,7 +180,7 @@ export function ArtifactWorkspace({
         <header className="ax-artifact-header">
           <div className="ax-artifact-title-row">
             <span className="ax-artifact-badge">
-              <Icon size={13} />
+              <ArtifactKindIcon kind={active.kind} />
               {KIND_LABELS[active.kind]}
             </span>
             <div className="ax-artifact-actions">
