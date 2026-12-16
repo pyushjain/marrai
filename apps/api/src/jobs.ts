@@ -5,6 +5,7 @@ import { ApiError } from "./errors.ts";
 import { experience, memory } from "./providers/memory.ts";
 import { observations, strategist } from "./workflows/strategy.ts";
 import { config } from "./config.ts";
+import { logger, logContext } from "./logger.ts";
 export type Handler = (
   s: Store,
   payload: Record<string, unknown>,
@@ -79,9 +80,19 @@ export async function workOne(table = handlers) {
     return j;
   });
   if (!job) return false;
+  const started = performance.now();
+  const log = logger.child({
+    jobId: job.id,
+    jobKind: job.kind,
+    projectId: job.project_id,
+    sourceId: job.source_id,
+    attempt: job.attempts,
+  });
+  log.debug({ event: "job.started" }, "Job started");
   let result: object = {},
     error: string | null = null,
     retry = false;
+  let failure: unknown;
   try {
     if (job.attempts > 3)
       throw new ApiError(
@@ -95,8 +106,11 @@ export async function workOne(table = handlers) {
         [job.project_id],
       )
     ).rows[0];
-    result = await table[job.kind](new Store(p), job.payload);
+    result = await logContext.run(log, () =>
+      table[job.kind](new Store(p), job.payload),
+    );
   } catch (e) {
+    failure = e;
     error =
       e instanceof ApiError
         ? e.message
@@ -106,8 +120,9 @@ export async function workOne(table = handlers) {
       e instanceof ApiError &&
       ["temporarily_unavailable", "quota_or_rate_limited"].includes(e.code);
   }
-  await transaction(async (c) => {
-    const status = error ? (retry ? "queued" : "failed") : "completed";
+  const status = error === null ? "completed" : retry ? "queued" : "failed";
+  const durationMs = () => Math.round(performance.now() - started);
+  const saved = await transaction(async (c) => {
     const updated = await c.query(
       `update marrai.jobs set status=$4,result=$5,error=$6,updated_at=now(),available_at=now()+($7 * interval '15 seconds') where project_id=$1 and id=$2 and lease=$3`,
       [
@@ -115,7 +130,7 @@ export async function workOne(table = handlers) {
         job.id,
         job.lease,
         status,
-        error ? null : result,
+        error === null ? result : null,
         error,
         job.attempts,
       ],
@@ -127,21 +142,56 @@ export async function workOne(table = handlers) {
           job.project_id,
           job.source_id,
           status,
-          error ? { ...job.payload, error } : result,
-          !error && "provider" in result ? result.provider : null,
+          error === null ? result : { ...job.payload, error },
+          error === null && "provider" in result ? result.provider : null,
         ],
       );
+    return Boolean(updated.rowCount);
+  }).catch((err) => {
+    log.error(
+      { event: "job.persist_failed", durationMs: durationMs(), err },
+      "Could not save job outcome",
+    );
+    throw err;
   });
+  const fields = { event: "job.finished", status, durationMs: durationMs() };
+  if (!saved)
+    log.warn(
+      { event: "job.lease_lost", durationMs: fields.durationMs },
+      "Job lease expired before outcome was saved",
+    );
+  else if (retry)
+    log.warn(
+      { ...fields, retryInMs: job.attempts * 15_000, err: failure },
+      "Job will retry",
+    );
+  else if (status === "failed")
+    log.error({ ...fields, err: failure }, "Job failed");
+  else log.info(fields, "Job completed");
   return true;
 }
 export async function worker(signal: AbortSignal) {
+  let nextFailureLog = 0;
   while (!signal.aborted) {
     try {
-      if (config.DATABASE_URL && (await workOne())) continue;
-    } catch {
-      console.error(
-        "Worker unavailable; check database connectivity and migration.",
-      );
+      const worked = config.DATABASE_URL && (await workOne());
+      if (nextFailureLog) {
+        logger.info(
+          { event: "worker.recovered" },
+          "Job queue is reachable again",
+        );
+        nextFailureLog = 0;
+      }
+      if (worked) continue;
+    } catch (err) {
+      const now = Date.now();
+      if (now >= nextFailureLog) {
+        logger.error(
+          { event: "worker.queue_failed", component: "postgres", err },
+          "Could not process job queue",
+        );
+        nextFailureLog = now + 30_000;
+      }
     }
     await sleep(1500, undefined, { signal }).catch(() => {});
   }

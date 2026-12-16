@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ApiError } from "../errors.ts";
 import { call } from "./status.ts";
 import { config } from "../config.ts";
+import { currentLogger } from "../logger.ts";
 const limit = 1024 * 1024;
 const blocked = () =>
   new ApiError(
@@ -141,7 +142,7 @@ export class FirecrawlProvider implements CrawlProvider {
   async page(url: URL, domain: string) {
     safeUrl(url, domain);
     await resolve(url);
-    return call("firecrawl", async () => {
+    return call("firecrawl", "crawl", async () => {
       const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
         method: "POST",
         redirect: "error",
@@ -271,7 +272,13 @@ export async function audit(
   const sitemap = await new BoundedHttpCrawlerProvider()
     .page(new URL("/sitemap.xml", home.url), domain)
     .then((p) => p.status === 200 && /<(?:urlset|sitemapindex)\b/i.test(p.html))
-    .catch(() => null);
+    .catch((err) => {
+      currentLogger().debug(
+        { event: "crawl.sitemap_failed", provider: "bounded-http", err },
+        "Could not check sitemap",
+      );
+      return null;
+    });
   return {
     provider: crawler.name,
     at: new Date().toISOString(),

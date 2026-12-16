@@ -37,11 +37,12 @@ export const identity: Identity = {
       )
         throw Error();
       return claims.sub;
-    } catch {
+    } catch (cause) {
       throw new ApiError(
         401,
         "unauthorized",
         "Invalid or expired Clerk session.",
+        { cause },
       );
     }
   },

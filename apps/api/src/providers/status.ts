@@ -1,5 +1,6 @@
 import { config as c } from "../config.ts";
 import { ApiError, missing } from "../errors.ts";
+import { currentLogger } from "../logger.ts";
 export const configured = {
   hindsight: !!(c.HINDSIGHT_API_URL && c.HINDSIGHT_API_KEY),
   azure: !!(
@@ -41,9 +42,17 @@ export function classify(e: unknown) {
 }
 export async function call<T>(
   name: Capability,
+  operation: string,
   fn: () => Promise<T>,
 ): Promise<T> {
-  if (!configured[name])
+  const log = currentLogger();
+  const started = performance.now();
+  const fields = { event: "provider.call", provider: name, operation };
+  if (!configured[name]) {
+    log.warn(
+      { ...fields, errorCode: "not_configured" },
+      "Provider is not configured",
+    );
     missing(
       {
         hindsight: "HINDSIGHT_API_URL and HINDSIGHT_API_KEY",
@@ -54,13 +63,27 @@ export async function call<T>(
         firecrawl: "FIRECRAWL_API_KEY",
       }[name],
     );
+  }
   try {
     const r = await fn();
     checks.set(name, { status: "operational", at: new Date().toISOString() });
+    log.debug(
+      { ...fields, durationMs: Math.round(performance.now() - started) },
+      "Provider call completed",
+    );
     return r;
   } catch (e) {
     const status = classify(e);
     checks.set(name, { status, at: new Date().toISOString() });
+    log.warn(
+      {
+        ...fields,
+        errorCode: status,
+        durationMs: Math.round(performance.now() - started),
+        err: e,
+      },
+      "Provider call failed",
+    );
     throw new ApiError(
       status === "quota_or_rate_limited" ? 429 : 502,
       status,

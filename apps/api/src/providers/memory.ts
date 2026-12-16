@@ -36,7 +36,7 @@ const client = () =>
   });
 export class HindsightMemoryProvider implements MemoryProvider {
   async provision(p: Project) {
-    await call("hindsight", () =>
+    await call("hindsight", "provision", () =>
       client().createBank(bank(p), {
         reflectMission:
           "Synthesize cautious, source-grounded search experiments. Separate observations, constraints and hypotheses.",
@@ -46,7 +46,7 @@ export class HindsightMemoryProvider implements MemoryProvider {
   }
   async retain(p: Project, input: Experience) {
     const e = experience.parse(input);
-    return call("hindsight", async () => {
+    return call("hindsight", "retain", async () => {
       const r = await client().retain(
         bank(p),
         `${e.text}\nSource record: ${e.sourceId}. Data origin: ${e.origin}.`,
@@ -81,7 +81,7 @@ export class HindsightMemoryProvider implements MemoryProvider {
     });
   }
   async recall(p: Project, task: string) {
-    return call("hindsight", async () => {
+    return call("hindsight", "recall", async () => {
       const r = await client().recall(bank(p), question.parse(task), {
         types: ["world", "experience"],
         budget: "low",
@@ -109,7 +109,7 @@ export class HindsightMemoryProvider implements MemoryProvider {
     });
   }
   async reflect(p: Project, task: string) {
-    return call("hindsight", async () => {
+    return call("hindsight", "reflect", async () => {
       const r = await client().reflect(bank(p), question.parse(task), {
         budget: "low",
         includeFacts: true,
@@ -121,7 +121,7 @@ export class HindsightMemoryProvider implements MemoryProvider {
 }
 export const memory = new HindsightMemoryProvider();
 export function probeMemory() {
-  return call("hindsight", () =>
+  return call("hindsight", "version", () =>
     client().getVersion({ signal: AbortSignal.timeout(10000) }),
   );
 }

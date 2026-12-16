@@ -2,6 +2,7 @@ import pg from "pg";
 import type { bootstrap, Entry, Origin, Project } from "@marrai/contracts";
 import { config } from "./config.ts";
 import { ApiError, missing } from "./errors.ts";
+import { logger } from "./logger.ts";
 
 export const pool = new pg.Pool({
   connectionString: config.DATABASE_URL,
@@ -9,7 +10,12 @@ export const pool = new pg.Pool({
   connectionTimeoutMillis: 5000,
   statement_timeout: 10000,
 });
-pool.on("error", () => console.error("Idle PostgreSQL connection failed"));
+pool.on("error", (err) =>
+  logger.error(
+    { event: "postgres.idle_connection", err },
+    "Idle PostgreSQL connection failed",
+  ),
+);
 export function database() {
   if (!config.DATABASE_URL) missing("DATABASE_URL");
   return pool;

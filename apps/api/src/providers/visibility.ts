@@ -30,7 +30,7 @@ export interface WebResearchProvider {
 }
 export const azureResearch: WebResearchProvider = {
   search: (prompt) =>
-    call("azure_search", async () => {
+    call("azure_search", "web_search", async () => {
       const a = azure(),
         model = config.AZURE_SEARCH_DEPLOYMENT!;
       const result = await generateText({

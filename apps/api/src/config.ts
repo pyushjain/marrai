@@ -2,6 +2,10 @@ import { z } from "zod";
 
 const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  LOG_LEVEL: z
+    .enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
+    .optional(),
+  LOG_FORMAT: z.enum(["pretty", "json"]).optional(),
   FRONTEND_ORIGINS: z
     .string()
     .default("http://localhost:3000")

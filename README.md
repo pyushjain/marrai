@@ -50,6 +50,14 @@ Each user opens one workspace. For accounts with multiple previous memberships, 
 
 `GET http://localhost:4000/ready` checks the migrated database; `/health` checks liveness. `pnpm providers:check` checks configured integrations (can consume provider quota). Missing services are labeled rather than simulated.
 
+### Backend logs
+
+`pnpm dev:api` prints readable terminal logs. Production defaults to structured JSON for the container log collector. Override the format with `LOG_FORMAT=pretty` or `LOG_FORMAT=json` in the API environment. Use `LOG_LEVEL=debug` for successful health checks and provider timings, or `LOG_LEVEL=warn` to focus on failures. The default is `info`.
+
+- For a failed API request, copy the `x-request-id` response header and search for that value under `requestId`. The request entry shows the route, HTTP status, and error code. Any provider entries with the same ID show which operation failed and the upstream status when available.
+- For a failed background workflow, search by the workspace record ID under `sourceId`. Use the matching `jobId` to follow attempts, retry delays, and the final outcome.
+- For a failing readiness probe, look for `errorCode=database_unavailable` and read the PostgreSQL diagnostic. For example, `42P01` points to a missing table and can indicate that the app migration is absent from the connected database.
+
 ## Verification
 
 ```sh
