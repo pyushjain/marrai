@@ -14,13 +14,23 @@ import {
   BrainCircuit,
   ArrowRight,
   ArrowUpRight,
+  Check,
+  ChevronRight,
   Columns2,
   FlaskConical,
+  History,
   Radar,
 } from "lucide-react";
 import type { Navigate } from "./navigation";
 import { Button } from "@/components/ui/button";
 import { DashboardSelect } from "./select";
+import {
+  Card,
+  CardHead,
+  EmptyState,
+  StatStrip,
+  StatusPill,
+} from "./cards";
 
 export type Act = (
   path: string,
@@ -128,24 +138,35 @@ function Answer({
   const rec = r.recommendation;
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="mb-2 text-[17px]!">{rec.action}</h3>
-        <p>{rec.rationale}</p>
+      <div className="analytics-callout">
+        <p className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+          Recommendation
+        </p>
+        <h4 className="mt-1.5 text-[15px] font-semibold tracking-[-.02em]">
+          {rec.action}
+        </h4>
+        <p className="mt-2 text-[13px] leading-relaxed text-[#52606a]">
+          {rec.rationale}
+        </p>
       </div>
       {r.memory && (
-        <div className="space-y-2 rounded-lg bg-[#eff9f5] p-4">
-          <h4 className="flex items-center gap-2 font-semibold text-emerald-800">
-            <BrainCircuit size={16} />
+        <div className="analytics-callout analytics-callout-mint space-y-2">
+          <h4 className="flex items-center gap-2 text-[12.5px] font-semibold text-emerald-800">
+            <BrainCircuit size={15} />
             Historical lessons
           </h4>
-          <p>{rec.historicalLessons}</p>
+          <p className="text-[13px] leading-relaxed text-[#3f5449]">
+            {rec.historicalLessons}
+          </p>
           <details open={r.memories.length > 0}>
-            <summary>Retrieved memories ({r.memories.length})</summary>
-            <Units units={r.memories} inspect={inspect} />
+            <summary className="text-xs">Retrieved memories ({r.memories.length})</summary>
+            <div className="pt-3">
+              <Units units={r.memories} inspect={inspect} />
+            </div>
           </details>
         </div>
       )}
-      <dl className="grid gap-3">
+      <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
         {(
           [
             "observations",
@@ -156,29 +177,37 @@ function Answer({
           ] as const
         ).map((k) => (
           <div key={k}>
-            <dt className="mb-0.5 font-semibold capitalize">{k}</dt>
-            <dd className="text-[#52606a]">{rec[k]}</dd>
+            <dt className="mb-0.5 text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+              {k}
+            </dt>
+            <dd className="text-[13px] text-[#52606a]">{rec[k]}</dd>
           </div>
         ))}
       </dl>
       <details>
-        <summary>Proposed experiment · {rec.experiment.days} days</summary>
-        <p className="font-semibold">{rec.experiment.title}</p>
-        <p>{rec.experiment.change}</p>
-        <p>{rec.experiment.criteria}</p>
+        <summary className="text-xs">Proposed experiment · {rec.experiment.days} days</summary>
+        <div className="pt-3">
+          <p className="font-semibold">{rec.experiment.title}</p>
+          <p className="mt-1 text-[13px] text-[#52606a]">{rec.experiment.change}</p>
+          <p className="mt-1 text-[13px] text-[#52606a]">{rec.experiment.criteria}</p>
+        </div>
       </details>
       <details>
-        <summary>Supporting records ({rec.evidenceIds.length})</summary>
-        {rec.evidenceIds.map((id) => (
-          <div className="mt-2" key={id}>
-            <p>
-              {r.evidence.find((e) => e.id === id)?.summary ??
-                r.memories.find((m) => m.sourceId === id)?.text ??
-                "Historical source"}
-            </p>
-            <Source id={id} inspect={inspect} />
-          </div>
-        ))}
+        <summary className="text-xs">
+          Supporting records ({rec.evidenceIds.length})
+        </summary>
+        <div className="space-y-2 pt-3">
+          {rec.evidenceIds.map((id) => (
+            <div key={id}>
+              <p className="text-[13px]">
+                {r.evidence.find((e) => e.id === id)?.summary ??
+                  r.memories.find((m) => m.sourceId === id)?.text ??
+                  "Historical source"}
+              </p>
+              <Source id={id} inspect={inspect} />
+            </div>
+          ))}
+        </div>
       </details>
       <p className={small}>
         {[
@@ -235,80 +264,31 @@ export function Strategy({
     ],
   ];
   return (
-    <div className="axiom-center">
-      <aside className={panel} aria-label="Investigations">
-        <div className="flex items-center justify-between gap-2">
-          <h3>Investigations</h3>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setTask("");
-              setMode("runs");
-              document.getElementById("axiom-task")?.focus();
-            }}
-            disabled={preview}
-          >
-            New
-          </Button>
-        </div>
-        {pending > 0 && <p className={small}>{pending} in progress</p>}
-        {runs.length ? (
-          <ul className="axiom-runs">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <button
-                  aria-pressed={mode === "runs" && selected?.id === run.id}
-                  onClick={() => {
-                    setSelectedId(run.id);
-                    setMode("runs");
-                  }}
-                >
-                  <span>{run.title}</span>
-                  <span className={small}>
-                    {run.status.replaceAll("_", " ")} ·{" "}
-                    {new Date(run.created_at).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      timeZone: "UTC",
-                    })}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={small}>Saved investigations will appear here.</p>
-        )}
-        <button
-          className="link text-left"
-          aria-pressed={mode === "pairs"}
-          onClick={() => setMode("pairs")}
-        >
-          <Columns2 size={15} /> Memory comparisons
-        </button>
-      </aside>
-      <section
-        className="min-w-0 space-y-4"
-        aria-label="Investigation workspace"
-      >
-        {!preview ? (
-          <div className={panel}>
-            <label className="font-semibold">
-              <span className="flex items-center gap-2 text-emerald-800">
-                <Radar size={16} />
-                Investigation question
-              </span>
+    <div className="analytics space-y-5">
+      {!preview ? (
+        <section className="analytics-card analytics-brief">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-2 text-emerald-800">
+              <Radar size={16} />
+              Ask Axiom
+            </h3>
+            <p>
+              Investigate visibility, evidence, and experiments across your
+              workspace. Every answer is grounded in captured sources and past
+              decisions.
+            </p>
+            <label className="block">
+              <span className="sr-only">Investigation question</span>
               <textarea
                 id="axiom-task"
-                className={input + " mt-3! resize-y"}
+                className={input + " resize-y"}
                 rows={initialTask ? 4 : 2}
                 maxLength={1000}
                 value={task}
                 onChange={(e) => setTask(e.target.value)}
               />
             </label>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button
                 disabled={!valid}
                 onClick={() => {
@@ -332,9 +312,10 @@ export function Strategy({
               </Button>
             </div>
             <div
-              className="flex flex-wrap gap-2"
+              className="mt-3 flex flex-wrap items-center gap-2"
               aria-label="Suggested investigations"
             >
+              <span className="text-[11px] text-muted-foreground">Try</span>
               {suggestions.map(([label, question]) => (
                 <Button
                   key={label}
@@ -350,244 +331,421 @@ export function Strategy({
               ))}
             </div>
           </div>
-        ) : (
-          <div className="space-y-3">
-            {initialTask && (
-              <div className={panel + " agent"}>
-                <h3>Investigation draft</h3>
-                <p>{initialTask}</p>
-              </div>
-            )}
-            <p className={small}>
+        </section>
+      ) : (
+        <section className="analytics-card analytics-brief">
+          <div className="min-w-0">
+            <h3 className="flex items-center gap-2 text-emerald-800">
+              <Radar size={16} />
+              Investigation preview
+            </h3>
+            <p>
               These are scripted examples. Open your workspace to run a new
               investigation with live agents.
             </p>
+            {initialTask && (
+              <p className="mt-2 font-medium text-foreground">
+                “{initialTask}”
+              </p>
+            )}
           </div>
-        )}
-        {mode === "pairs" && <h3>Memory comparisons</h3>}
-        {!(mode === "runs" ? runs : benchmarks).length && (
-          <p className={small}>
-            {mode === "runs"
-              ? "Start a session to get a recommendation and a proposed experiment."
-              : "Run a comparison to see how project history changes the plan."}
-          </p>
-        )}
-        {mode === "pairs" &&
-          benchmarks.map((r, i) => (
-            <details key={r.id} className={panel} open={i === 0}>
-              <summary>
-                {r.title} · {r.status} · {r.origin}
-              </summary>
-              {r.status !== "completed" ? (
-                <JobState row={r} />
-              ) : (
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {(["off", "on"] as const).map((k) => (
-                    <section
-                      key={k}
-                      className={
-                        panel + (k === "on" ? " border-emerald-200!" : "")
-                      }
-                    >
-                      <h4
-                        className={`flex items-center gap-2 font-semibold ${k === "on" ? "text-emerald-700" : "text-muted-foreground"}`}
-                      >
-                        <BrainCircuit size={17} />
-                        Memory {k}
-                      </h4>
-                      <Answer result={r.body[k]} inspect={inspect} />
-                      {!preview && (
-                        <details>
-                          <summary>Measured results</summary>
-                          {Object.entries(
-                            k === "on" ? r.body.onScore : r.body.offScore,
-                          ).map(([label, value]) => (
-                            <div
-                              className="flex justify-between gap-2 border-t py-2"
-                              key={label}
-                            >
-                              <span className="capitalize">
-                                {label.replace(/([A-Z])/g, " $1")}
-                              </span>
-                              <span>
-                                {value == null
-                                  ? "—"
-                                  : typeof value === "object"
-                                    ? JSON.stringify(value)
-                                    : String(value)}
-                              </span>
-                            </div>
-                          ))}
-                        </details>
-                      )}
-                    </section>
-                  ))}
-                </div>
-              )}
-            </details>
-          ))}
-        {mode === "runs" &&
-          selected &&
-          [selected].map((r) => (
-            <article className={panel} key={r.id}>
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
-                <div className="min-w-0">
-                  <p className={small}>Investigation result · {r.status}</p>
-                  <h2 className="break-words text-base font-semibold">
-                    {r.title}
-                  </h2>
-                </div>
+        </section>
+      )}
+
+      <StatStrip
+        items={[
+          {
+            label: "Investigations",
+            value: runs.length,
+            hint: "Saved and running sessions",
+            icon: <Radar size={14} />,
+          },
+          {
+            label: "In progress",
+            value: pending,
+            hint: pending ? "Worker is gathering evidence" : "Nothing queued",
+            icon: <History size={14} />,
+          },
+          {
+            label: "Completed",
+            value: runs.filter((run) => run.status === "completed").length,
+            hint: "Full recommendations ready",
+            icon: <Check size={14} />,
+          },
+          {
+            label: "Comparisons",
+            value: benchmarks.length,
+            hint: "Memory off versus memory on",
+            icon: <Columns2 size={14} />,
+          },
+        ]}
+      />
+
+      <div className="analytics-main-grid">
+        <Card>
+          <CardHead
+            title="Investigations"
+            description="Open a saved session to review its recommendation"
+            aside={
+              <div className="flex items-center gap-2">
+                <span className="analytics-count">{runs.length} saved</span>
                 {!preview && (
-                  <details>
-                    <summary className={small}>Rename</summary>
-                    <form
-                      className="mt-2 flex flex-wrap gap-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        const form = event.currentTarget;
-                        void act(
-                          `/strategist/runs/${r.id}`,
-                          { title: new FormData(form).get("title") },
-                          "PATCH",
-                        ).then((ok) => {
-                          if (ok)
-                            form.closest("details")?.removeAttribute("open");
-                        });
-                      }}
-                    >
-                      <input
-                        className={input}
-                        name="title"
-                        aria-label="Investigation title"
-                        defaultValue={r.title.slice(0, 180)}
-                        maxLength={180}
-                        required
-                      />
-                      <Button size="sm">Save title</Button>
-                    </form>
-                  </details>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setTask("");
+                      setMode("runs");
+                      document.getElementById("axiom-task")?.focus();
+                    }}
+                  >
+                    New
+                  </Button>
                 )}
               </div>
-              {r.status === "completed" ? (
-                <>
-                  <Answer result={r.body} inspect={inspect} />
-                  {!preview && (
-                    <>
-                      <Button
-                        onClick={() => act("/experiments", { runId: r.id })}
-                      >
-                        Propose experiment
-                      </Button>
-                      <form
-                        className="grid items-center gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const f = new FormData(e.currentTarget);
-                          act(
-                            `/strategist/runs/${r.id}/feedback`,
-                            Object.fromEntries(f),
-                          );
-                        }}
-                      >
-                        <DashboardSelect
-                          name="decision"
-                          label="Recommendation decision"
-                          defaultValue="approved"
-                          options={[
-                            {
-                              value: "approved",
-                              label: "Approve recommendation",
-                            },
-                            {
-                              value: "rejected",
-                              label: "Reject recommendation",
-                            },
-                          ]}
-                        />
-                        <input
-                          required
-                          name="reason"
-                          className={input}
-                          placeholder="Reason to remember"
-                          aria-label="Feedback reason"
-                        />
-                        <Button variant="outline">Save feedback</Button>
-                      </form>
-                    </>
+            }
+          />
+          {runs.length ? (
+            <ul className="workspace-list">
+              {runs.map((run) => (
+                <li key={run.id}>
+                  <button
+                    className="workspace-row"
+                    aria-pressed={mode === "runs" && selected?.id === run.id}
+                    onClick={() => {
+                      setSelectedId(run.id);
+                      setMode("runs");
+                    }}
+                  >
+                    <span className="workspace-icon">
+                      <Radar size={14} />
+                    </span>
+                    <span className="workspace-row-body">
+                      <span className="workspace-row-title">{run.title}</span>
+                      <span className="workspace-row-meta">
+                        {new Date(run.created_at).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          timeZone: "UTC",
+                        })}
+                        {" · "}
+                        {run.origin}
+                      </span>
+                    </span>
+                    <span className="workspace-row-aside">
+                      <StatusPill status={run.status} />
+                      <ChevronRight size={14} />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              icon={<Radar size={20} />}
+              title="No investigations yet"
+              action={
+                !preview ? (
+                  <Button
+                    onClick={() => {
+                      setTask("");
+                      setMode("runs");
+                      document.getElementById("axiom-task")?.focus();
+                    }}
+                  >
+                    Start an investigation <ArrowRight />
+                  </Button>
+                ) : undefined
+              }
+            >
+              Ask a question above to get a recommendation grounded in your
+              captured evidence and project history.
+            </EmptyState>
+          )}
+          <div className="analytics-card-footer flex flex-wrap items-center justify-between gap-2">
+            <button
+              className="link"
+              aria-pressed={mode === "pairs"}
+              onClick={() => setMode("pairs")}
+            >
+              <Columns2 size={15} /> Memory comparisons
+            </button>
+            {pending > 0 && (
+              <span className="text-[11px] text-muted-foreground">
+                {pending} in progress
+              </span>
+            )}
+          </div>
+        </Card>
+
+        <Card aria-label="Investigation details">
+          <CardHead
+            title="Investigation details"
+            description="Progress, steps and cited sources"
+          />
+          <div className="analytics-card-body">
+            {mode === "pairs" ? (
+              <p className={small}>
+                Both arms use the same current evidence. The enabled arm
+                retrieves project history.
+              </p>
+            ) : selected ? (
+              <>
+                <p className="flex items-center gap-2 text-xs font-medium capitalize">
+                  <StatusPill status={selected.status} />
+                  {selected.origin}
+                </p>
+                <ol className="space-y-2 border-l border-border pl-3 text-xs text-muted-foreground">
+                  <li>Investigation submitted</li>
+                  {result?.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                  {!result && selected.status === "running" && (
+                    <li>Worker is processing the investigation</li>
                   )}
-                </>
-              ) : (
-                <div className="space-y-3">
-                  <JobState row={r} />
-                  {!preview && r.status === "failed" && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setTask(r.body.task || r.title)}
-                    >
-                      Reopen question
-                    </Button>
+                </ol>
+                {result && (
+                  <>
+                    <details open>
+                      <summary className="text-xs">
+                        Current evidence ({result.evidence.length})
+                      </summary>
+                      <ul className="space-y-2 pt-3">
+                        {result.evidence.map((item) => (
+                          <li key={item.id}>
+                            <button
+                              className="link text-left"
+                              onClick={() => inspect(item.id)}
+                            >
+                              {item.title} <ArrowUpRight size={12} />
+                            </button>
+                            <p className={small}>
+                              {item.origin} · {item.at.slice(0, 10)}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                    <p className={small}>
+                      {result.memories.length} past experiences retrieved ·{" "}
+                      {result.recommendation.evidenceIds.length} supporting
+                      references
+                    </p>
+                  </>
+                )}
+              </>
+            ) : (
+              <p className={small}>
+                Select an investigation to inspect its progress and sources.
+              </p>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {mode === "pairs" ? (
+        benchmarks.length ? (
+          <div className="space-y-4">
+            {benchmarks.map((r) => (
+              <Card key={r.id}>
+                <CardHead
+                  title={r.title}
+                  description={`${r.origin} · ${r.status}`}
+                  aside={<StatusPill status={r.status} />}
+                />
+                <div className="analytics-card-body">
+                  {r.status !== "completed" ? (
+                    <JobState row={r} />
+                  ) : (
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      {(["off", "on"] as const).map((k) => (
+                        <section
+                          key={k}
+                          className={`min-w-0 space-y-3 rounded-lg border p-4 ${
+                            k === "on"
+                              ? "border-emerald-200 bg-[#f7faf8]"
+                              : ""
+                          }`}
+                        >
+                          <h4
+                            className={`flex items-center gap-2 text-[13px] font-semibold ${
+                              k === "on"
+                                ? "text-emerald-700"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            <BrainCircuit size={16} />
+                            Memory {k}
+                          </h4>
+                          <Answer result={r.body[k]} inspect={inspect} />
+                          {!preview && (
+                            <details>
+                              <summary className="text-xs">
+                                Measured results
+                              </summary>
+                              <div className="pt-2">
+                                {Object.entries(
+                                  k === "on" ? r.body.onScore : r.body.offScore,
+                                ).map(([label, value]) => (
+                                  <div
+                                    className="flex justify-between gap-2 border-t py-2 text-xs"
+                                    key={label}
+                                  >
+                                    <span className="capitalize text-muted-foreground">
+                                      {label.replace(/([A-Z])/g, " $1")}
+                                    </span>
+                                    <span>
+                                      {value == null
+                                        ? "—"
+                                        : typeof value === "object"
+                                          ? JSON.stringify(value)
+                                          : String(value)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </details>
+                          )}
+                        </section>
+                      ))}
+                    </div>
                   )}
                 </div>
-              )}
-            </article>
-          ))}
-      </section>
-      <aside className={panel} aria-label="Investigation details">
-        <h3>Investigation details</h3>
-        {mode === "pairs" ? (
-          <p className={small}>
-            Both arms use the same current evidence. The enabled arm retrieves
-            project history.
-          </p>
-        ) : selected ? (
-          <>
-            <p className="text-xs font-semibold capitalize">
-              {selected.status}
-            </p>
-            <ol className="space-y-2 border-l pl-3 text-xs text-muted-foreground">
-              <li>Investigation submitted</li>
-              {result?.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-              {!result && selected.status === "running" && (
-                <li>Worker is processing the investigation</li>
-              )}
-            </ol>
-            {result && (
-              <>
-                <details open>
-                  <summary>Current evidence ({result.evidence.length})</summary>
-                  <ul className="space-y-2 pt-2">
-                    {result.evidence.map((item) => (
-                      <li key={item.id}>
-                        <button
-                          className="link text-left"
-                          onClick={() => inspect(item.id)}
-                        >
-                          {item.title} <ArrowUpRight size={12} />
-                        </button>
-                        <p className={small}>
-                          {item.origin} · {item.at.slice(0, 10)}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-                <p className={small}>
-                  {result.memories.length} past experiences retrieved ·{" "}
-                  {result.recommendation.evidenceIds.length} supporting
-                  references
-                </p>
-              </>
-            )}
-          </>
+              </Card>
+            ))}
+          </div>
         ) : (
-          <p className={small}>
-            Select an investigation to inspect its progress and sources.
-          </p>
-        )}
-      </aside>
+          <Card>
+            <EmptyState
+              icon={<Columns2 size={20} />}
+              title="No comparisons yet"
+              action={
+                !preview ? (
+                  <Button
+                    disabled={!valid}
+                    onClick={() => act("/benchmark", { task })}
+                  >
+                    Run a comparison <ArrowRight />
+                  </Button>
+                ) : undefined
+              }
+            >
+              Run a comparison to see how project history changes the
+              recommendation.
+            </EmptyState>
+          </Card>
+        )
+      ) : selected ? (
+        <article className="analytics-card" key={selected.id}>
+          <CardHead
+            title={<span className="break-words">{selected.title}</span>}
+            description={`Investigation result · ${selected.status.replaceAll("_", " ")}`}
+            aside={
+              !preview ? (
+                <details>
+                  <summary className="text-[11px] text-muted-foreground">
+                    Rename
+                  </summary>
+                  <form
+                    className="mt-2 flex flex-wrap gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = event.currentTarget;
+                      void act(
+                        `/strategist/runs/${selected.id}`,
+                        { title: new FormData(form).get("title") },
+                        "PATCH",
+                      ).then((ok) => {
+                        if (ok)
+                          form.closest("details")?.removeAttribute("open");
+                      });
+                    }}
+                  >
+                    <input
+                      className={input}
+                      name="title"
+                      aria-label="Investigation title"
+                      defaultValue={selected.title.slice(0, 180)}
+                      maxLength={180}
+                      required
+                    />
+                    <Button size="sm">Save title</Button>
+                  </form>
+                </details>
+              ) : undefined
+            }
+          />
+          <div className="analytics-card-body">
+            {selected.status === "completed" ? (
+              <>
+                <Answer result={selected.body} inspect={inspect} />
+                {!preview && (
+                  <div className="space-y-4 border-t pt-4">
+                    <Button
+                      onClick={() =>
+                        act("/experiments", { runId: selected.id })
+                      }
+                    >
+                      <FlaskConical size={14} />
+                      Propose experiment
+                    </Button>
+                    <form
+                      className="grid items-center gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const f = new FormData(e.currentTarget);
+                        act(
+                          `/strategist/runs/${selected.id}/feedback`,
+                          Object.fromEntries(f),
+                        );
+                      }}
+                    >
+                      <DashboardSelect
+                        name="decision"
+                        label="Recommendation decision"
+                        defaultValue="approved"
+                        options={[
+                          {
+                            value: "approved",
+                            label: "Approve recommendation",
+                          },
+                          {
+                            value: "rejected",
+                            label: "Reject recommendation",
+                          },
+                        ]}
+                      />
+                      <input
+                        required
+                        name="reason"
+                        className={input}
+                        placeholder="Reason to remember"
+                        aria-label="Feedback reason"
+                      />
+                      <Button variant="outline">Save feedback</Button>
+                    </form>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="space-y-3">
+                <JobState row={selected} />
+                {!preview && selected.status === "failed" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setTask(selected.body.task || selected.title)
+                    }
+                  >
+                    Reopen question
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        </article>
+      ) : null}
     </div>
   );
 }

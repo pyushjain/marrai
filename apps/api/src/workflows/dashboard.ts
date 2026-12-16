@@ -8,6 +8,7 @@ import { statuses } from "../providers/status.ts";
 import type { Scope } from "../routes.ts";
 import { rid } from "./routes.ts";
 import { analytics, listPrompts } from "../visibility/repository.ts";
+import { investigationSuggestions } from "./investigation.ts";
 export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
   const root = "/v1/projects/:org";
   app.get(root + "/workspace", async (req) => {
@@ -25,6 +26,8 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       rivals,
       timeline,
       visibilityAnalytics,
+      investigations,
+      suggestions,
     ] = await Promise.all([
       s.list("strategy", 6),
       s.list("benchmark", 3),
@@ -57,6 +60,8 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
         [s.project.id],
       ),
       analytics(s.db, s.project, { days: 30 }),
+      s.list("investigation", 30),
+      investigationSuggestions(s),
     ]);
     return {
       project: s.project,
@@ -79,6 +84,8 @@ export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
       scans,
       timeline: timeline.rows,
       capabilities: statuses(),
+      investigations,
+      investigationSuggestions: suggestions,
     };
   });
   app.get(root + "/records/:id", async (req) => {

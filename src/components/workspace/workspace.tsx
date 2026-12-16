@@ -20,7 +20,6 @@ import { Dialog } from "radix-ui";
 import type { Entry, Snapshot, Profile } from "@marrai/contracts";
 import { apiClient } from "./client";
 import {
-  Strategy,
   Knowledge,
   Experiments,
   ProfileForm,
@@ -33,6 +32,7 @@ import { VisibilityScreen } from "./visibility";
 import type { LoadAnalytics } from "./analytics";
 import { Audit } from "./audit";
 import { Overview, ActivityList } from "./overview";
+import { Axiom } from "./axiom";
 import { Sidebar, tabFromSlug, tabSlug, type Tab } from "./navigation";
 import { Button } from "@/components/ui/button";
 import "./dashboard.css";
@@ -88,6 +88,7 @@ export function Workspace({
         ...s.rivals,
         ...s.visibility,
         ...s.memory.events,
+        ...(s.investigations ?? []),
       ].some((r) => ["queued", "running"].includes(r.status))) ||
     Boolean(s?.analytics?.summary.pending);
   useEffect(() => {
@@ -386,10 +387,11 @@ export function Dashboard({
                 />
               )}
               {tab === "Axiom" && (
-                <Strategy
+                <Axiom
+                  key={question}
                   initialTask={question}
-                  runs={s.runs}
-                  benchmarks={s.benchmarks}
+                  investigations={s.investigations ?? []}
+                  suggestions={s.investigationSuggestions ?? []}
                   act={act}
                   inspect={openRecord}
                   preview={preview}

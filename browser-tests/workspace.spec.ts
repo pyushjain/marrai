@@ -201,9 +201,7 @@ test("workspace tabs survive reload and follow browser history", async ({
   await expect(page).toHaveURL(/\/demo\?ref=workspace$/);
   await page.getByRole("button", { name: "Investigate with Axiom" }).click();
   await expect(heading("Axiom")).toBeVisible();
-  await expect(
-    page.getByText(/Investigate the visibility results/),
-  ).toBeVisible();
+  await expect(page.getByText("Command Center preview")).toBeVisible();
   await page.goto("/demo?tab=strategist");
   await expect(heading("Axiom")).toBeVisible();
   await page.goto("/demo?tab=memory");

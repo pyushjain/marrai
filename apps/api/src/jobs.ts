@@ -5,6 +5,7 @@ import { database, Store, transaction } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { experience, memory } from "./providers/memory.ts";
 import { investigate } from "./workflows/strategy.ts";
+import { investigateTask } from "./workflows/investigation.ts";
 import { config } from "./config.ts";
 import { logger, logContext } from "./logger.ts";
 export type Handler = (
@@ -21,6 +22,8 @@ export const handlers: Record<string, Handler> = {
     return memory.retain(s.project, experience.parse(p));
   },
   strategy: async (s, p) => investigate(s, question.parse(p.task)),
+  investigation: async (s, p) =>
+    investigateTask(s, question.parse(p.task)),
 };
 type Job = {
   id: string;
@@ -61,7 +64,7 @@ export async function submit(
       body: payload,
       key,
       provider:
-        kind === "strategy" || kind === "benchmark"
+        kind === "strategy" || kind === "benchmark" || kind === "investigation"
           ? config.AI_PROVIDER
           : "workflow",
     });

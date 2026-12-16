@@ -323,6 +323,246 @@ export interface MemoryView {
   events: SyncEvent[];
   activity: Entry<{ hypothesis?: string; units?: MemoryUnit[] }>[];
 }
+export const toolNames = [
+  "get_brand_visibility",
+  "compare_visibility_periods",
+  "analyze_competitors",
+  "analyze_citation_sources",
+  "identify_citation_gaps",
+  "get_keyword_performance",
+  "get_site_audit",
+  "audit_competitor",
+  "recall_business_experience",
+  "find_previous_experiments",
+  "generate_action_plan",
+  "propose_experiment",
+  "evaluate_experiment",
+  "record_user_feedback",
+] as const;
+export const toolName = z.enum(toolNames);
+export type ToolName = z.infer<typeof toolName>;
+export const approvalAction = z.enum([
+  "propose_experiment",
+  "audit_competitor",
+  "record_user_feedback",
+]);
+export type ApprovalAction = z.infer<typeof approvalAction>;
+export const approvalStatus = z.enum(["pending", "approved", "rejected"]);
+export type ApprovalStatus = z.infer<typeof approvalStatus>;
+export const investigationApproval = z.strictObject({
+  id: z.string().min(1).max(120),
+  action: approvalAction,
+  title: line,
+  description: line,
+  payload: z.record(z.string(), z.unknown()),
+  status: approvalStatus,
+  createdAt: z.iso.datetime(),
+  decidedAt: z.iso.datetime().optional(),
+  resultId: z.uuid().optional(),
+});
+export type InvestigationApproval = z.infer<typeof investigationApproval>;
+export const investigationEvent = z.strictObject({
+  at: z.iso.datetime(),
+  kind: z.enum(["started", "tool", "approval", "completed", "failed"]),
+  label: line,
+  detail: z.string().max(600).optional(),
+});
+export type InvestigationEvent = z.infer<typeof investigationEvent>;
+export const investigationLayout = z.strictObject({
+  order: z.array(z.string()).max(40),
+  collapsed: z.array(z.string()).max(40),
+  pinned: z.array(z.string()).max(12),
+});
+export type InvestigationLayout = z.infer<typeof investigationLayout>;
+export const investigationStep = z.strictObject({
+  tool: toolName,
+  input: z.record(z.string(), z.unknown()).default({}),
+  purpose: z.string().max(300).optional(),
+});
+export type InvestigationStep = z.infer<typeof investigationStep>;
+export const investigationPlan = z.strictObject({
+  title: line,
+  steps: z.array(investigationStep).min(1).max(10),
+});
+export type InvestigationPlan = z.infer<typeof investigationPlan>;
+const cardBase = {
+  id: z.string().min(1).max(120),
+  title: line,
+  evidenceIds: z.array(z.string()).max(24),
+};
+export const investigationCard = z.discriminatedUnion("kind", [
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("summary"),
+    text: z.string().max(4000),
+    highlights: z.array(line).max(10),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("metrics"),
+    items: z
+      .array(
+        z.strictObject({
+          label: line,
+          value: line,
+          note: z.string().max(300),
+        }),
+      )
+      .max(8),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("trend"),
+    brands: z.array(z.strictObject({ id: z.string(), name: line })).max(6),
+    points: z
+      .array(
+        z.strictObject({
+          at: line,
+          values: z.record(z.string(), z.number().nullable()),
+        }),
+      )
+      .max(120),
+    note: z.string().max(400),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("breakdown"),
+    rows: z
+      .array(
+        z.strictObject({
+          label: line,
+          value: z.number(),
+          detail: z.string().max(300),
+        }),
+      )
+      .max(20),
+    note: z.string().max(400),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("comparison"),
+    rows: z
+      .array(
+        z.strictObject({
+          name: line,
+          domain: line,
+          visibility: z.number().nullable(),
+          delta: z.number().nullable(),
+          mentions: z.number(),
+          position: z.number().nullable(),
+        }),
+      )
+      .max(8),
+    note: z.string().max(400),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("findings"),
+    items: z
+      .array(
+        z.strictObject({
+          title: line,
+          detail: line,
+          severity: z.enum(["high", "medium", "low"]),
+          evidenceIds: z.array(z.string()).max(12),
+        }),
+      )
+      .max(10),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("actions"),
+    items: z
+      .array(
+        z.strictObject({
+          id: z.string().min(1).max(120),
+          title: line,
+          rationale: line,
+          effort: line,
+          confidence: line,
+          evidenceIds: z.array(z.string()).max(12),
+          experiment: proposal.optional(),
+        }),
+      )
+      .max(10),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("brief"),
+    targetPage: line,
+    angle: line,
+    outline: z.array(line).max(12),
+    notes: z.string().max(1200),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("experiment"),
+    experimentId: z.uuid().nullable(),
+    body: proposal,
+    status: z.string(),
+    note: z.string().max(400),
+  }),
+  z.strictObject({
+    ...cardBase,
+    kind: z.literal("approval"),
+    approvalId: z.string().min(1).max(120),
+    action: approvalAction,
+    description: line,
+    status: approvalStatus,
+  }),
+]);
+export type InvestigationCard = z.infer<typeof investigationCard>;
+export const investigationEvidence = z.object({
+  id: z.string(),
+  kind: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  at: z.string(),
+  origin,
+});
+export const investigationResult = z.strictObject({
+  task: question,
+  title: line,
+  summary: z.string().max(4000),
+  highlights: z.array(line).max(10),
+  cards: z.array(investigationCard).max(24),
+  events: z.array(investigationEvent).max(80),
+  evidence: z.array(investigationEvidence).max(40),
+  memories: z
+    .array(
+      z.object({
+        id: z.string(),
+        text: z.string(),
+        sourceId: z.uuid(),
+        category: z.string(),
+        at: z.string().nullable(),
+        origin: z.string(),
+        score: z.number().optional(),
+      }),
+    )
+    .max(20),
+  approvals: z.array(investigationApproval).max(12),
+  followUps: z.array(z.string().trim().min(3).max(200)).max(6),
+  layout: investigationLayout,
+  provider: z.string(),
+  model: z.string(),
+  usage: z.object({
+    inputTokens: z.number().optional(),
+    outputTokens: z.number().optional(),
+    reasoningTokens: z.number().optional(),
+  }),
+  latencyMs: z.number().nonnegative(),
+  modelCalls: z.number().int().nonnegative(),
+  memoryUsed: z.boolean(),
+  saved: z.boolean().optional(),
+});
+export type InvestigationResult = z.infer<typeof investigationResult>;
+export interface InvestigationSuggestion {
+  id: string;
+  title: string;
+  prompt: string;
+  reason: string;
+}
 export interface Snapshot {
   analytics?: VisibilityAnalytics;
   analyticsPreview?: {
@@ -362,6 +602,8 @@ export interface Snapshot {
     "id" | "title" | "kind" | "origin" | "observed_at" | "status"
   >[];
   capabilities: { provider: string; status: string }[];
+  investigations?: Entry<InvestigationResult>[];
+  investigationSuggestions?: InvestigationSuggestion[];
 }
 export interface SignalReport {
   gaps: { domain: string; prompt: string; recordId: string; url: string }[];

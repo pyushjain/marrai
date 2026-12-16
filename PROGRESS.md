@@ -16,10 +16,11 @@
 - Read-only live data verified the measured Attio default and the 359-answer baseline, including 22 recommendations without a first-party citation. The combined cohort returned 1,776 completed answers when explicitly selected. No study data was replaced.
 - Lint, typecheck, production builds, 36 backend tests and six Chromium tests passed. The signed-in Attio browser check also passed on the configured development origin.
 
-## Milestone 3 · Judge-ready Axiom prototype
+## Milestone 3 · Axiom Command Center and orchestrator
 
-- The Command Center opens existing project investigations from PostgreSQL. It creates queued investigations through the existing worker, persists title changes, and shows job status, completed steps, and inspectable sources. Recommendations, experiment proposals, and feedback use the existing authorized workflows.
-- Judge path: open Attio Overview, choose **Investigate with Axiom**, and open the saved investigation about recommendations without a first-party citation. Show the current evidence and historical lessons, then use **Propose experiment** to continue the learning loop. The read-only `/demo?tab=axiom` uses labeled scripted examples.
-- Card reordering, advanced saved views, and granular in-flight step checkpoints are outside the judge prototype. No new migration or credentials are needed.
+- The Command Center creates, resumes, renames, saves and revisits project investigations from PostgreSQL. It groups active, approval-attention, saved and recent work; persists card order, collapsed and pinned state; and keeps sources, events, recalled memories and approvals in a collapsible details panel.
+- The single orchestrator plans bounded work across 14 Zod-validated, project-scoped tools for visibility, competitors, citations, keywords, audits and business experience. Deterministic tools own metrics and evidence; the model returns structured summaries, findings, follow-ups and action/experiment/feedback proposals only from validated evidence. Approvals require human authorization before external audits run or experiments and feedback are recorded.
+- Usage, latency and model call counts are recorded per investigation. Customer-facing copy and endpoints avoid internal provider, prompt and memory implementation details. No new migration or credentials are needed.
+- Verified with lint, workspace typecheck, production API and Next.js builds, and all 39 backend tests using disposable PostgreSQL. Five of six Chromium workspace tests pass; the marketing landing test is blocked in this environment because Clerk performs a browser handshake to its external development domain.
 
 Opportunities, workflow canvas, the full Knowledge experience, live paired evaluation and submission artifacts remain for later milestones.

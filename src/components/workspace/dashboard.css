@@ -906,3 +906,609 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Axiom, Experiments, Knowledge and Activity share the analytics chrome. */
+.workspace-list {
+  border-top: 1px solid #f0f1f4;
+}
+.workspace-list > li + li {
+  border-top: 1px solid #f0f1f4;
+}
+.workspace-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 20px;
+  text-align: left;
+  transition: background 0.15s;
+}
+.workspace-row:hover {
+  background: #fafbfc;
+}
+.workspace-row[aria-pressed="true"],
+.workspace-row[aria-current="page"] {
+  background: #f7faf8;
+}
+.workspace-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1px solid #eef0f3;
+  border-radius: 8px;
+  background: #fbfcfd;
+  color: #8a9099;
+}
+.workspace-row-body {
+  min-width: 0;
+  flex: 1;
+}
+.workspace-row-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #2b3037;
+  font-size: 12px;
+  font-weight: 550;
+}
+.workspace-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: #8a9099;
+  font-size: 10.5px;
+}
+.workspace-row-aside {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8a9099;
+  font-size: 10.5px;
+}
+.workspace-row[aria-pressed="true"] .workspace-row-title,
+.workspace-row[aria-current="page"] .workspace-row-title {
+  color: #174c3d;
+}
+.response-status.proposed,
+.response-status.queued {
+  background: #fff8e9;
+  color: #a07b33;
+}
+.response-status.approved,
+.response-status.evaluating {
+  background: #eef4ff;
+  color: #4b6ba8;
+}
+.response-status.cancelled {
+  background: #f1f3f5;
+  color: #797f88;
+}
+.response-status.promising {
+  background: #f0f8f4;
+  color: #468b6e;
+}
+.response-status.unsuccessful {
+  background: #fff0f0;
+  color: #b95656;
+}
+.dashboard .analytics-card-body {
+  padding: 0 20px 20px;
+}
+.dashboard .analytics-card-body > * + * {
+  margin-top: 14px;
+}
+.dashboard .analytics-card-pad {
+  padding: 20px;
+}
+.dashboard .analytics-card-pad > * + * {
+  margin-top: 14px;
+}
+.dashboard .analytics-card-footer {
+  border-top: 1px solid #f0f1f4;
+  padding: 12px 20px;
+}
+.dashboard .analytics-callout {
+  border: 1px solid #eef0f3;
+  border-radius: 8px;
+  background: #fafbfc;
+  padding: 14px 16px;
+}
+.dashboard .analytics-callout-mint {
+  border-color: #dae8e1;
+  background: #f7faf8;
+}
+
+
+/* Axiom Command Center */
+.dashboard .axiom-center {
+  grid-template-columns: minmax(180px, 0.36fr) minmax(0, 1fr) minmax(190px, 0.42fr);
+}
+.dashboard .axiom-center.axiom-details-closed {
+  grid-template-columns: minmax(180px, 0.36fr) minmax(0, 1fr);
+}
+.dashboard .axiom-center > aside {
+  min-width: 0;
+}
+.dashboard .axiom-center > aside:last-child {
+  grid-column: auto;
+  position: sticky;
+  top: 68px;
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+}
+.dashboard .axiom-section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 6px;
+  color: #8a9099;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dashboard .axiom-section-label:first-child {
+  margin-top: 0;
+}
+.dashboard .axiom-section-label > span {
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #a5abb3;
+}
+.dashboard .axiom-runs button {
+  border-radius: 8px;
+  padding: 8px 9px;
+  transition: background 0.15s;
+}
+.dashboard .axiom-runs button > span:first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #2b3037;
+  font-size: 12px;
+  font-weight: 550;
+}
+.dashboard .axiom-runs button[aria-pressed="true"] > span:first-child {
+  color: #174c3d;
+}
+.dashboard .axiom-runs button[aria-pressed="true"] {
+  background: #eaf4ef;
+}
+.dashboard .axiom-suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  width: 100%;
+  border: 1px solid #eaedf0;
+  border-radius: 8px;
+  padding: 8px 9px;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s;
+}
+.dashboard .axiom-suggestion:hover {
+  background: #fafbfc;
+  border-color: #dfe4e8;
+}
+.dashboard .axiom-suggestion strong {
+  grid-column: 1;
+  color: #30363d;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.dashboard .axiom-suggestion span {
+  grid-column: 1;
+  margin: 0;
+  color: #8a9099;
+  font-size: 10px;
+}
+.dashboard .axiom-suggestion svg {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: #9aa0a8;
+}
+.dashboard .axiom-cards {
+  display: grid;
+  gap: 12px;
+}
+.dashboard .axiom-card {
+  border: 1px solid #e9ebef;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.dashboard .axiom-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px 11px;
+  border-bottom: 1px solid #f0f2f4;
+}
+.dashboard .axiom-card.is-collapsed .axiom-card-head {
+  border-bottom-color: transparent;
+}
+.dashboard .axiom-card-head h3 {
+  margin-top: 2px;
+  color: #252931;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.dashboard .axiom-kicker {
+  color: #8a9099;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dashboard .axiom-card-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+.dashboard .axiom-card-tools button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  color: #8a9099;
+  transition: background 0.15s, color 0.15s;
+}
+.dashboard .axiom-card-tools button:hover:not(:disabled) {
+  background: #f1f3f5;
+  color: #3c434c;
+}
+.dashboard .axiom-card-tools button:disabled {
+  opacity: 0.35;
+}
+.dashboard .axiom-card-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 15px;
+  color: #3c434c;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.dashboard .axiom-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid #eef0f3;
+  border-radius: 8px;
+  background: #eef0f3;
+}
+.dashboard .axiom-metrics > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: #fbfcfd;
+}
+.dashboard .axiom-metrics span {
+  color: #7d848d;
+  font-size: 10px;
+  font-weight: 550;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.dashboard .axiom-metrics strong {
+  color: #252931;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard .axiom-metrics small {
+  color: #8a9099;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.dashboard .axiom-trend svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 150px;
+  margin-bottom: 6px;
+}
+.dashboard .axiom-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 4px;
+  color: #67707a;
+  font-size: 10.5px;
+}
+.dashboard .axiom-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dashboard .axiom-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.dashboard .axiom-bars {
+  display: grid;
+  gap: 11px;
+}
+.dashboard .axiom-bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+}
+.dashboard .axiom-bar-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #3c434c;
+}
+.dashboard .axiom-bar-head strong {
+  flex: none;
+  color: #252931;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard .axiom-bar {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #f0f2f4;
+}
+.dashboard .axiom-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #56b68b;
+}
+.dashboard .axiom-bar + p {
+  margin-top: 3px;
+}
+.dashboard .axiom-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard .axiom-table th {
+  padding: 0 10px 7px 0;
+  color: #8a9099;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dashboard .axiom-table td {
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid #f0f2f4;
+  vertical-align: top;
+}
+.dashboard .axiom-table td:first-child strong {
+  display: block;
+  color: #30363d;
+  font-weight: 600;
+}
+.dashboard .axiom-table td:first-child span {
+  display: block;
+  margin: 0;
+  font-size: 10px;
+}
+.dashboard .axiom-finding {
+  border-left: 2px solid #e5e8ec;
+  padding-left: 10px;
+}
+.dashboard .axiom-finding strong {
+  display: block;
+  color: #30363d;
+  font-weight: 600;
+}
+.dashboard .axiom-finding p {
+  margin-top: 2px;
+  color: #59616b;
+}
+.dashboard .axiom-severity,
+.dashboard .axiom-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dashboard .axiom-severity.high {
+  background: #fdeeee;
+  color: #b44c4c;
+}
+.dashboard .axiom-severity.medium {
+  background: #fff6e6;
+  color: #a27325;
+}
+.dashboard .axiom-severity.low {
+  background: #f0f3f6;
+  color: #687380;
+}
+.dashboard .axiom-status.pending {
+  background: #fff6e6;
+  color: #a27325;
+}
+.dashboard .axiom-status.approved {
+  background: #eaf6f0;
+  color: #2f7d5c;
+}
+.dashboard .axiom-status.rejected {
+  background: #fdeeee;
+  color: #b44c4c;
+}
+.dashboard .axiom-actions {
+  display: grid;
+  gap: 12px;
+}
+.dashboard .axiom-actions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.dashboard .axiom-actions li strong {
+  display: block;
+  color: #30363d;
+  font-weight: 600;
+}
+.dashboard .axiom-step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #eaf4ef;
+  color: #2f7d5c;
+  font-size: 10px;
+  font-weight: 650;
+}
+.dashboard .axiom-brief {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.dashboard .axiom-brief dt {
+  color: #8a9099;
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.dashboard .axiom-brief dd {
+  margin: 1px 0 0;
+  color: #3c434c;
+}
+.dashboard .axiom-approval {
+  display: grid;
+  gap: 10px;
+}
+.dashboard .axiom-refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px dashed #eaedf0;
+  color: #8a9099;
+  font-size: 10px;
+}
+.dashboard .axiom-refs > span:first-child {
+  margin-right: 3px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.dashboard .axiom-refs button {
+  display: inline-flex;
+  max-width: 220px;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #f3f5f7;
+  color: #4b5560;
+  font-size: 10px;
+}
+.dashboard .axiom-refs button:hover {
+  background: #e9edf0;
+  color: #233d32;
+}
+.dashboard .axiom-highlights {
+  display: grid;
+  gap: 5px;
+  padding-left: 15px;
+  list-style: disc;
+  color: #4d5660;
+}
+.dashboard .axiom-timeline {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard .axiom-timeline li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 7px;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.dashboard .axiom-timeline li > span {
+  color: #9aa0a8;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard .axiom-timeline strong {
+  display: block;
+  color: #3c434c;
+  font-weight: 550;
+}
+.dashboard .axiom-timeline p {
+  margin: 1px 0 0;
+  color: #8a9099;
+  font-size: 10px;
+}
+.dashboard .axiom-edit summary {
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid #e5e8ec;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 11px;
+  font-weight: 550;
+  color: #4b5560;
+}
+.dashboard .axiom-edit summary::-webkit-details-marker {
+  display: none;
+}
+.dashboard .axiom-edit summary:hover {
+  background: #f6f8f9;
+}
+.dashboard .axiom-section-label + .axiom-timeline {
+  margin-top: 2px;
+}
+@media (max-width: 1249px) {
+  .dashboard .axiom-center,
+  .dashboard .axiom-center.axiom-details-closed {
+    grid-template-columns: minmax(180px, 0.36fr) minmax(0, 1fr);
+  }
+  .dashboard .axiom-center > aside:last-child {
+    grid-column: 2;
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 767px) {
+  .dashboard .axiom-center,
+  .dashboard .axiom-center.axiom-details-closed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard .axiom-center > aside:last-child {
+    grid-column: 1;
+  }
+}
