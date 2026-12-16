@@ -16,8 +16,10 @@
 - Read-only live data verified the measured Attio default and the 359-answer baseline, including 22 recommendations without a first-party citation. The combined cohort returned 1,776 completed answers when explicitly selected. No study data was replaced.
 - Lint, typecheck, production builds, 36 backend tests and six Chromium tests passed. The signed-in Attio browser check also passed on the configured development origin.
 
-## Resume at Milestone 3
+## Milestone 3 · Judge-ready Axiom prototype
 
-Build the Axiom Command Center over the current investigation jobs and evidence manifests. Start in `src/components/workspace/learning.tsx`, `apps/api/src/workflows/strategy.ts`, and `apps/api/src/jobs.ts`. Reuse the links that prefill investigations from analytics, competitor gaps and audit findings. Add saved investigation state and structured execution events without representing model reasoning as progress.
+- The Command Center opens existing project investigations from PostgreSQL. It creates queued investigations through the existing worker, persists title changes, and shows job status, completed steps, and inspectable sources. Recommendations, experiment proposals, and feedback use the existing authorized workflows.
+- Judge path: open Attio Overview, choose **Investigate with Axiom**, and open the saved investigation about recommendations without a first-party citation. Show the current evidence and historical lessons, then use **Propose experiment** to continue the learning loop. The read-only `/demo?tab=axiom` uses labeled scripted examples.
+- Card reordering, advanced saved views, and granular in-flight step checkpoints are outside the judge prototype. No new migration or credentials are needed.
 
 Opportunities, workflow canvas, the full Knowledge experience, live paired evaluation and submission artifacts remain for later milestones.

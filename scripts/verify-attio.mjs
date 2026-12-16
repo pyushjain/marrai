@@ -129,6 +129,21 @@ try {
   await expect(
     page.getByRole("button", { name: "Compare memory off / on" }),
   ).toBeVisible();
+  const investigations = page.getByRole("complementary", {
+    name: "Investigations",
+    exact: true,
+  });
+  await investigations
+    .getByRole("button", {
+      name: /Why do AI engines recommend Attio without citing its website/i,
+    })
+    .click();
+  await expect(
+    page.getByRole("complementary", { name: "Investigation details" }),
+  ).toContainText("Generated and validated action plan");
+  await expect(
+    page.getByRole("button", { name: "Propose experiment" }),
+  ).toBeVisible();
   console.log(
     "Verified signed-in Overview, Competitors, AI Visibility filters, answer drawer and Axiom. Screenshots: test-results/attio-*.png",
   );

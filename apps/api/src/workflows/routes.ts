@@ -56,6 +56,25 @@ export function learningRoutes(app: FastifyInstance, scope: Scope) {
   app.get(root + "/strategist/runs/:id", async (r) =>
     (await scope(r)).get("strategy", rid(r)),
   );
+  app.patch(root + "/strategist/runs/:id", async (r) => {
+    const s = await scope(r);
+    const { title } = z
+      .strictObject({ title: z.string().trim().min(1).max(180) })
+      .parse(r.body);
+    const {
+      rows: [run],
+    } = await s.db.query(
+      "update marrai.records set title=$3 where project_id=$1 and id=$2 and kind='strategy' returning *",
+      [s.project.id, rid(r), title],
+    );
+    if (!run)
+      throw new ApiError(
+        404,
+        "not_found",
+        "Investigation not found in this workspace.",
+      );
+    return run;
+  });
   app.post(root + "/strategist/runs/:id/feedback", async (r) => {
     const s = await scope(r),
       run = await s.get("strategy", rid(r));

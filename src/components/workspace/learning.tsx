@@ -208,207 +208,387 @@ export function Strategy({
   inspect: Inspect;
   preview: boolean;
 }) {
+  const [selectedId, setSelectedId] = useState("");
   const [task, setTask] = useState(
     initialTask ||
       "Which experiment should we prioritize next within our budget?",
   );
-  const [mode, setMode] = useState<"runs" | "pairs">(
-    benchmarks[0] &&
-      (!runs[0] || benchmarks[0].created_at >= runs[0].created_at)
-      ? "pairs"
-      : "runs",
-  );
+  const [mode, setMode] = useState<"runs" | "pairs">("runs");
+  const selected = runs.find((run) => run.id === selectedId) ?? runs[0];
+  const result = selected?.status === "completed" ? selected.body : undefined;
+  const pending = runs.filter((run) =>
+    ["queued", "running"].includes(run.status),
+  ).length;
   const valid = task.trim().length >= 3;
+  const suggestions = [
+    [
+      "Explain the citation gap",
+      "Why do AI engines recommend our brand without citing our website? Use measured evidence and propose one test.",
+    ],
+    [
+      "Investigate competitor visibility",
+      "Which prompts favor our tracked competitors, and what could we test in response?",
+    ],
+    [
+      "Prioritize site improvements",
+      "Use our latest site audit and citation evidence to prioritize one measurable website improvement.",
+    ],
+  ];
   return (
-    <>
-      {!preview ? (
-        <div className={panel + " agent"}>
-          <label className="font-semibold">
-            <span className="flex items-center gap-2 text-emerald-800">
-              <Radar size={16} />
-              Investigation question
-            </span>
-            <textarea
-              className={input + " mt-3! resize-y"}
-              rows={initialTask ? 4 : 2}
-              maxLength={1000}
-              value={task}
-              onChange={(e) => setTask(e.target.value)}
-            />
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              disabled={!valid}
-              onClick={() => {
-                setMode("runs");
-                act("/strategist/runs", { task });
-              }}
-            >
-              Run investigation <ArrowRight />
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!valid}
-              onClick={() => {
-                setMode("pairs");
-                act("/benchmark", { task });
-              }}
-            >
-              <Columns2 />
-              Compare memory off / on
-            </Button>
-          </div>
-          <p className={small}>
-            Compare two answers to the same question using the same current
-            evidence. Only one retrieves project history from Hindsight.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {initialTask && (
-            <div className={panel + " agent"}>
-              <h3>Investigation draft</h3>
-              <p>{initialTask}</p>
-            </div>
-          )}
-          <p className={small}>
-            These are scripted examples. Open your workspace to run a new
-            investigation with live agents.
-          </p>
-        </div>
-      )}
-      <div className="flex gap-5 border-b">
-        {(["runs", "pairs"] as const).map((k) => (
-          <button
-            key={k}
-            aria-pressed={mode === k}
-            onClick={() => setMode(k)}
-            className="border-b-2 border-transparent pb-2.5 font-medium text-muted-foreground aria-pressed:border-emerald-600 aria-pressed:text-emerald-800"
+    <div className="axiom-center">
+      <aside className={panel} aria-label="Investigations">
+        <div className="flex items-center justify-between gap-2">
+          <h3>Investigations</h3>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setTask("");
+              setMode("runs");
+              document.getElementById("axiom-task")?.focus();
+            }}
+            disabled={preview}
           >
-            {k === "runs"
-              ? `Sessions (${runs.length})`
-              : `Memory comparisons (${benchmarks.length})`}
-          </button>
-        ))}
-      </div>
-      {!(mode === "runs" ? runs : benchmarks).length && (
-        <p className={small}>
-          {mode === "runs"
-            ? "Start a session to get a recommendation and a proposed experiment."
-            : "Run a comparison to see how project history changes the plan."}
-        </p>
-      )}
-      {mode === "pairs" &&
-        benchmarks.map((r, i) => (
-          <details key={r.id} className={panel} open={i === 0}>
-            <summary>
-              {r.title} · {r.status} · {r.origin}
-            </summary>
-            {r.status !== "completed" ? (
-              <JobState row={r} />
-            ) : (
-              <div className="grid gap-4 lg:grid-cols-2">
-                {(["off", "on"] as const).map((k) => (
-                  <section
-                    key={k}
-                    className={
-                      panel + (k === "on" ? " border-emerald-200!" : "")
-                    }
-                  >
-                    <h4
-                      className={`flex items-center gap-2 font-semibold ${k === "on" ? "text-emerald-700" : "text-muted-foreground"}`}
-                    >
-                      <BrainCircuit size={17} />
-                      Memory {k}
-                    </h4>
-                    <Answer result={r.body[k]} inspect={inspect} />
-                    {!preview && (
-                      <details>
-                        <summary>Measured results</summary>
-                        {Object.entries(
-                          k === "on" ? r.body.onScore : r.body.offScore,
-                        ).map(([label, value]) => (
-                          <div
-                            className="flex justify-between gap-2 border-t py-2"
-                            key={label}
-                          >
-                            <span className="capitalize">
-                              {label.replace(/([A-Z])/g, " $1")}
-                            </span>
-                            <span>
-                              {value == null
-                                ? "—"
-                                : typeof value === "object"
-                                  ? JSON.stringify(value)
-                                  : String(value)}
-                            </span>
-                          </div>
-                        ))}
-                      </details>
-                    )}
-                  </section>
-                ))}
+            New
+          </Button>
+        </div>
+        {pending > 0 && <p className={small}>{pending} in progress</p>}
+        {runs.length ? (
+          <ul className="axiom-runs">
+            {runs.map((run) => (
+              <li key={run.id}>
+                <button
+                  aria-pressed={mode === "runs" && selected?.id === run.id}
+                  onClick={() => {
+                    setSelectedId(run.id);
+                    setMode("runs");
+                  }}
+                >
+                  <span>{run.title}</span>
+                  <span className={small}>
+                    {run.status.replaceAll("_", " ")} ·{" "}
+                    {new Date(run.created_at).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      timeZone: "UTC",
+                    })}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={small}>Saved investigations will appear here.</p>
+        )}
+        <button
+          className="link text-left"
+          aria-pressed={mode === "pairs"}
+          onClick={() => setMode("pairs")}
+        >
+          <Columns2 size={15} /> Memory comparisons
+        </button>
+      </aside>
+      <section
+        className="min-w-0 space-y-4"
+        aria-label="Investigation workspace"
+      >
+        {!preview ? (
+          <div className={panel}>
+            <label className="font-semibold">
+              <span className="flex items-center gap-2 text-emerald-800">
+                <Radar size={16} />
+                Investigation question
+              </span>
+              <textarea
+                id="axiom-task"
+                className={input + " mt-3! resize-y"}
+                rows={initialTask ? 4 : 2}
+                maxLength={1000}
+                value={task}
+                onChange={(e) => setTask(e.target.value)}
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                disabled={!valid}
+                onClick={() => {
+                  setMode("runs");
+                  setSelectedId("");
+                  act("/strategist/runs", { task });
+                }}
+              >
+                Run investigation <ArrowRight />
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!valid}
+                onClick={() => {
+                  setMode("pairs");
+                  act("/benchmark", { task });
+                }}
+              >
+                <Columns2 />
+                Compare memory off / on
+              </Button>
+            </div>
+            <div
+              className="flex flex-wrap gap-2"
+              aria-label="Suggested investigations"
+            >
+              {suggestions.map(([label, question]) => (
+                <Button
+                  key={label}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setTask(question);
+                    setMode("runs");
+                  }}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {initialTask && (
+              <div className={panel + " agent"}>
+                <h3>Investigation draft</h3>
+                <p>{initialTask}</p>
               </div>
             )}
-          </details>
-        ))}
-      {mode === "runs" &&
-        runs.map((r, i) => (
-          <details className={panel} key={r.id} open={i === 0}>
-            <summary>
-              {r.title} · {r.origin} · {r.status}
-            </summary>
-            {r.status === "completed" ? (
-              <>
-                <Answer result={r.body} inspect={inspect} />
-                {!preview && (
-                  <>
-                    <Button
-                      onClick={() => act("/experiments", { runId: r.id })}
+            <p className={small}>
+              These are scripted examples. Open your workspace to run a new
+              investigation with live agents.
+            </p>
+          </div>
+        )}
+        {mode === "pairs" && <h3>Memory comparisons</h3>}
+        {!(mode === "runs" ? runs : benchmarks).length && (
+          <p className={small}>
+            {mode === "runs"
+              ? "Start a session to get a recommendation and a proposed experiment."
+              : "Run a comparison to see how project history changes the plan."}
+          </p>
+        )}
+        {mode === "pairs" &&
+          benchmarks.map((r, i) => (
+            <details key={r.id} className={panel} open={i === 0}>
+              <summary>
+                {r.title} · {r.status} · {r.origin}
+              </summary>
+              {r.status !== "completed" ? (
+                <JobState row={r} />
+              ) : (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {(["off", "on"] as const).map((k) => (
+                    <section
+                      key={k}
+                      className={
+                        panel + (k === "on" ? " border-emerald-200!" : "")
+                      }
                     >
-                      Propose experiment
-                    </Button>
+                      <h4
+                        className={`flex items-center gap-2 font-semibold ${k === "on" ? "text-emerald-700" : "text-muted-foreground"}`}
+                      >
+                        <BrainCircuit size={17} />
+                        Memory {k}
+                      </h4>
+                      <Answer result={r.body[k]} inspect={inspect} />
+                      {!preview && (
+                        <details>
+                          <summary>Measured results</summary>
+                          {Object.entries(
+                            k === "on" ? r.body.onScore : r.body.offScore,
+                          ).map(([label, value]) => (
+                            <div
+                              className="flex justify-between gap-2 border-t py-2"
+                              key={label}
+                            >
+                              <span className="capitalize">
+                                {label.replace(/([A-Z])/g, " $1")}
+                              </span>
+                              <span>
+                                {value == null
+                                  ? "—"
+                                  : typeof value === "object"
+                                    ? JSON.stringify(value)
+                                    : String(value)}
+                              </span>
+                            </div>
+                          ))}
+                        </details>
+                      )}
+                    </section>
+                  ))}
+                </div>
+              )}
+            </details>
+          ))}
+        {mode === "runs" &&
+          selected &&
+          [selected].map((r) => (
+            <article className={panel} key={r.id}>
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
+                <div className="min-w-0">
+                  <p className={small}>Investigation result · {r.status}</p>
+                  <h2 className="break-words text-base font-semibold">
+                    {r.title}
+                  </h2>
+                </div>
+                {!preview && (
+                  <details>
+                    <summary className={small}>Rename</summary>
                     <form
-                      className="grid items-center gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.currentTarget);
-                        act(
-                          `/strategist/runs/${r.id}/feedback`,
-                          Object.fromEntries(f),
-                        );
+                      className="mt-2 flex flex-wrap gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const form = event.currentTarget;
+                        void act(
+                          `/strategist/runs/${r.id}`,
+                          { title: new FormData(form).get("title") },
+                          "PATCH",
+                        ).then((ok) => {
+                          if (ok)
+                            form.closest("details")?.removeAttribute("open");
+                        });
                       }}
                     >
-                      <DashboardSelect
-                        name="decision"
-                        label="Recommendation decision"
-                        defaultValue="approved"
-                        options={[
-                          {
-                            value: "approved",
-                            label: "Approve recommendation",
-                          },
-                          { value: "rejected", label: "Reject recommendation" },
-                        ]}
-                      />
                       <input
-                        required
-                        name="reason"
                         className={input}
-                        placeholder="Reason to remember"
-                        aria-label="Feedback reason"
+                        name="title"
+                        aria-label="Investigation title"
+                        defaultValue={r.title.slice(0, 180)}
+                        maxLength={180}
+                        required
                       />
-                      <Button variant="outline">Save feedback</Button>
+                      <Button size="sm">Save title</Button>
                     </form>
-                  </>
+                  </details>
                 )}
+              </div>
+              {r.status === "completed" ? (
+                <>
+                  <Answer result={r.body} inspect={inspect} />
+                  {!preview && (
+                    <>
+                      <Button
+                        onClick={() => act("/experiments", { runId: r.id })}
+                      >
+                        Propose experiment
+                      </Button>
+                      <form
+                        className="grid items-center gap-2 md:grid-cols-[auto_minmax(0,1fr)_auto]"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.currentTarget);
+                          act(
+                            `/strategist/runs/${r.id}/feedback`,
+                            Object.fromEntries(f),
+                          );
+                        }}
+                      >
+                        <DashboardSelect
+                          name="decision"
+                          label="Recommendation decision"
+                          defaultValue="approved"
+                          options={[
+                            {
+                              value: "approved",
+                              label: "Approve recommendation",
+                            },
+                            {
+                              value: "rejected",
+                              label: "Reject recommendation",
+                            },
+                          ]}
+                        />
+                        <input
+                          required
+                          name="reason"
+                          className={input}
+                          placeholder="Reason to remember"
+                          aria-label="Feedback reason"
+                        />
+                        <Button variant="outline">Save feedback</Button>
+                      </form>
+                    </>
+                  )}
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <JobState row={r} />
+                  {!preview && r.status === "failed" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setTask(r.body.task || r.title)}
+                    >
+                      Reopen question
+                    </Button>
+                  )}
+                </div>
+              )}
+            </article>
+          ))}
+      </section>
+      <aside className={panel} aria-label="Investigation details">
+        <h3>Investigation details</h3>
+        {mode === "pairs" ? (
+          <p className={small}>
+            Both arms use the same current evidence. The enabled arm retrieves
+            project history.
+          </p>
+        ) : selected ? (
+          <>
+            <p className="text-xs font-semibold capitalize">
+              {selected.status}
+            </p>
+            <ol className="space-y-2 border-l pl-3 text-xs text-muted-foreground">
+              <li>Investigation submitted</li>
+              {result?.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+              {!result && selected.status === "running" && (
+                <li>Worker is processing the investigation</li>
+              )}
+            </ol>
+            {result && (
+              <>
+                <details open>
+                  <summary>Current evidence ({result.evidence.length})</summary>
+                  <ul className="space-y-2 pt-2">
+                    {result.evidence.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          className="link text-left"
+                          onClick={() => inspect(item.id)}
+                        >
+                          {item.title} <ArrowUpRight size={12} />
+                        </button>
+                        <p className={small}>
+                          {item.origin} · {item.at.slice(0, 10)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+                <p className={small}>
+                  {result.memories.length} past experiences retrieved ·{" "}
+                  {result.recommendation.evidenceIds.length} supporting
+                  references
+                </p>
               </>
-            ) : (
-              <JobState row={r} />
             )}
-          </details>
-        ))}
-    </>
+          </>
+        ) : (
+          <p className={small}>
+            Select an investigation to inspect its progress and sources.
+          </p>
+        )}
+      </aside>
+    </div>
   );
 }
 export function JobState({ row }: { row: Entry<unknown> }) {

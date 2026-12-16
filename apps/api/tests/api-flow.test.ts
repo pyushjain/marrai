@@ -82,6 +82,42 @@ test(
           .status,
         "completed",
       );
+      const runs = "/strategist/runs";
+      const queued = await app.inject({
+        method: "POST",
+        url: root + runs,
+        headers,
+        payload: { task: "Explain the first-party citation gap" },
+      });
+      assert.equal(queued.statusCode, 200);
+      const path = runs + "/" + queued.json().id;
+      const payload = { title: "Citation investigation" };
+      assert.equal(
+        (
+          await app.inject({
+            method: "PATCH",
+            url: `/v1/projects/${other}${path}`,
+            headers,
+            payload,
+          })
+        ).statusCode,
+        404,
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: "PATCH",
+            url: root + path,
+            headers,
+            payload,
+          })
+        ).statusCode,
+        200,
+      );
+      assert.equal(
+        (await app.inject({ url: root + path, headers })).json().title,
+        payload.title,
+      );
     } finally {
       await app.close();
       await database().query(
