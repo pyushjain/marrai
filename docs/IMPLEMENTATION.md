@@ -21,3 +21,7 @@ Final local verification: frozen install, lint, workspace typecheck, API/Next pr
 Outstanding gates: supply provider credentials, verify a signed-in browser session with real Clerk membership and hosted Supabase, confirm live Hindsight retain/recall/reflect and newly completed experiment retrieval, run the ten live benchmark pairs, and deploy/submit with operator authorization. No benchmark numbers or cloud deployment are claimed. See the deployment, providers, demo and evaluation documents for exact procedures.
 
 Dependency review: updated affected transitive packages within supported ranges and kept the existing shadcn build tooling in dev dependencies (the app consumes its CSS at build time). Final `pnpm audit --prod --audit-level high`: zero high/critical, three moderate advisories in the transitive CSS selector parser used by Cheerio. The crawler's selectors are static application strings. Revisit when the upstream parser dependency updates; this audit is not a security certification.
+
+## Axiom milestone 1
+
+Verified Cloud bank access after replacing an inference-only key, ran a live retain/recall/reflect check in a dedicated synthetic bank, and recovered both dated Attio retention jobs. The configured GPT-5 Nano deployment returned validated structured output with low reasoning effort and provider token counts. Production runs now assemble bounded, inspectable analytics and relevant audit evidence separately from the controlled paired snapshot. See [PROGRESS.md](../PROGRESS.md) for continuation.

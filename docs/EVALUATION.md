@@ -1,6 +1,6 @@
 # Does experience influence the next decision?
 
-**Live evaluation: not executed.** No Hindsight Cloud, Foundry or Groq credentials were configured. There are no measured production recall rates, recommendation lifts or cost savings. The synthetic historical metrics describe a fictional company, not benchmark performance.
+**Live paired evaluation pending.** The Hindsight Cloud and Azure GPT-5 Nano live provider checks passed independently. The synthetic historical metrics describe a fictional company. There are no measured production recall rates, recommendation lifts or cost savings from the paired evaluation.
 
 ## Protocol
 

@@ -172,7 +172,11 @@ export interface StrategyResult {
   evidence: Evidence[];
   provider: string;
   model: string;
-  usage: { inputTokens?: number; outputTokens?: number };
+  usage: {
+    inputTokens?: number;
+    outputTokens?: number;
+    reasoningTokens?: number;
+  };
   latencyMs: number;
   memory: boolean;
   task: string;

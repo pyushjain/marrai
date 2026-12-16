@@ -1,4 +1,7 @@
-import { HindsightClient } from "@vectorize-io/hindsight-client";
+import {
+  HindsightClient,
+  HindsightError,
+} from "@vectorize-io/hindsight-client";
 import { z } from "zod";
 import {
   category,
@@ -8,6 +11,7 @@ import {
   question,
 } from "@marrai/contracts";
 import { config } from "../config.ts";
+import { ApiError } from "../errors.ts";
 import { call } from "./status.ts";
 
 export const experience = z.strictObject({
@@ -27,17 +31,47 @@ export interface MemoryProvider {
 export function bank(p: Pick<Project, "id" | "demo">) {
   return `${config.HINDSIGHT_BANK_PREFIX}-${p.demo ? "demo" : "project"}-${z.uuid().parse(p.id)}`;
 }
+// The SDK adds the API path itself. Accept the service root or a versioned URL.
+const baseUrl = (config.HINDSIGHT_API_URL ?? "")
+  .replace(/\/+$/, "")
+  .replace(/\/v1(?:\/default)?$/, "");
 const client = () =>
   new HindsightClient({
-    // The SDK adds /v1/default itself. The Cloud console may display a versioned URL.
-    baseUrl: config.HINDSIGHT_API_URL!.replace(/\/v1\/?$/, ""),
+    baseUrl,
     apiKey: config.HINDSIGHT_API_KEY,
     maxAttempts: 2,
     userAgent: "marrai/0.1",
   });
+
+function callMemory<T>(operation: string, request: () => Promise<T>) {
+  return call("hindsight", operation, async () => {
+    try {
+      return await request();
+    } catch (error) {
+      if (
+        error instanceof HindsightError &&
+        (error.statusCode === 401 || error.statusCode === 403)
+      ) {
+        const inferenceOnly =
+          typeof error.details === "string" &&
+          error.details.includes("scoped to the inference API");
+        throw new ApiError(
+          502,
+          "authentication_failed",
+          inferenceOnly
+            ? "Hindsight rejected the inference-only key. Set HINDSIGHT_API_KEY to a Hindsight Cloud key with memory bank access."
+            : "Hindsight denied memory bank access. Check HINDSIGHT_API_KEY and its bank permissions.",
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+  });
+}
+
 export class HindsightMemoryProvider implements MemoryProvider {
   async provision(p: Project) {
-    await call("hindsight", "provision", () =>
+    await callMemory("provision", () =>
       client().createBank(bank(p), {
         reflectMission:
           "Synthesize cautious, source-grounded search experiments. Separate observations, constraints and hypotheses.",
@@ -47,7 +81,7 @@ export class HindsightMemoryProvider implements MemoryProvider {
   }
   async retain(p: Project, input: Experience) {
     const e = experience.parse(input);
-    return call("hindsight", "retain", async () => {
+    return callMemory("retain", async () => {
       const r = await client().retain(
         bank(p),
         `${e.text}\nSource record: ${e.sourceId}. Data origin: ${e.origin}.`,
@@ -82,7 +116,7 @@ export class HindsightMemoryProvider implements MemoryProvider {
     });
   }
   async recall(p: Project, task: string) {
-    return call("hindsight", "recall", async () => {
+    return callMemory("recall", async () => {
       const r = await client().recall(bank(p), question.parse(task), {
         types: ["world", "experience"],
         budget: "low",
@@ -110,7 +144,7 @@ export class HindsightMemoryProvider implements MemoryProvider {
     });
   }
   async reflect(p: Project, task: string) {
-    return call("hindsight", "reflect", async () => {
+    return callMemory("reflect", async () => {
       const r = await client().reflect(bank(p), question.parse(task), {
         budget: "low",
         includeFacts: true,
@@ -122,7 +156,22 @@ export class HindsightMemoryProvider implements MemoryProvider {
 }
 export const memory = new HindsightMemoryProvider();
 export function probeMemory() {
-  return call("hindsight", "version", () =>
-    client().getVersion({ signal: AbortSignal.timeout(10000) }),
-  );
+  // The SDK exposes an unauthenticated version endpoint but has no bank-list wrapper.
+  return callMemory("bank_access", async () => {
+    const response = await fetch(`${baseUrl}/v1/default/banks?limit=1`, {
+      headers: { Authorization: `Bearer ${config.HINDSIGHT_API_KEY}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok)
+      throw new HindsightError(
+        "Bank access check failed",
+        response.status,
+        body?.detail,
+      );
+    z.object({
+      banks: z.array(z.object({ bank_id: z.string().min(1) })),
+    }).parse(body);
+  });
 }

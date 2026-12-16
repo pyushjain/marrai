@@ -1,7 +1,7 @@
 import type { Entry, StrategyResult } from "@marrai/contracts";
 import { question } from "@marrai/contracts";
 import { Store } from "../db.ts";
-import { observations, strategist } from "../workflows/strategy.ts";
+import { evaluationEvidence, strategist } from "../workflows/strategy.ts";
 import { handlers, submit } from "../jobs.ts";
 import type { FastifyInstance } from "fastify";
 import type { Scope } from "../routes.ts";
@@ -80,7 +80,7 @@ async function expectedSources(s: Store, task: string) {
   ).rows.map((r) => r.id);
 }
 export async function paired(s: Store, task: string) {
-  const evidence = await observations(s);
+  const evidence = await evaluationEvidence(s);
   const off = await strategist(s, task, false, evidence),
     on = await strategist(s, task, true, evidence);
   const expected = await expectedSources(s, task);

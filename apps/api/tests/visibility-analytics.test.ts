@@ -13,6 +13,10 @@ import {
 import { analytics, persistFacts } from "../src/visibility/repository.ts";
 import { database, pool, Store, syncProject, transaction } from "../src/db.ts";
 import { submit, workOne } from "../src/jobs.ts";
+import {
+  evaluationEvidence,
+  investigationEvidence,
+} from "../src/workflows/strategy.ts";
 
 const brands: TrackedBrand[] = [
   { id: "a", name: "Acme", domain: "acme.test", own: true },
@@ -312,6 +316,73 @@ test(
       assert.equal(full.summary.completed, 302);
       assert.equal(full.recent.length, 25);
       assert.equal(full.pages[0].answers, 302);
+      const observed = { ...body, recommended: true, citations: [] };
+      const gap = await s.add({
+        kind: "visibility",
+        title: prompt.title,
+        body: observed,
+        at: now,
+      });
+      await s.add({
+        kind: "visibility",
+        title: "Simulated visibility",
+        body: observed,
+        at: now,
+        origin: "synthetic",
+      });
+      await s.add({
+        kind: "visibility",
+        title: "Unmeasured citations",
+        body: {
+          ...observed,
+          capture: { ...observed.capture, citationsObserved: false },
+        },
+        at: now,
+      });
+      const current = await s.add({
+        kind: "crm_current",
+        title: "Evaluation snapshot",
+        body: { summary: "Current study observation" },
+        at: now,
+      });
+      const audit = await s.add({
+        kind: "scan",
+        title: "Audit Acme",
+        body: { summary: "One page inspected" },
+        at: now,
+      });
+      const evidence = await investigationEvidence(
+        s,
+        "Explain recommendations without citations",
+      );
+      const [snapshot, example] = evidence;
+      assert.equal(snapshot.kind, "visibility_summary");
+      assert.match(
+        snapshot.summary,
+        /Recommended 2\/2 labeled; 1\/1 recommended answers with citation coverage had no first-party citation/,
+      );
+      assert.equal(example.id, gap.id);
+      assert.ok(evidence.some((item) => item.id === audit.id));
+      assert.equal(
+        (
+          await investigationEvidence(
+            s,
+            "Explain recommendations without citations",
+          )
+        )[0].id,
+        snapshot.id,
+      );
+      assert.deepEqual(
+        (await evaluationEvidence(s)).map((item) => item.id),
+        [current.id],
+      );
+      assert.deepEqual(
+        await investigationEvidence(
+          new Store(other),
+          "Explain recommendations",
+        ),
+        [],
+      );
       await s.update(prompt.id, "archived", prompt.body);
       assert.equal(
         (

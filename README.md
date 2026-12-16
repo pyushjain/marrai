@@ -4,7 +4,7 @@
 
 SEO teams can usually see a drop in citations. It is harder to answer *“What did we already try, what happened, and which experiment is worth our next four hours?”* Marrai joins timestamped search evidence with a project-specific Hindsight memory bank. The strategist proposes a measurable change, a human approves it, and the observed outcome becomes retrievable evidence in a later session.
 
-**HackwithHyderabad 4.0 · Marketing & Content · SEO & Citation Agent.** Start with the [judge walkthrough](docs/DEMO.md). The software builds and runs locally. Live Hindsight Cloud, Foundry, hosted Supabase and authenticated browser verification still require operator configuration; no live benchmark results are claimed.
+**HackwithHyderabad 4.0 · Marketing & Content · SEO & Citation Agent.** Start with the [judge walkthrough](docs/DEMO.md). Hindsight Cloud and GPT-5 Nano have been exercised against the configured services, and both Attio history jobs have confirmed cloud receipts. The live paired benchmark is pending. See [Axiom progress](PROGRESS.md) for the staged redesign.
 
 ## The product
 

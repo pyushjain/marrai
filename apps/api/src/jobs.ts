@@ -4,7 +4,7 @@ import { persistFacts } from "./visibility/repository.ts";
 import { database, Store, transaction } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { experience, memory } from "./providers/memory.ts";
-import { observations, strategist } from "./workflows/strategy.ts";
+import { investigate } from "./workflows/strategy.ts";
 import { config } from "./config.ts";
 import { logger, logContext } from "./logger.ts";
 export type Handler = (
@@ -20,8 +20,7 @@ export const handlers: Record<string, Handler> = {
     await memory.provision(s.project);
     return memory.retain(s.project, experience.parse(p));
   },
-  strategy: async (s, p) =>
-    strategist(s, question.parse(p.task), true, await observations(s)),
+  strategy: async (s, p) => investigate(s, question.parse(p.task)),
 };
 type Job = {
   id: string;
@@ -71,11 +70,12 @@ export async function submit(
   });
 }
 // Lease fencing prevents a recovered worker from publishing an obsolete result.
-export async function workOne(table = handlers) {
+export async function workOne(table = handlers, jobId: string | null = null) {
   const job = await transaction(async (c) => {
     const j = (
       await c.query<Job>(
-        `with claim as (select id from marrai.jobs where status in ('queued','running') and available_at<=now() order by available_at,created_at for update skip locked limit 1) update marrai.jobs j set status='running',lease=gen_random_uuid(),available_at=now()+interval '6 minutes',updated_at=now(),attempts=attempts+1 from claim where j.id=claim.id returning j.*`,
+        `with claim as (select id from marrai.jobs where status in ('queued','running') and available_at<=now() and ($1::uuid is null or id=$1) order by available_at,created_at for update skip locked limit 1) update marrai.jobs j set status='running',lease=gen_random_uuid(),available_at=now()+interval '6 minutes',updated_at=now(),attempts=attempts+1 from claim where j.id=claim.id returning j.*`,
+        [jobId],
       )
     ).rows[0];
     if (j && j.kind !== "retain")

@@ -4,6 +4,8 @@ The root Next app owns identity UX and presentation. The browser sends a short-l
 
 One backend runs bounded workflows. Observations are timestamped records. A recommendation stores the exact evidence and retrieved units used in that independent session. Human approval precedes an experiment; completing it writes an outcome and memory event together. A worker delivers events to deterministic project banks using stable document IDs. Hindsight is the only retrieval/learning store. A benchmark freezes current evidence before two fresh model calls, enabling retrieval in one arm only.
 
+In production, `investigate()` combines a project-scoped visibility snapshot with a bounded selection of completed audits and keyword imports. The SQL snapshot uses the latest 30-day window within a single cohort, preferring live captures and falling back to imported answers. Demo projects use synthetic observations. Platform metrics preserve citation and recommendation coverage, and sample citation gaps link to the original response. The snapshot is addressable by its source record and reused while its facts are unchanged. Production runs can continue with current evidence and an explicit unavailable-knowledge step during a Hindsight outage. The evaluation loads a separate frozen snapshot and requires recall to succeed in the memory-enabled arm.
+
 Demo projects use a dedicated namespace and explicit synthetic provenance. Missing keys are capability failures, never an instruction to switch to fixtures.
 
 ## Organization enrollment
