@@ -9,6 +9,8 @@ The repository root remains the Next.js/Vercel project. The API is a separate, a
 
    ```sh
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612150001_workspaces.sql
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612160001_visibility.sql
+   pnpm db:backfill-visibility
    ```
 
 3. The migration creates a private `marrai` schema with RLS enabled and no browser policies. Do not expose it in Supabase Data API settings or grant it to `anon`/`authenticated`. The API uses an owner connection which bypasses RLS, with parameterized tenant conditions on every workspace query. The worker alone claims jobs across projects and resolves the project from the database-owned job row. No Supabase HTTP service role key is required.
@@ -21,9 +23,12 @@ docker run --name marrai-dev-db -d -p 127.0.0.1:5434:5432 \
 export DATABASE_URL=postgres://postgres:local_development_only@localhost:5434/marrai_dev
 # After pg_isready reports ready:
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612150001_workspaces.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/202612160001_visibility.sql
 ```
 
 ## 2 · Clerk and providers
+
+For an existing database, apply only the new visibility migration, then run `pnpm db:backfill-visibility` before deploying the new API/web. See [the visibility data model](VISIBILITY.md). The backfill is rerunnable and does not make provider calls. Apply migrations before starting the API; `/ready` checks the analytics tables as well as the job queue.
 
 Enable Clerk Organizations. Use keys from the same instance on web/API. Configure sign-in/up URLs and the production origin in Clerk. Set `CLERK_ISSUER` to the exact issuer, `FRONTEND_ORIGINS` to comma-separated explicit HTTPS origins, and `CLERK_AUDIENCE` only if you configure a matching audience in the default session token. The browser sends this session token directly as `Authorization: Bearer …`. The API checks it and verifies current organization membership against Clerk. Allow sign-in before organization enrollment, enable email verification and keep the standard `org:member` role available. The API creates a Clerk organization or joins the matching team during onboarding. Deploy the API and web changes together.
 

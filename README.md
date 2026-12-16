@@ -13,7 +13,7 @@ With the frontend running, open [the read-only workspace preview](http://localho
 | Workspace screen | What you can do |
 |---|---|
 | Overview | Review AI visibility, first-party citation rate, share of voice and recommendation rate. Select a chart date to prepare a Strategist question. |
-| Visibility | Track prompts, run web search, filter answers by prompt, inspect citations and import Search Console CSVs. |
+| Visibility | Capture ChatGPT, Gemini, and Google AI Mode answers through Bright Data. Compare trends by prompt and market and inspect citations. |
 | Site audit | Crawl up to 20 reachable HTML pages, check discovery files, and inspect the crawl map, findings, and previous snapshots. |
 | Activity | Open the source record for a recent observation or decision. |
 | Settings | Review a draft from an audit or confirm a business profile. |
@@ -36,10 +36,12 @@ cp -n apps/api/.env.example apps/api/.env
 1. In `.env.local` set the Clerk publishable and secret keys; leave `NEXT_PUBLIC_API_BASE_URL=http://localhost:4000` for local use.
 2. In `apps/api/.env` set the **same** Clerk secret, `CLERK_ISSUER` (exact Clerk Frontend API origin in the token's `iss`), allowed `FRONTEND_ORIGINS`, and the Supabase Postgres **session pooler** `DATABASE_URL`. No browser Supabase key or PostgREST service-role key is needed.
 3. In that file set `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY` and an environment-specific `HINDSIGHT_BANK_PREFIX`. Set the reasoning provider and its **deployment name**, not a guessed public model ID. See [provider settings](docs/PROVIDERS.md).
-4. Apply the migration **once to a new development database**. The following uses the URL from the API env file without printing it:
+4. Apply each unapplied migration in order. For a **new development database**, run both commands below. For an existing database, run only the visibility migration and backfill. The commands use the URL from the API env file without printing it:
 
 ```sh
 node --env-file=apps/api/.env -e "require('node:child_process').execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-f','supabase/migrations/202612150001_workspaces.sql'],{stdio:'inherit'})"
+node --env-file=apps/api/.env -e "require('node:child_process').execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-f','supabase/migrations/202612160001_visibility.sql'],{stdio:'inherit'})"
+pnpm db:backfill-visibility
 pnpm dev:api       # terminal 1: Fastify + persistent worker
 pnpm dev:web       # terminal 2: Next.js (pnpm dev is also supported)
 ```
@@ -79,4 +81,8 @@ For the full suite, migrate a **disposable local test database** and run `MARRAI
 - [Hindsight retain → recall → reflect](docs/HINDSIGHT.md) · [provider matrix and measurement definitions](docs/PROVIDERS.md)
 - [Vercel + container deployment](docs/DEPLOYMENT.md) · [demo and human submission checklist](docs/DEMO.md)
 
-**Limits:** small, sampled observations rather than exhaustive search coverage; no live SERP rank provider, scheduled monitoring, automated edits or consumer ChatGPT/Copilot measurements. Hosted scraping and reasoning are implemented but unverified against paid services in this environment. Demo observations/outcomes are explicitly synthetic. A model can disagree with history; a source match does not prove causation or semantic correctness.
+### Live visibility
+
+Set `BRIGHTDATA_API_TOKEN` on the API server to enable on-demand captures. `BRIGHTDATA_MONTHLY_CAPTURE_LIMIT` defaults to 4,500 submissions per UTC month across the Marrai deployment and accepts values from 0 through 5,000. The cap tracks Marrai reservations. Usage elsewhere on the same Bright Data token is billed by Bright Data separately from this counter. Each click requests one answer from the selected platform.
+
+Overview and Visibility use normalized response, mention, ranking, and citation tables across the full selected 7/30/90-day window, with a matching previous-period comparison. There is no 300-answer cap on these dashboards. See [schemas, metric definitions, and migration](docs/VISIBILITY.md). Live captures run on demand. Deployment-specific Bright Data access and paid reasoning services depend on provider configuration.
