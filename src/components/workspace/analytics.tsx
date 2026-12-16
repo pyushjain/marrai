@@ -23,12 +23,13 @@ import {
   UsersRound,
 } from "lucide-react";
 import {
+  Area,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
   Line,
-  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -656,6 +657,10 @@ function VisibilityTrend({ data }: { data: VisibilityAnalytics }) {
     ...Object.fromEntries(brands.map((b, i) => [`brand${i}`, p[metric][b.id]])),
   }));
   const hasRanks = data.brands.some((b) => b.rankedAnswers);
+  const ownIndex = Math.max(
+    0,
+    brands.findIndex((b) => b.own),
+  );
   return (
     <section
       className="analytics-card trend-card"
@@ -686,21 +691,41 @@ function VisibilityTrend({ data }: { data: VisibilityAnalytics }) {
       ) : (
         <div className="analytics-chart">
           <ResponsiveContainer width="100%" height={248}>
-            <LineChart
+            <ComposedChart
               data={plotted}
-              margin={{ top: 15, right: 16, bottom: 0, left: 0 }}
+              margin={{ top: 14, right: 16, bottom: 0, left: 0 }}
             >
+              <defs>
+                <linearGradient
+                  id="trend-own-area"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop
+                    offset="0%"
+                    stopColor={colors[ownIndex % colors.length]}
+                    stopOpacity={0.16}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor={colors[ownIndex % colors.length]}
+                    stopOpacity={0}
+                  />
+                </linearGradient>
+              </defs>
               <CartesianGrid
                 vertical={false}
-                stroke="#edf0f3"
-                strokeDasharray="3 4"
+                stroke="#eef1f4"
+                strokeDasharray="3 5"
               />
               <XAxis
                 dataKey="at"
                 tickFormatter={date}
                 axisLine={false}
                 tickLine={false}
-                minTickGap={40}
+                minTickGap={44}
                 tickMargin={12}
                 tick={{ fontSize: 10, fill: "#8a9099" }}
                 interval="preserveStartEnd"
@@ -709,6 +734,7 @@ function VisibilityTrend({ data }: { data: VisibilityAnalytics }) {
                 width={43}
                 domain={metric === "visibility" ? [0, 1] : [1, "dataMax"]}
                 reversed={metric === "position"}
+                tickCount={5}
                 tickFormatter={
                   metric === "visibility" ? percent : (n) => String(n)
                 }
@@ -717,6 +743,7 @@ function VisibilityTrend({ data }: { data: VisibilityAnalytics }) {
                 tick={{ fontSize: 10, fill: "#8a9099" }}
               />
               <Tooltip
+                cursor={{ stroke: "#d9dee4", strokeDasharray: "3 3" }}
                 labelFormatter={(at) => date(String(at))}
                 formatter={(v) =>
                   typeof v === "number"
@@ -737,26 +764,48 @@ function VisibilityTrend({ data }: { data: VisibilityAnalytics }) {
                 itemStyle={{ padding: "3px 0" }}
                 labelStyle={{ color: "#b9bec7", marginBottom: 6 }}
               />
-              {brands.map((b, i) => (
-                <Line
-                  key={b.id}
-                  name={b.name}
-                  dataKey={`brand${i}`}
-                  type="linear"
-                  stroke={colors[i % colors.length]}
-                  strokeWidth={b.own ? 2.4 : 1.6}
-                  hide={hidden.includes(b.id)}
-                  dot={
-                    data.trend.filter((p) => p.responses).length < 4
-                      ? { r: 3 }
-                      : false
-                  }
-                  activeDot={{ r: 4, strokeWidth: 3, stroke: "#fff" }}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                />
-              ))}
-            </LineChart>
+              {brands.map((b, i) => {
+                const color = colors[i % colors.length];
+                const sparse = data.trend.filter((p) => p.responses).length < 4;
+                const dot = sparse ? { r: 2.5, strokeWidth: 0 } : false;
+                if (b.own && metric === "visibility")
+                  return (
+                    <Area
+                      key={b.id}
+                      name={b.name}
+                      dataKey={`brand${i}`}
+                      type="monotone"
+                      stroke={color}
+                      strokeWidth={2.2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="url(#trend-own-area)"
+                      hide={hidden.includes(b.id)}
+                      dot={dot}
+                      activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+                      connectNulls={false}
+                      isAnimationActive={false}
+                    />
+                  );
+                return (
+                  <Line
+                    key={b.id}
+                    name={b.name}
+                    dataKey={`brand${i}`}
+                    type="monotone"
+                    stroke={color}
+                    strokeWidth={1.7}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    hide={hidden.includes(b.id)}
+                    dot={dot}
+                    activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                );
+              })}
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
       )}
@@ -1509,6 +1558,11 @@ function CompetitorVisibility({
     at: p.at,
     ...Object.fromEntries(brands.map((b, i) => [`brand${i}`, p.visibility[b.id]])),
   }));
+  const areaId =
+    focus || brands.find((b) => b.own)?.id || brands[0]?.id || "";
+  const areaColor =
+    palette.get(areaId) ??
+    colors[Math.max(0, brands.findIndex((b) => b.id === areaId)) % colors.length];
   return (
     <section className="analytics-card" aria-label="Competitor visibility">
       <div className="analytics-card-head">
@@ -1528,21 +1582,33 @@ function CompetitorVisibility({
       <div className="analytics-chart">
         <ResponsiveContainer width="100%" height={248}>
           {view === "line" ? (
-            <LineChart
+            <ComposedChart
               data={plotted}
-              margin={{ top: 15, right: 16, bottom: 0, left: 0 }}
+              margin={{ top: 14, right: 16, bottom: 0, left: 0 }}
             >
+              <defs>
+                <linearGradient
+                  id="competitor-focus-area"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop offset="0%" stopColor={areaColor} stopOpacity={0.15} />
+                  <stop offset="100%" stopColor={areaColor} stopOpacity={0} />
+                </linearGradient>
+              </defs>
               <CartesianGrid
                 vertical={false}
-                stroke="#edf0f3"
-                strokeDasharray="3 4"
+                stroke="#eef1f4"
+                strokeDasharray="3 5"
               />
               <XAxis
                 dataKey="at"
                 tickFormatter={date}
                 axisLine={false}
                 tickLine={false}
-                minTickGap={40}
+                minTickGap={44}
                 tickMargin={12}
                 tick={{ fontSize: 10, fill: "#8a9099" }}
                 interval="preserveStartEnd"
@@ -1550,12 +1616,14 @@ function CompetitorVisibility({
               <YAxis
                 width={43}
                 domain={[0, 1]}
+                tickCount={5}
                 tickFormatter={percent}
                 tickLine={false}
                 axisLine={false}
                 tick={{ fontSize: 10, fill: "#8a9099" }}
               />
               <Tooltip
+                cursor={{ stroke: "#d9dee4", strokeDasharray: "3 3" }}
                 labelFormatter={(at) => date(String(at))}
                 formatter={(v) => (typeof v === "number" ? percent(v) : "—")}
                 contentStyle={{
@@ -1570,43 +1638,66 @@ function CompetitorVisibility({
                 itemStyle={{ padding: "3px 0" }}
                 labelStyle={{ color: "#b9bec7", marginBottom: 6 }}
               />
-              {brands.map((b, i) => (
-                <Line
-                  key={b.id}
-                  name={b.name}
-                  dataKey={`brand${i}`}
-                  type="linear"
-                  stroke={palette.get(b.id) ?? colors[i % colors.length]}
-                  strokeWidth={b.own || b.id === focus ? 2.4 : 1.6}
-                  hide={hidden.includes(b.id)}
-                  dot={
-                    data.trend.filter((p) => p.responses).length < 4
-                      ? { r: 3 }
-                      : false
-                  }
-                  activeDot={{ r: 4, strokeWidth: 3, stroke: "#fff" }}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                />
-              ))}
-            </LineChart>
+              {brands.map((b, i) => {
+                const color = palette.get(b.id) ?? colors[i % colors.length];
+                const sparse = data.trend.filter((p) => p.responses).length < 4;
+                const dot = sparse ? { r: 2.5, strokeWidth: 0 } : false;
+                if (b.id === areaId)
+                  return (
+                    <Area
+                      key={b.id}
+                      name={b.name}
+                      dataKey={`brand${i}`}
+                      type="monotone"
+                      stroke={color}
+                      strokeWidth={2.2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="url(#competitor-focus-area)"
+                      hide={hidden.includes(b.id)}
+                      dot={dot}
+                      activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+                      connectNulls={false}
+                      isAnimationActive={false}
+                    />
+                  );
+                return (
+                  <Line
+                    key={b.id}
+                    name={b.name}
+                    dataKey={`brand${i}`}
+                    type="monotone"
+                    stroke={color}
+                    strokeWidth={b.own ? 1.9 : 1.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    hide={hidden.includes(b.id)}
+                    dot={dot}
+                    activeDot={{ r: 4, strokeWidth: 2, stroke: "#fff" }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                );
+              })}
+            </ComposedChart>
           ) : (
             <BarChart
               data={plotted}
-              margin={{ top: 15, right: 16, bottom: 0, left: 0 }}
-              barCategoryGap="24%"
+              margin={{ top: 14, right: 16, bottom: 0, left: 0 }}
+              barCategoryGap="28%"
+              barGap={2}
             >
               <CartesianGrid
                 vertical={false}
-                stroke="#edf0f3"
-                strokeDasharray="3 4"
+                stroke="#eef1f4"
+                strokeDasharray="3 5"
               />
               <XAxis
                 dataKey="at"
                 tickFormatter={date}
                 axisLine={false}
                 tickLine={false}
-                minTickGap={40}
+                minTickGap={44}
                 tickMargin={12}
                 tick={{ fontSize: 10, fill: "#8a9099" }}
                 interval="preserveStartEnd"
@@ -1614,6 +1705,7 @@ function CompetitorVisibility({
               <YAxis
                 width={43}
                 domain={[0, 1]}
+                tickCount={5}
                 tickFormatter={percent}
                 tickLine={false}
                 axisLine={false}
@@ -1641,7 +1733,8 @@ function CompetitorVisibility({
                   name={b.name}
                   dataKey={`brand${i}`}
                   fill={palette.get(b.id) ?? colors[i % colors.length]}
-                  radius={[3, 3, 0, 0]}
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={22}
                   hide={hidden.includes(b.id)}
                   isAnimationActive={false}
                 />
