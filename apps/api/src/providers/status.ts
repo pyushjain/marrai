@@ -15,6 +15,7 @@ export const configured = {
     c.AZURE_SEARCH_DEPLOYMENT
   ),
   firecrawl: !!c.FIRECRAWL_API_KEY,
+  brightdata: !!c.BRIGHTDATA_API_TOKEN,
 };
 type Capability = keyof typeof configured;
 const checks = new Map<Capability, { status: string; at: string }>();
@@ -61,6 +62,7 @@ export async function call<T>(
         azure_search: "Azure credentials and AZURE_SEARCH_DEPLOYMENT",
         groq: "GROQ_API_KEY and GROQ_MODEL",
         firecrawl: "FIRECRAWL_API_KEY",
+        brightdata: "BRIGHTDATA_API_TOKEN",
       }[name],
     );
   }
@@ -73,7 +75,24 @@ export async function call<T>(
     );
     return r;
   } catch (e) {
-    const status = classify(e);
+    if (
+      name === "brightdata" &&
+      e instanceof ApiError &&
+      e.code === "capture_pending"
+    ) {
+      checks.set(name, { status: "operational", at: new Date().toISOString() });
+      log.debug(
+        { ...fields, durationMs: Math.round(performance.now() - started) },
+        "Capture is still preparing",
+      );
+      throw e;
+    }
+    const status =
+      e instanceof ApiError
+        ? e.code === "capture_submission_unknown"
+          ? "temporarily_unavailable"
+          : e.code
+        : classify(e);
     checks.set(name, { status, at: new Date().toISOString() });
     log.warn(
       {
@@ -84,6 +103,7 @@ export async function call<T>(
       },
       "Provider call failed",
     );
+    if (e instanceof ApiError) throw e;
     throw new ApiError(
       status === "quota_or_rate_limited" ? 429 : 502,
       status,

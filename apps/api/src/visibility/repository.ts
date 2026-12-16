@@ -1,0 +1,230 @@
+import { z } from "zod";
+import {
+  aggregateVisibility,
+  type AnalyticsObservation,
+  type AnalyticsQuery,
+  type Entry,
+  type ImportSnapshot,
+  type Project,
+  type SourceUrl,
+  type TrackedBrand,
+} from "@marrai/contracts";
+import type pg from "pg";
+import {
+  extractRankings,
+  normalizeCitation,
+  observationFromEntry,
+  projectBrands,
+  sourceType,
+} from "./normalize.ts";
+
+type Database = pg.Pool | pg.PoolClient;
+const scope = (project: Project) => project.id;
+export const normalizedKinds = new Set(["prompt", "visibility", "keywords"]);
+
+export async function listPrompts(db: Database, project: Project) {
+  return (
+    await db.query<Entry>(
+      `select p.id,p.project_id,'prompt' as kind,p.text as title,
+    jsonb_build_object('prompt',p.text,'tags',p.tags) as body,p.status,r.origin,r.provider,
+    r.observed_at,p.created_at from marrai.tracked_prompts p
+    join marrai.records r on r.project_id=p.project_id and r.id=p.id
+    where p.project_id=$1 order by p.created_at desc,p.id`,
+      [project.id],
+    )
+  ).rows;
+}
+
+export async function syncBrands(db: Database, project: Project) {
+  const definitions = projectBrands(project);
+  await db.query(
+    "update marrai.tracked_brands set active=false where project_id=$1 and not (domain=any($2::text[]))",
+    [project.id, definitions.map((b) => b.domain)],
+  );
+  for (const brand of definitions) {
+    await db.query(
+      `insert into marrai.tracked_brands(project_id,domain,name,is_primary)
+      values($1,$2,$3,$4) on conflict(project_id,domain) do update
+      set name=excluded.name,is_primary=excluded.is_primary,active=true`,
+      [project.id, brand.domain.toLowerCase(), brand.name, brand.own],
+    );
+  }
+  return (
+    await db.query<TrackedBrand & { aliases: string[] }>(
+      "select id,domain,name,is_primary as own,aliases from marrai.tracked_brands where project_id=$1 and active order by is_primary desc,created_at,id",
+      [project.id],
+    )
+  ).rows;
+}
+
+// Caller holds the same transaction as the evidence write / job lease fence.
+export async function persistFacts(db: Database, project: Project, row: Entry) {
+  if (row.kind === "prompt") {
+    await db.query(
+      `insert into marrai.tracked_prompts(id,project_id,text,status,created_at)
+      values($1,$2,$3,$4,$5) on conflict(id) do update set text=excluded.text,status=excluded.status,updated_at=now()`,
+      [
+        row.id,
+        scope(project),
+        row.title,
+        row.status === "archived" ? "archived" : "active",
+        row.created_at,
+      ],
+    );
+    return;
+  }
+  if (row.kind === "keywords" && row.status === "completed") {
+    const body = row.body as unknown as ImportSnapshot;
+    await db.query(
+      "delete from marrai.search_rankings where project_id=$1 and import_id=$2",
+      [project.id, row.id],
+    );
+    await db.query(
+      `insert into marrai.search_rankings(project_id,import_id,row_number,query,observed_on,clicks,impressions,position)
+      select $1,$2,n::int,x->>'query',(x->>'date')::date,(x->>'clicks')::int,(x->>'impressions')::int,(x->>'position')::numeric
+      from jsonb_array_elements($3::jsonb) with ordinality as r(x,n)`,
+      [project.id, row.id, JSON.stringify(body.rows)],
+    );
+    return;
+  }
+  if (row.kind !== "visibility") return;
+  const promptId = z.uuid().parse(row.body.promptId);
+  // Backfill may encounter an archived prompt or a response older than its prompt.
+  await db.query(
+    `insert into marrai.tracked_prompts(id,project_id,text,status,created_at)
+    select id,project_id,title,case when status='archived' then 'archived' else 'active' end,created_at
+    from marrai.records where project_id=$1 and id=$2 and kind='prompt' on conflict do nothing`,
+    [project.id, promptId],
+  );
+  const brands = await syncBrands(db, project);
+  const fact = observationFromEntry(row, brands);
+  const b = row.body;
+  const capture = b.capture as Record<string, unknown> | undefined;
+  if (row.status === "completed") {
+    z.object({
+      text: z.string().min(1),
+      counts: z.record(z.string(), z.number().int().nonnegative()),
+      citations: z.array(z.object({ url: z.string() })),
+    }).parse(b);
+  }
+  await db.query(
+    `insert into marrai.visibility_responses
+    (id,project_id,prompt_id,prompt_text,provider,platform,model,country,reported_country,origin,status,answer_text,answer_url,snapshot_id,citations_observed,searched,recommended,error,observed_at,created_at)
+    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+    on conflict(id) do update set provider=excluded.provider,platform=excluded.platform,model=excluded.model,country=excluded.country,
+    reported_country=excluded.reported_country,status=excluded.status,answer_text=excluded.answer_text,answer_url=excluded.answer_url,
+    snapshot_id=excluded.snapshot_id,citations_observed=excluded.citations_observed,searched=excluded.searched,recommended=excluded.recommended,error=excluded.error,observed_at=excluded.observed_at`,
+    [
+      row.id,
+      project.id,
+      promptId,
+      fact.prompt,
+      fact.provider,
+      fact.platform,
+      fact.model,
+      fact.country,
+      capture?.reportedCountry ?? null,
+      row.origin,
+      row.status,
+      b.text ?? null,
+      capture?.answerUrl ?? null,
+      capture?.snapshotId ?? b.snapshotId ?? null,
+      fact.citationsObserved,
+      capture?.searched ?? null,
+      b.recommended ?? null,
+      b.error ?? null,
+      fact.at,
+      row.created_at,
+    ],
+  );
+  await db.query(
+    "delete from marrai.brand_mentions where project_id=$1 and response_id=$2",
+    [project.id, row.id],
+  );
+  await db.query(
+    "delete from marrai.response_citations where project_id=$1 and response_id=$2",
+    [project.id, row.id],
+  );
+  for (const mention of fact.mentions) {
+    await db.query(
+      "insert into marrai.brand_mentions(project_id,response_id,brand_id,occurrences,method) values($1,$2,$3,$4,$5)",
+      [
+        project.id,
+        row.id,
+        mention.brandId,
+        mention.count,
+        b.text ? "alias_match" : "legacy_count",
+      ],
+    );
+  }
+  if (row.status !== "completed") return;
+  for (const rank of extractRankings(String(b.text), brands)) {
+    await db.query(
+      "insert into marrai.brand_rankings(project_id,response_id,brand_id,position,evidence) values($1,$2,$3,$4,$5)",
+      [project.id, row.id, rank.brandId, rank.position, rank.evidence],
+    );
+  }
+  for (const kind of ["citation", "link"] as const) {
+    const raw = (kind === "citation" ? b.citations : b.linkedSources) as
+      SourceUrl[] | undefined;
+    const sources = [
+      ...new Map(
+        (raw ?? []).flatMap((c) => {
+          const normalized = normalizeCitation(c.original || c.url);
+          return normalized ? [[normalized.url, normalized] as const] : [];
+        }),
+      ).values(),
+    ];
+    for (const [i, c] of sources.entries()) {
+      const source = (
+        await db.query<{ id: string }>(
+          `insert into marrai.citation_sources(project_id,url,domain,source_type) values($1,$2,$3,$4)
+        on conflict(project_id,url) do update set source_type=excluded.source_type returning id`,
+          [project.id, c.url, c.domain, sourceType(c.domain, brands)],
+        )
+      ).rows[0];
+      await db.query(
+        "insert into marrai.response_citations(project_id,response_id,source_id,original_url,position,kind) values($1,$2,$3,$4,$5,$6)",
+        [project.id, row.id, source.id, c.original, i + 1, kind],
+      );
+    }
+  }
+}
+
+export async function analytics(
+  db: Database,
+  project: Project,
+  query: AnalyticsQuery,
+  now = new Date().toISOString(),
+) {
+  const brands = (
+    await db.query<TrackedBrand>(
+      "select id,domain,name,is_primary as own from marrai.tracked_brands where project_id=$1 and active order by is_primary desc,created_at,id",
+      [project.id],
+    )
+  ).rows;
+  // No latest-N record cap. Read the full current and comparison windows, without answer bodies.
+  const rows = (
+    await db.query<AnalyticsObservation>(
+      `select r.id,r.prompt_id as "promptId",r.prompt_text as prompt,r.provider,r.platform,r.model,r.country,r.origin,r.status,
+      to_char(r.observed_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at,r.citations_observed as "citationsObserved",
+      coalesce((select jsonb_agg(jsonb_build_object('brandId',m.brand_id,'count',m.occurrences,'position',k.position))
+        from marrai.brand_mentions m join marrai.tracked_brands b on b.project_id=m.project_id and b.id=m.brand_id and b.active
+        left join marrai.brand_rankings k on k.project_id=m.project_id and k.response_id=m.response_id and k.brand_id=m.brand_id
+        where m.project_id=r.project_id and m.response_id=r.id),'[]') as mentions,
+      coalesce((select jsonb_agg(jsonb_build_object('url',s.url,'domain',s.domain,'type',s.source_type))
+        from marrai.response_citations c join marrai.citation_sources s on s.project_id=c.project_id and s.id=c.source_id
+        where c.project_id=r.project_id and c.response_id=r.id and c.kind='citation'),'[]') as citations
+    from marrai.visibility_responses r where r.project_id=$1 and r.origin=$2
+      and r.observed_at >= ($3::date - ($4::int * 2 - 1))::timestamp at time zone 'UTC'
+      and r.observed_at < ($3::date + 1)::timestamp at time zone 'UTC'`,
+      [project.id, query.origin, now.slice(0, 10), query.days],
+    )
+  ).rows;
+  return aggregateVisibility(
+    brands.length ? brands : projectBrands(project),
+    rows,
+    query,
+    now,
+  );
+}

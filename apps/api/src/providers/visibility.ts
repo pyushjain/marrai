@@ -1,28 +1,11 @@
 import { generateText } from "ai";
 import { z } from "zod";
-import type { Project, SourceUrl, Visibility } from "@marrai/contracts";
+import type { Project, Visibility } from "@marrai/contracts";
+import { normalizeCitation, occurrences } from "../visibility/normalize.ts";
+export { normalizeCitation, occurrences } from "../visibility/normalize.ts";
 import { azure } from "./reasoning.ts";
 import { call } from "./status.ts";
 import { config } from "../config.ts";
-export function normalizeCitation(original: string): SourceUrl | null {
-  try {
-    const u = new URL(original);
-    if (
-      !["https:", "http:"].includes(u.protocol) ||
-      u.username ||
-      u.password ||
-      original.length > 2048
-    )
-      return null;
-    u.hash = "";
-    for (const k of [...u.searchParams.keys()])
-      if (/^utm_|^(gclid|fbclid)$/i.test(k)) u.searchParams.delete(k);
-    u.searchParams.sort();
-    return { original, url: u.href, domain: u.hostname.replace(/^www\./, "") };
-  } catch {
-    return null;
-  }
-}
 export interface WebResearchProvider {
   search(
     prompt: string,
@@ -60,22 +43,6 @@ export const azureResearch: WebResearchProvider = {
       };
     }),
 };
-function occurrences(text: string, names: string[]) {
-  const pattern = [...new Set(names.filter(Boolean))]
-    .sort((a, b) => b.length - a.length)
-    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|");
-  return pattern
-    ? (
-        text.match(
-          new RegExp(
-            `(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`,
-            "giu",
-          ),
-        ) ?? []
-      ).length
-    : 0;
-}
 export interface SearchVisibilityProvider {
   sample(p: Project, id: string, prompt: string): Promise<Visibility>;
 }

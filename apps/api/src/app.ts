@@ -98,7 +98,12 @@ export async function buildApp(auth: Identity = identity) {
   app.get("/health", async () => ({ status: "ok" }));
   app.get("/ready", async (req, res) => {
     try {
-      await database().query("select id from marrai.projects limit 0");
+      await database().query(`select p.id from marrai.projects p
+        cross join marrai.jobs j cross join marrai.tracked_prompts t
+        cross join marrai.tracked_brands b cross join marrai.visibility_responses r
+        cross join marrai.brand_mentions m cross join marrai.brand_rankings k
+        cross join marrai.citation_sources s cross join marrai.response_citations c
+        cross join marrai.search_rankings g limit 0`);
       return { status: "ready" };
     } catch (err) {
       failures.set(req, {

@@ -11,6 +11,7 @@ import {
 } from "@marrai/contracts";
 import { Store } from "../db.ts";
 import { ApiError } from "../errors.ts";
+import { syncBrands } from "../visibility/repository.ts";
 export const hash = (v: unknown) =>
   createHash("sha256")
     .update(JSON.stringify(v) ?? "undefined")
@@ -43,6 +44,7 @@ export async function confirmProfile(s: Store, input: unknown) {
       s.project.id,
       p,
     ]);
+    await syncBrands(tx.db, { ...s.project, profile: p });
     const r = await tx.add({
       kind: "context",
       title: "Business profile confirmed",

@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { question, type Project } from "@marrai/contracts";
+import { question, type Project, type Entry } from "@marrai/contracts";
+import { persistFacts } from "./visibility/repository.ts";
 import { database, Store, transaction } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { experience, memory } from "./providers/memory.ts";
@@ -9,6 +10,10 @@ import { logger, logContext } from "./logger.ts";
 export type Handler = (
   s: Store,
   payload: Record<string, unknown>,
+  context: {
+    checkpoint: (patch: Record<string, unknown>) => Promise<void>;
+    reserveCapture: () => Promise<void>;
+  },
 ) => Promise<object>;
 export const handlers: Record<string, Handler> = {
   retain: async (s, p) => {
@@ -25,6 +30,7 @@ type Job = {
   kind: string;
   lease: string;
   attempts: number;
+  created_at: string | Date;
   payload: Record<string, unknown>;
 };
 export async function submit(
@@ -77,6 +83,11 @@ export async function workOne(table = handlers) {
         "update marrai.records set status='running' where project_id=$1 and id=$2",
         [j.project_id, j.source_id],
       );
+    if (j?.kind === "visibility")
+      await c.query(
+        "update marrai.visibility_responses set status='running' where project_id=$1 and id=$2",
+        [j.project_id, j.source_id],
+      );
     return j;
   });
   if (!job) return false;
@@ -91,7 +102,8 @@ export async function workOne(table = handlers) {
   log.debug({ event: "job.started" }, "Job started");
   let result: object = {},
     error: string | null = null,
-    retry = false;
+    retry = false,
+    pending = false;
   let failure: unknown;
   try {
     if (job.attempts > 3)
@@ -106,13 +118,81 @@ export async function workOne(table = handlers) {
         [job.project_id],
       )
     ).rows[0];
+    const checkpoint = async (patch: Record<string, unknown>) => {
+      const update = await database().query(
+        "update marrai.jobs set payload=payload || $4::jsonb where project_id=$1 and id=$2 and lease=$3",
+        [job.project_id, job.id, job.lease, patch],
+      );
+      if (!update.rowCount)
+        throw new ApiError(409, "interrupted", "The worker lost its lease.");
+      Object.assign(job.payload, patch);
+    };
+    const reserveCapture = async () => {
+      const reservedAt = await transaction(async (c) => {
+        await c.query("select pg_advisory_xact_lock($1)", [610482965]);
+        const now = new Date();
+        const monthStart = new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+        ).toISOString();
+        const usage = await c.query<{ n: number }>(
+          "select count(*)::int as n from marrai.jobs where kind='visibility' and payload->>'brightDataReservedAt'>=$1",
+          [monthStart],
+        );
+        if (usage.rows[0].n >= config.BRIGHTDATA_MONTHLY_CAPTURE_LIMIT)
+          throw new ApiError(
+            429,
+            "capture_budget",
+            "The shared Bright Data capture budget has been reached for this month.",
+          );
+        const reserved = await c.query(
+          "update marrai.jobs set payload=payload || $4::jsonb where project_id=$1 and id=$2 and lease=$3 and not (payload ? 'brightDataReservedAt')",
+          [
+            job.project_id,
+            job.id,
+            job.lease,
+            { brightDataReservedAt: now.toISOString() },
+          ],
+        );
+        if (!reserved.rowCount)
+          throw new ApiError(
+            409,
+            "interrupted",
+            "The capture reservation is no longer available.",
+          );
+        return now.toISOString();
+      });
+      job.payload.brightDataReservedAt = reservedAt;
+    };
     result = await logContext.run(log, () =>
-      table[job.kind](new Store(p), job.payload),
+      table[job.kind](new Store(p), job.payload, {
+        checkpoint,
+        reserveCapture,
+      }),
     );
   } catch (e) {
+    if (
+      e instanceof ApiError &&
+      e.code === "capture_pending" &&
+      job.kind === "visibility" &&
+      typeof job.payload.snapshotId === "string"
+    ) {
+      const reservedAt =
+        typeof job.payload.brightDataReservedAt === "string"
+          ? Date.parse(job.payload.brightDataReservedAt)
+          : new Date(job.created_at).getTime();
+      pending =
+        Number.isFinite(reservedAt) && Date.now() < reservedAt + 30 * 60_000;
+      if (!pending)
+        e = new ApiError(
+          504,
+          "capture_timeout",
+          "Bright Data did not finish this capture within 30 minutes.",
+        );
+    }
     failure = e;
-    error =
-      e instanceof ApiError
+    error = pending
+      ? null
+      : e instanceof ApiError
         ? e.message
         : "Workflow failed. Check configuration and retry.";
     retry =
@@ -120,32 +200,80 @@ export async function workOne(table = handlers) {
       e instanceof ApiError &&
       ["temporarily_unavailable", "quota_or_rate_limited"].includes(e.code);
   }
-  const status = error === null ? "completed" : retry ? "queued" : "failed";
+  const status =
+    pending || retry ? "queued" : error === null ? "completed" : "failed";
+  const retrySeconds = pending ? 30 : job.attempts * 15;
   const durationMs = () => Math.round(performance.now() - started);
   const saved = await transaction(async (c) => {
     const updated = await c.query(
-      `update marrai.jobs set status=$4,result=$5,error=$6,updated_at=now(),available_at=now()+($7 * interval '15 seconds') where project_id=$1 and id=$2 and lease=$3`,
+      `update marrai.jobs set status=$4,result=$5,error=$6,updated_at=now(),available_at=now()+($7 * interval '1 second'),attempts=attempts-$8 where project_id=$1 and id=$2 and lease=$3`,
       [
         job.project_id,
         job.id,
         job.lease,
         status,
-        error === null ? result : null,
+        status === "completed" ? result : null,
         error,
-        job.attempts,
+        retrySeconds,
+        pending ? 1 : 0,
       ],
     );
-    if (updated.rowCount && job.kind !== "retain")
-      await c.query(
-        "update marrai.records set status=$3,body=$4,provider=coalesce($5,provider),observed_at=now() where project_id=$1 and id=$2",
+    if (updated.rowCount && job.kind !== "retain") {
+      const source = await c.query<Entry>(
+        "update marrai.records set status=$3,body=$4,provider=coalesce($5,provider),observed_at=now() where project_id=$1 and id=$2 returning *",
         [
           job.project_id,
           job.source_id,
           status,
-          error === null ? result : { ...job.payload, error },
-          error === null && "provider" in result ? result.provider : null,
+          status === "completed"
+            ? result
+            : { ...job.payload, ...(error ? { error } : {}) },
+          status === "completed" && "provider" in result
+            ? result.provider
+            : null,
         ],
       );
+      if (job.kind === "visibility" && source.rows[0]) {
+        const project = (
+          await c.query<Project>("select * from marrai.projects where id=$1", [
+            job.project_id,
+          ])
+        ).rows[0];
+        await persistFacts(c, project, source.rows[0]);
+        // Answer evidence lives in visibility_responses, not a second jobs.result blob.
+        await c.query(
+          "update marrai.jobs set result=$3 where project_id=$1 and id=$2",
+          [
+            job.project_id,
+            job.id,
+            status === "completed" ? { responseId: job.source_id } : null,
+          ],
+        );
+      }
+      if (
+        status === "completed" &&
+        job.kind === "visibility" &&
+        source.rows[0]?.origin === "live" &&
+        "capture" in result &&
+        "summary" in result &&
+        typeof result.summary === "string"
+      ) {
+        await c.query(
+          "insert into marrai.jobs(project_id,source_id,kind,payload) values($1,$2,'retain',$3) on conflict(project_id,source_id,kind) do nothing",
+          [
+            job.project_id,
+            job.source_id,
+            {
+              sourceId: job.source_id,
+              category: "visibility_observation",
+              text: `Observed AI answer. ${result.summary}`.slice(0, 5900),
+              at: new Date(source.rows[0].observed_at).toISOString(),
+              origin: "live",
+            },
+          ],
+        );
+      }
+    }
     return Boolean(updated.rowCount);
   }).catch((err) => {
     log.error(
@@ -160,9 +288,14 @@ export async function workOne(table = handlers) {
       { event: "job.lease_lost", durationMs: fields.durationMs },
       "Job lease expired before outcome was saved",
     );
+  else if (pending)
+    log.debug(
+      { ...fields, event: "job.waiting", retryInMs: retrySeconds * 1000 },
+      "Capture will be polled again",
+    );
   else if (retry)
     log.warn(
-      { ...fields, retryInMs: job.attempts * 15_000, err: failure },
+      { ...fields, retryInMs: retrySeconds * 1000, err: failure },
       "Job will retry",
     );
   else if (status === "failed")

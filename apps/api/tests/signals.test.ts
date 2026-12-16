@@ -75,3 +75,61 @@ test("provider-specific denominators exclude failed responses and ambiguous reco
     },
   ]);
 });
+
+test("Bright Data trends distinguish markets and unavailable citation data", () => {
+  const project: Project = {
+    id: "project",
+    org_id: "org_example",
+    domain: "a.test",
+    competitors: [],
+    profile: {},
+    demo: false,
+  };
+  const base = {
+    promptId: "question",
+    prompt: "Which tool is best?",
+    provider: "Bright Data",
+    model: "model A",
+    counts: { "a.test": 1 },
+    citations: [],
+    recommended: null,
+  };
+  const makeRow = (
+    country: string,
+    day: string,
+    citationsObserved: boolean,
+  ): Entry<Visibility> => ({
+    id: country + day,
+    project_id: project.id,
+    kind: "visibility",
+    title: base.prompt,
+    provider: base.provider,
+    status: "completed",
+    origin: "live",
+    created_at: day,
+    observed_at: day,
+    body: {
+      ...base,
+      at: day,
+      text: "a.test is an option.",
+      summary: "Mentioned a.test",
+      model: day.endsWith("02") ? "model B" : base.model,
+      capture: {
+        platform: "chatgpt",
+        country,
+        snapshotId: "sd_test",
+        citationsObserved,
+      },
+    },
+  });
+  const series = reports(project, [
+    makeRow("US", "2026-01-01", false),
+    makeRow("US", "2026-01-02", true),
+    makeRow("IN", "2026-01-02", true),
+  ]);
+  assert.equal(series.length, 2);
+  assert.equal(series[0].n, 2);
+  assert.equal(series[0].trend[0].citationSamples, 0);
+  assert.equal(series[0].trend[1].citationSamples, 1);
+  assert.deepEqual(series[0].changes, []);
+});

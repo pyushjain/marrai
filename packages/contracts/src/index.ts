@@ -1,4 +1,10 @@
 import { z } from "zod";
+export * from "./analytics.js";
+import type {
+  VisibilityAnalytics,
+  AnalyticsObservation,
+  TrackedBrand,
+} from "./analytics.js";
 
 export const orgId = z.string().regex(/^org_[A-Za-z0-9]{1,100}$/);
 export const domain = z
@@ -14,6 +20,7 @@ export const category = z.enum([
   "user_feedback",
   "competitor_event",
   "learned_insight",
+  "visibility_observation",
 ]);
 export const question = z.string().trim().min(3).max(1000);
 export const errorEnvelope = z.object({
@@ -211,6 +218,21 @@ export interface SourceUrl {
   original: string;
   domain: string;
 }
+export const visibilityPlatforms = {
+  chatgpt: { label: "ChatGPT", localized: true },
+  gemini: { label: "Gemini", localized: false },
+  google_ai_mode: { label: "Google AI Mode", localized: true },
+} as const;
+export type VisibilityPlatform = keyof typeof visibilityPlatforms;
+export type VisibilityCapture = {
+  platform: VisibilityPlatform;
+  country?: string;
+  reportedCountry?: string;
+  snapshotId: string;
+  answerUrl?: string;
+  searched?: boolean;
+  citationsObserved?: boolean;
+};
 export interface Visibility {
   promptId: string;
   prompt: string;
@@ -221,6 +243,8 @@ export interface Visibility {
   counts: Record<string, number>;
   recommended: boolean | null;
   citations: SourceUrl[];
+  linkedSources?: SourceUrl[];
+  capture?: VisibilityCapture;
   summary: string;
 }
 export interface Comparison {
@@ -296,6 +320,12 @@ export interface MemoryView {
   activity: Entry<{ hypothesis?: string; units?: MemoryUnit[] }>[];
 }
 export interface Snapshot {
+  analytics?: VisibilityAnalytics;
+  analyticsPreview?: {
+    brands: TrackedBrand[];
+    observations: AnalyticsObservation[];
+    now: string;
+  };
   rivals: Entry<AuditSnapshot>[];
   keywordChanges: {
     query: string;
@@ -318,6 +348,7 @@ export interface Snapshot {
   runs: Entry<StrategyResult>[];
   memory: MemoryView;
   reports: SignalReport[];
+  promptReports?: Record<string, SignalReport[]>;
   visibility: Entry<Visibility>[];
   prompts: Entry[];
   imports: Entry<ImportSnapshot>[];
@@ -333,6 +364,8 @@ export interface SignalReport {
   provider: string;
   model: string;
   origin: Origin;
+  platform?: VisibilityPlatform;
+  country?: string;
   n: number;
   attempted: number;
   from: string;
@@ -359,6 +392,7 @@ export interface SignalReport {
     mentions: number;
     responses: number;
     cited: number;
+    citationSamples?: number;
     brandCount: number;
     totalCount: number;
     recommended: number;

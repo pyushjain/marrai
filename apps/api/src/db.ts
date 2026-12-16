@@ -3,6 +3,11 @@ import type { bootstrap, Entry, Origin, Project } from "@marrai/contracts";
 import { config } from "./config.ts";
 import { ApiError, missing } from "./errors.ts";
 import { logger } from "./logger.ts";
+import {
+  normalizedKinds,
+  persistFacts,
+  syncBrands,
+} from "./visibility/repository.ts";
 
 export const pool = new pg.Pool({
   connectionString: config.DATABASE_URL,
@@ -77,6 +82,7 @@ export async function syncProject(
       )
     ).rows[0];
   const store = new Store(project, client);
+  await syncBrands(client, project);
   if (data.initialProfile) {
     const profile = data.initialProfile;
     const context = await store.add({
@@ -149,8 +155,10 @@ export class Store {
       );
     return r;
   }
-  async add(e: NewEntry) {
-    return (
+  async add(e: NewEntry): Promise<Entry> {
+    if (normalizedKinds.has(e.kind) && this.db instanceof pg.Pool)
+      return this.atomic((s) => s.add(e));
+    const row = (
       await this.db.query<Entry>(
         `insert into marrai.records(project_id,kind,title,body,status,origin,provider,dedupe,observed_at) values($1,$2,$3,$4,$5,$6,$7,$8,coalesce($9,now())) on conflict(project_id,kind,dedupe) do update set dedupe=excluded.dedupe returning *`,
         [
@@ -166,14 +174,22 @@ export class Store {
         ],
       )
     ).rows[0];
+    if (normalizedKinds.has(e.kind))
+      await persistFacts(this.db, this.project, row);
+    return row;
   }
-  async update(id: string, status: string, body: object) {
-    return (
+  async update(id: string, status: string, body: object): Promise<Entry> {
+    if (this.db instanceof pg.Pool)
+      return this.atomic((s) => s.update(id, status, body));
+    const row = (
       await this.db.query<Entry>(
         "update marrai.records set status=$3,body=$4 where project_id=$1 and id=$2 returning *",
         [this.project.id, id, status, body],
       )
     ).rows[0];
+    if (row && normalizedKinds.has(row.kind))
+      await persistFacts(this.db, this.project, row);
+    return row;
   }
   async enqueue(source: string, kind: string, payload: object) {
     await this.db.query(

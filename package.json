@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@12.28.0",
   "scripts": {
+    "db:backfill-visibility": "pnpm --filter @marrai/api exec node --env-file-if-exists=.env src/visibility/backfill.ts",
     "postinstall": "pnpm --filter @marrai/contracts build",
     "test:browser": "playwright test",
     "dev": "next dev",

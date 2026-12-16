@@ -31,6 +31,13 @@ const schema = z.object({
     .regex(/^[a-z0-9-]{1,32}$/)
     .default("marrai"),
   FIRECRAWL_API_KEY: z.string().optional(),
+  BRIGHTDATA_API_TOKEN: z.string().optional(),
+  BRIGHTDATA_MONTHLY_CAPTURE_LIMIT: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(5000)
+    .default(4500),
   DEMO_MODE: z
     .enum(["true", "false"])
     .default("false")
