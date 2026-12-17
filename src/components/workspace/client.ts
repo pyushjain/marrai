@@ -5,7 +5,7 @@ export type RequestApi = <T>(
   payload?: unknown,
 ) => Promise<T>;
 export type StreamApi = (path: string, payload: unknown, receive: (event: AxiomEvent) => void) => Promise<void>;
-export function apiClient(token: () => Promise<string | null>) {
+export function apiClient(token?: (() => Promise<string | null>) | null) {
   async function request(path: string, method: string, payload?: unknown) {
     const base =
       process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
@@ -15,13 +15,13 @@ export function apiClient(token: () => Promise<string | null>) {
       !["localhost", "127.0.0.1"].includes(new URL(base).hostname)
     )
       throw Error("Configure an HTTPS API URL.");
-    const jwt = await token();
-    if (!jwt) throw Error("Session expired. Sign in again.");
+    const jwt = await token?.();
+    if (token && !jwt) throw Error("Session expired. Sign in again.");
     const res = await fetch(base.replace(/\/$/, "") + path, {
       method,
       cache: "no-store",
       headers: {
-        authorization: `Bearer ${jwt}`,
+        ...(jwt ? { authorization: `Bearer ${jwt}` } : {}),
         ...(payload === undefined
           ? {}
           : {

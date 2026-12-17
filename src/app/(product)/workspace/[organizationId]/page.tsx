@@ -5,6 +5,11 @@ import { notFound, redirect } from "next/navigation";
 import { Workspace } from "@/components/workspace/workspace";
 import { isClerkConfigured } from "@/lib/clerk-config";
 import { workspaceFor } from "@/lib/project-organizations";
+import {
+  isPublicWorkspace,
+  publicWorkspaceDomain,
+  publicWorkspaceName,
+} from "@/lib/public-workspace";
 import { readProject } from "@/lib/project";
 
 export const metadata: Metadata = { title: "Workspace" };
@@ -19,6 +24,24 @@ export default async function WorkspacePage({
   const { organizationId } = await params;
   if (!/^org_[a-zA-Z0-9]+$/.test(organizationId)) {
     notFound();
+  }
+
+  if (isPublicWorkspace(organizationId)) {
+    const { tab } = await searchParams;
+    return (
+      <Workspace
+        key={organizationId}
+        org={organizationId}
+        domain={publicWorkspaceDomain()}
+        publicMode
+        initialTab={Array.isArray(tab) ? tab[0] : tab}
+        member={{
+          name: "Live Workspace",
+          role: "Public Access",
+          organization: publicWorkspaceName(),
+        }}
+      />
+    );
   }
 
   if (!isClerkConfigured()) {

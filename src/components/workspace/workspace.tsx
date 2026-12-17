@@ -35,19 +35,53 @@ import { Card, CardHead, StatStrip } from "./cards";
 import "./dashboard.css";
 
 type Member = { name: string; role: string; organization: string };
-export function Workspace({
-  org,
-  domain,
-  member,
-  initialTab,
-}: {
+type WorkspaceProps = {
   org: string;
   domain: string;
   member: Member;
   initialTab?: string;
-}) {
+};
+
+export function Workspace({
+  publicMode,
+  ...props
+}: WorkspaceProps & { publicMode?: boolean }) {
+  return publicMode ? (
+    <WorkspaceSession {...props} token={null} isLoaded publicMode account={null} />
+  ) : (
+    <AuthenticatedWorkspace {...props} />
+  );
+}
+
+function AuthenticatedWorkspace(props: WorkspaceProps) {
   const { getToken, isLoaded } = useAuth();
-  const api = useMemo(() => apiClient(getToken), [getToken]);
+  return (
+    <WorkspaceSession
+      {...props}
+      token={getToken}
+      isLoaded={isLoaded}
+      publicMode={false}
+      account={<UserButton />}
+    />
+  );
+}
+
+function WorkspaceSession({
+  org,
+  domain,
+  member,
+  initialTab,
+  token,
+  isLoaded,
+  publicMode,
+  account,
+}: WorkspaceProps & {
+  token: (() => Promise<string | null>) | null;
+  isLoaded: boolean;
+  publicMode: boolean;
+  account: ReactNode;
+}) {
+  const api = useMemo(() => apiClient(token), [token]);
   const root = `/v1/projects/${org}`;
   const [s, set] = useState<Snapshot>();
   const [error, setError] = useState("");
@@ -55,9 +89,10 @@ export function Workspace({
   const syncKey = `marrai:live-sync:${org}`;
   const [liveSync, setLiveSync] = useState(() => {
     try {
-      return window.localStorage.getItem(syncKey) !== "off";
+      const stored = window.localStorage.getItem(syncKey);
+      return publicMode ? stored === "on" : stored !== "off";
     } catch {
-      return true;
+      return !publicMode;
     }
   });
   const loadAnalytics = useCallback<LoadAnalytics>(
@@ -140,15 +175,15 @@ export function Workspace({
   useEffect(() => {
     if (!isLoaded) return;
     let active = true;
-    api("/v1/projects", "POST", { organizationId: org })
-      .then(() => {
-        if (active) return load();
-      })
-      .catch((e) => active && setError(e.message));
+    async function initialize() {
+      if (!publicMode) await api("/v1/projects", "POST", { organizationId: org });
+      if (active) await load(() => active);
+    }
+    initialize().catch((e) => active && setError(e.message));
     return () => {
       active = false;
     };
-  }, [api, org, isLoaded, load]);
+  }, [api, org, isLoaded, load, publicMode]);
   const pending =
     (s &&
       [
@@ -233,7 +268,7 @@ export function Workspace({
       member={member}
       initialTab={initialTab}
       loadAnalytics={loadAnalytics}
-      account={<UserButton />}
+      account={account}
       inspect={(id) => api<Entry>(root + "/records/" + id)}
       axiomRequest={axiomRequest}
       axiomStream={axiomStream}

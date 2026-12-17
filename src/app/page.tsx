@@ -11,10 +11,13 @@ import { TrackingFeatureSection } from "@/components/marketing/homepage/tracking
 import type { ProjectEntryAction } from "@/constants/nav"
 import { isClerkConfigured } from "@/lib/clerk-config"
 
+import { publicWorkspaceOrgId } from "@/lib/public-workspace"
+
 export default async function HomePage() {
-  const signedIn = isClerkConfigured() && (await auth()).isAuthenticated
+  const publicOrg = publicWorkspaceOrgId()
+  const signedIn = Boolean(publicOrg) || (isClerkConfigured() && (await auth()).isAuthenticated)
   const projectAction: ProjectEntryAction = signedIn
-    ? { href: "/onboarding", label: "Go to Dashboard" }
+    ? { href: publicOrg ? `/workspace/${publicOrg}` : "/onboarding", label: "Go to Dashboard" }
     : { href: "/sign-up", label: "Get Started" }
 
   return (
