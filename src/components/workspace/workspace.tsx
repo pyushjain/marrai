@@ -86,15 +86,6 @@ function WorkspaceSession({
   const [s, set] = useState<Snapshot>();
   const [error, setError] = useState("");
   const snapshotVersion = useRef(0);
-  const syncKey = `marrai:live-sync:${org}`;
-  const [liveSync, setLiveSync] = useState(() => {
-    try {
-      const stored = window.localStorage.getItem(syncKey);
-      return publicMode ? stored === "on" : stored !== "off";
-    } catch {
-      return !publicMode;
-    }
-  });
   const loadAnalytics = useCallback<LoadAnalytics>(
     (query) => {
       const params = new URLSearchParams();
@@ -199,13 +190,13 @@ function WorkspaceSession({
   const polls = useRef(0);
   useEffect(() => {
     if (!pending) polls.current = 0;
-    if (!isLoaded || (!liveSync && (!pending || polls.current >= 120)) || !s)
+    if (!isLoaded || (publicMode && (!pending || polls.current >= 120)) || !s)
       return;
     let active = true;
     const delay = pending ? 3000 : 30_000;
     let timer = setTimeout(poll, delay);
     async function poll() {
-      if (!liveSync && polls.current++ >= 120) return;
+      if (publicMode && polls.current++ >= 120) return;
       try {
         if (pending) {
           const jobs = await api<{ id: string; status: string }[]>(
@@ -248,23 +239,13 @@ function WorkspaceSession({
       active = false;
       clearTimeout(timer);
     };
-  }, [isLoaded, load, liveSync, pending, s, api, root]);
+  }, [isLoaded, load, publicMode, pending, s, api, root]);
   return (
     <Dashboard
       domain={domain}
       s={s}
       error={error}
       pending={pending}
-      liveSync={liveSync}
-      toggleSync={() => {
-        setLiveSync(!liveSync);
-        try {
-          window.localStorage.setItem(syncKey, liveSync ? "off" : "on");
-        } catch {
-          /* Session-only preference. */
-        }
-        if (!liveSync) void load().catch((e) => setError(e.message));
-      }}
       member={member}
       initialTab={initialTab}
       loadAnalytics={loadAnalytics}
@@ -291,8 +272,6 @@ interface DashboardProps {
   account?: ReactNode;
   member?: Member;
   pending?: boolean;
-  liveSync?: boolean;
-  toggleSync?: () => void;
   error?: string;
   initialTab?: string;
   request?: (
@@ -326,8 +305,6 @@ export function Dashboard({
   account,
   member,
   pending,
-  liveSync = false,
-  toggleSync,
   error,
   initialTab,
   request,
@@ -464,30 +441,6 @@ export function Dashboard({
             <span className="truncate font-medium">{tab}</span>
           )}
           <div className="ml-auto flex items-center gap-3">
-            {s && (
-              <button
-                type="button"
-                role="switch"
-                aria-label="Live sync"
-                aria-checked={liveSync}
-                disabled={!toggleSync}
-                onClick={toggleSync}
-                title={
-                  preview
-                    ? "Live sync is off in the read-only preview"
-                    : "Automatically refresh workspace data"
-                }
-                className="inline-flex shrink-0 items-center gap-1.5 rounded px-1 py-1 text-xs text-muted-foreground"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`flex h-4 w-7 items-center rounded-full p-0.5 ${liveSync ? "justify-end bg-emerald-600" : "bg-zinc-300"}`}
-                >
-                  <span className="size-3 rounded-full bg-white" />
-                </span>
-                Live sync {liveSync ? "on" : "off"}
-              </button>
-            )}
             {!preview && s && (
               <button
                 className="icon-button"

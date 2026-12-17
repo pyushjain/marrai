@@ -395,39 +395,6 @@ export function AnalyticsDashboard({
         <>
           {view === "performance" && (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className={`size-1.5 rounded-full ${data.summary.completed ? "bg-emerald-500" : "bg-zinc-300"}`}
-                  />
-                  {data.summary.completed.toLocaleString()} completed answers
-                  <span className="px-1 text-zinc-300">/</span>
-                  {date(data.from)} – {date(data.to)}
-                  <span className="text-zinc-400">UTC</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  {data.summary.pending > 0 && (
-                    <>
-                      <button
-                        className="hover:underline"
-                        onClick={() => setView("answers")}
-                      >
-                        {data.summary.pending} capturing
-                      </button>
-                    </>
-                  )}
-                  {data.summary.failed > 0 && (
-                    <>
-                      <button
-                        className="hover:underline"
-                        onClick={() => setView("answers")}
-                      >
-                        {data.summary.failed} failed
-                      </button>
-                    </>
-                  )}
-                </span>
-              </div>
               <Summary data={data} />
               {data.summary.completed ? (
                 <>
@@ -1534,22 +1501,6 @@ export function CompetitorDashboard({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <span
-                className={`size-1.5 rounded-full ${data.summary.completed ? "bg-emerald-500" : "bg-zinc-300"}`}
-              />
-              {data.summary.completed.toLocaleString()} answers
-              <span className="px-1 text-zinc-300">/</span>
-              {date(data.from)} – {date(data.to)}
-              <span className="text-zinc-400">UTC</span>
-            </span>
-            <span className="flex items-center gap-1">
-              {data.summary.pending > 0 && (
-                <>{data.summary.pending} pending prompts</>
-              )}
-            </span>
-          </div>
           {!data.summary.completed ? (
             <section className="analytics-card">
               <Empty title="Competitor visibility starts here">
