@@ -1618,6 +1618,9 @@ ol.ax-highlights {
   padding: 0 8px;
   font-size: 11px;
 }
+.dashboard .ax-topbar-actions [data-slot="button"] {
+  white-space: nowrap;
+}
 .ax-saved-investigations {
   margin-top: 8px;
   padding-top: 8px;

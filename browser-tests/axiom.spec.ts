@@ -16,10 +16,10 @@ test("investigation desk preserves measurement scope, source drill-down and read
   await expect(kpis.getByText("66.2%", { exact: true })).toBeVisible();
   await expect(kpis.getByText("Not measured", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "New conversation" }),
+    page.getByRole("button", { name: "New chat", exact: true }),
   ).toHaveCount(0);
   const history = page.getByRole("complementary", {
-    name: "Investigation library",
+    name: "Chat history",
   });
   await history.getByRole("textbox").fill("unmatched investigation");
   await expect(
@@ -44,7 +44,11 @@ test("investigation desk preserves measurement scope, source drill-down and read
   ).toBeVisible();
   await trend.getByRole("button", { name: "QueueFern" }).click();
   await trend.getByRole("button", { name: "Trend Chart" }).click();
-  const inspector = page.getByRole("complementary", {
+  const openInspector = page.getByRole("button", {
+    name: "Open evidence inspector",
+  });
+  await openInspector.click();
+  const inspector = page.getByRole("dialog", {
     name: "Investigation inspector",
   });
   await inspector.getByRole("button", { name: "Memory", exact: true }).click();
@@ -58,6 +62,7 @@ test("investigation desk preserves measurement scope, source drill-down and read
   await expect(
     inspector.getByText("Title rewrites left citations unchanged at three in ten answers.", { exact: true }),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(
     canvas.getByRole("button", { name: "Analysis", exact: true }),
   ).toBeEnabled();
@@ -69,7 +74,7 @@ test("investigation desk preserves measurement scope, source drill-down and read
     canvas.getByRole("button", { name: "Approve audit" }),
   ).toHaveCount(0);
   await history
-    .getByRole("button", { name: "Compare memory off / on" })
+    .getByRole("button", { name: "Benchmark history" })
     .click();
   const compare = page.getByRole("dialog", { name: "Compare memory off / on" });
   for (const name of [
@@ -85,7 +90,7 @@ test("investigation desk preserves measurement scope, source drill-down and read
   for (const [width, height, dark] of [
     [1440, 900, false],
     [1920, 1080, true],
-    [390, 844, false],
+    [375, 812, false],
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(
@@ -99,18 +104,19 @@ test("investigation desk preserves measurement scope, source drill-down and read
     await page.screenshot({ path: info.outputPath(`axiom-${width}.png`) });
   }
   await page
-    .getByRole("button", { name: "Investigation history", exact: true })
+    .getByRole("button", { name: "Open chat history" })
     .click();
   await expect(
-    page.getByRole("dialog", { name: "Investigation history" }),
+    page.getByRole("dialog", { name: "Chats", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page
-    .getByRole("button", { name: "Toggle investigation inspector" })
-    .click();
-  const mobile = page.getByRole("dialog", { name: "Investigation inspector" });
-  await mobile.getByRole("button", { name: /Audit RelayNest/ }).click();
-  await expect(mobile.getByText("Source record details")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^Memory \(\d+\)$/ }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(openInspector).toBeInViewport({ ratio: 1 });
+  await openInspector.click();
+  await inspector.getByRole("button", { name: /Audit RelayNest/ }).click();
+  await expect(inspector.getByText("Source record details")).toBeVisible();
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
