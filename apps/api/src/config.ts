@@ -31,6 +31,14 @@ const schema = z.object({
     .min(0)
     .max(5000)
     .default(4500),
+  PUBLIC_WORKSPACE_ORG_ID: z
+    .string()
+    .regex(/^org_[A-Za-z0-9]+$/)
+    .optional(),
+  PUBLIC_WORKSPACE_ALLOW_EXPENSIVE_WRITES: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
   DEMO_MODE: z
     .enum(["true", "false"])
     .default("false")

@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { question, type AuditSnapshot } from "@marrai/contracts";
 import { suggestProfile } from "../providers/reasoning.ts";
 import { z } from "zod";
-import type { Scope } from "../routes.ts";
+import { assertPublicWriteAllowed, type Scope } from "../routes.ts";
 import {
   bank,
   bankLive,
@@ -21,7 +21,11 @@ export const taskOf = (v: unknown) =>
 export const keyOf = (r: FastifyRequest) =>
   z.uuid().optional().parse(r.headers["idempotency-key"]);
 export function learningRoutes(app: FastifyInstance, scope: Scope) {
-  app.patch(root, async (r) => confirmProfile(await scope(r), r.body));
+  app.patch(root, async (r) => {
+    const s = await scope(r);
+    assertPublicWriteAllowed(s.project.org_id);
+    return confirmProfile(s, r.body);
+  });
   app.post(root + "/profile/suggest", async (r) => {
     const usable = (page: AuditSnapshot["pages"][number]) =>
       (page.state === undefined || page.state === "html") &&

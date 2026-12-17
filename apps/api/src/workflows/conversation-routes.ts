@@ -1,3 +1,4 @@
+import { config } from "../config.ts";
 import { randomUUID } from "node:crypto";
 import { PassThrough } from "node:stream";
 import { z } from "zod";
@@ -18,7 +19,7 @@ import type {
 import type { Store } from "../db.ts";
 import { ApiError } from "../errors.ts";
 import { hash, remember, saveExperience } from "./learning.ts";
-import type { Scope } from "../routes.ts";
+import { assertPublicWriteAllowed, type Scope } from "../routes.ts";
 import { answerConversation } from "./conversation.ts";
 import { investigationView } from "./investigation-view.ts";
 import { keyOf } from "./routes.ts";
@@ -252,6 +253,10 @@ export function conversationRoutes(
   scope: Scope,
   answer = answerConversation,
 ) {
+  const chatOptions = config.PUBLIC_WORKSPACE_ORG_ID
+    ? { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }
+    : {};
+
   app.get(path, async (r) => {
     const s = await scope(r);
     const { query } = listQuery.parse(r.query ?? {});
@@ -307,6 +312,7 @@ export function conversationRoutes(
 
   app.delete(path + "/:thread", async (r) => {
     const s = await scope(r);
+    assertPublicWriteAllowed(s.project.org_id);
     const { thread } = params.parse(r.params);
     await s.atomic(async (tx) => {
       await tx.db.query(
@@ -321,7 +327,7 @@ export function conversationRoutes(
     return { deleted: true };
   });
 
-  app.post(path + "/:thread/messages", async (r, reply) => {
+  app.post(path + "/:thread/messages", chatOptions, async (r, reply) => {
     const s = await scope(r);
     const { thread } = params.parse(r.params);
     const input = message.parse(r.body);
@@ -465,7 +471,7 @@ export function conversationRoutes(
     await streamTurn(r, reply, s, row, prior, row.body.question, false, answer);
   });
 
-  app.post(path + "/:thread/turns/:turnId/regenerate", async (r, reply) => {
+  app.post(path + "/:thread/turns/:turnId/regenerate", chatOptions, async (r, reply) => {
     const s = await scope(r);
     const { thread, turnId } = turnParams.parse(r.params);
     const input = regenerateBody.parse(r.body ?? {});
@@ -529,7 +535,7 @@ export function conversationRoutes(
   });
 
   const comparing = new Set<string>();
-  app.post(path + "/:thread/turns/:turnId/compare", async (r, reply) => {
+  app.post(path + "/:thread/turns/:turnId/compare", chatOptions, async (r, reply) => {
     const s = await scope(r);
     const { thread, turnId } = turnParams.parse(r.params);
     const rows = await history(s, thread);

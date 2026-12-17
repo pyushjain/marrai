@@ -2,7 +2,23 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { orgId } from "@marrai/contracts";
 import { z } from "zod";
 import type { Identity } from "./auth.ts";
+import { config } from "./config.ts";
+import { ApiError } from "./errors.ts";
 import { database, openProject, Store, syncProject } from "./db.ts";
+
+export function isPublicWorkspaceOrg(org: string): boolean {
+  return Boolean(config.PUBLIC_WORKSPACE_ORG_ID && config.PUBLIC_WORKSPACE_ORG_ID === org);
+}
+
+export function assertPublicWriteAllowed(org: string): void {
+  if (isPublicWorkspaceOrg(org) && !config.PUBLIC_WORKSPACE_ALLOW_EXPENSIVE_WRITES) {
+    throw new ApiError(
+      403,
+      "public_workspace_protected",
+      "This live showcase workspace uses pre-seeded Attio data. Settings edits and external crawls are locked, while Axiom chat, Hindsight memory, and comparisons are fully live.",
+    );
+  }
+}
 
 export type Scope = (req: FastifyRequest) => Promise<Store>;
 export function projectRoutes(app: FastifyInstance, auth: Identity) {
@@ -12,13 +28,14 @@ export function projectRoutes(app: FastifyInstance, auth: Identity) {
   };
   const scope: Scope = async (req) => {
     const { org } = z.object({ org: orgId }).parse(req.params);
-    await authorize(req, org);
+    if (!isPublicWorkspaceOrg(org)) await authorize(req, org);
     return new Store(await openProject(org));
   };
   app.post("/v1/projects", async (req) => {
     const { organizationId: org } = z
       .strictObject({ organizationId: orgId })
       .parse(req.body);
+    if (isPublicWorkspaceOrg(org)) return openProject(org);
     await authorize(req, org);
     return syncProject(org, await auth.metadata(org));
   });

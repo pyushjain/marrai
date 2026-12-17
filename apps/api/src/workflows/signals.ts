@@ -9,7 +9,7 @@ import { reports, visibilityReportLimit } from "./reports.ts";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { config } from "../config.ts";
-import type { Scope } from "../routes.ts";
+import { assertPublicWriteAllowed, type Scope } from "../routes.ts";
 import { handlers, submit } from "../jobs.ts";
 import { ApiError } from "../errors.ts";
 import { SearchConsoleCsvProvider } from "../providers/rankings.ts";
@@ -103,8 +103,9 @@ export function signalRoutes(app: FastifyInstance, scope: Scope) {
     );
   };
   app.post(root + "/keywords/import", async (r) => {
-    const s = await scope(r),
-      { csv } = z.strictObject({ csv: z.string().max(400000) }).parse(r.body);
+    const s = await scope(r);
+    assertPublicWriteAllowed(s.project.org_id);
+    const { csv } = z.strictObject({ csv: z.string().max(400000) }).parse(r.body);
     const b = new SearchConsoleCsvProvider().parse(csv);
     return s.add({
       kind: "keywords",
@@ -123,8 +124,9 @@ export function signalRoutes(app: FastifyInstance, scope: Scope) {
     return listPrompts(s.db, s.project);
   });
   app.post(root + "/prompts", async (r) => {
-    const s = await scope(r),
-      { prompt } = z.strictObject({ prompt: question }).parse(r.body);
+    const s = await scope(r);
+    assertPublicWriteAllowed(s.project.org_id);
+    const { prompt } = z.strictObject({ prompt: question }).parse(r.body);
     return s.atomic(async (tx) => {
       await tx.db.query(
         "select id from marrai.projects where id=$1 for update",
@@ -153,14 +155,16 @@ export function signalRoutes(app: FastifyInstance, scope: Scope) {
     });
   });
   app.patch(root + "/prompts/:id", async (r) => {
-    const s = await scope(r),
-      p = await s.get("prompt", rid(r));
+    const s = await scope(r);
+    assertPublicWriteAllowed(s.project.org_id);
+    const p = await s.get("prompt", rid(r));
     z.strictObject({ status: z.literal("archived") }).parse(r.body);
     return s.update(p.id, "archived", p.body);
   });
   app.post(root + "/visibility/run", async (r) => {
-    const s = await scope(r),
-      { promptId, platform, country } = z
+    const s = await scope(r);
+    assertPublicWriteAllowed(s.project.org_id);
+    const { promptId, platform, country } = z
         .strictObject({
           promptId: z.uuid(),
           platform: platformKey.default("chatgpt"),

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { audit } from "../providers/audit.ts";
 import { ApiError } from "../errors.ts";
 import { handlers, submit } from "../jobs.ts";
-import type { Scope } from "../routes.ts";
+import { assertPublicWriteAllowed, type Scope } from "../routes.ts";
 import { keyOf, rid } from "./routes.ts";
 export function scanRoutes(app: FastifyInstance, scope: Scope) {
   const root = "/v1/projects/:org/scans";
@@ -19,8 +19,9 @@ export function scanRoutes(app: FastifyInstance, scope: Scope) {
     return audit(d);
   };
   app.post("/v1/projects/:org/competitors/scan", async (r) => {
-    const s = await scope(r),
-      { domain } = z.strictObject({ domain: z.string() }).parse(r.body);
+    const s = await scope(r);
+    assertPublicWriteAllowed(s.project.org_id);
+    const { domain } = z.strictObject({ domain: z.string() }).parse(r.body);
     if (!s.project.competitors.includes(domain))
       throw new ApiError(
         400,
@@ -37,6 +38,7 @@ export function scanRoutes(app: FastifyInstance, scope: Scope) {
   });
   app.post(root, async (r) => {
     const s = await scope(r);
+    assertPublicWriteAllowed(s.project.org_id);
     z.strictObject({}).parse(r.body ?? {});
     return submit(s, "scan", `Audit ${s.project.domain}`, {}, keyOf(r));
   });
