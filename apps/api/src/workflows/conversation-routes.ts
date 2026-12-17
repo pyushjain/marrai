@@ -258,7 +258,7 @@ export function conversationRoutes(
            )
          )
          group by c.project_id,c.id,c.title,c.saved,c.updated_at
-         order by c.saved desc,c.updated_at desc limit 100`,
+         order by c.saved desc,c.updated_at desc`,
         [s.project.id, query ?? "", `%${query ?? ""}%`],
       )
     ).rows;

@@ -122,6 +122,9 @@
   padding: 18px 12px 0;
   gap: 12px;
 }
+.ax-library-inner > :not(.ax-thread-list) {
+  flex-shrink: 0;
+}
 .ax-library-heading,
 .ax-inspector > header {
   display: flex;
@@ -221,6 +224,7 @@
   flex: 1;
   min-height: 0;
   margin: 0 -4px;
+  padding: 3px;
 }
 .ax-thread-list li {
   list-style: none;
@@ -1457,27 +1461,29 @@ ol.ax-highlights {
 .ax-chat[data-preview="false"] .ax-result .ax-desk-scroll {
   overflow: visible;
 }
-.ax-conversations {
-  max-height: 26vh;
-  overflow: auto;
-}
-
 .ax-conversation-row {
-  display: flex;
-  align-items: flex-start;
-  min-width: 0;
+  position: relative;
 }
-.ax-conversation-row .ax-library-row {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
+.ax-conversation-row .ax-library-row strong {
+  display: block;
+}
+.ax-conversation-row:has(.ax-conversation-action) .ax-library-row small {
+  padding-inline-end: 72px;
+  min-height: 1.48em;
+}
+.ax-conversation-actions {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-end: 4px;
+  display: flex;
 }
 .ax-conversation-action {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  padding: 7px 5px;
+  width: 24px;
+  height: 24px;
   border: 0;
   border-radius: 6px;
   background: transparent;

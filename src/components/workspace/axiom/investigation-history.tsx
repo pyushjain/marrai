@@ -6,7 +6,6 @@ import {
   Check,
   FileSearch,
   GitCompareArrows,
-  MessagesSquare,
   Pencil,
   Plus,
   Search,
@@ -135,7 +134,7 @@ export function InvestigationHistory({
       >
         {chatMode ? (
           <>
-            <ul className="ax-conversations">
+            <ul>
               {visibleChats.map((chat) => (
                 <li key={chat.id}>
                   {editing === chat.id ? (
@@ -181,7 +180,6 @@ export function InvestigationHistory({
                         title={chat.title}
                         onClick={() => select(`chat:${chat.id}`)}
                       >
-                        <MessagesSquare size={14} />
                         <span>
                           <strong>{chat.title}</strong>
                           <small>
@@ -193,54 +191,56 @@ export function InvestigationHistory({
                               : ""}
                           </small>
                         </span>
-                        {chat.saved && (
+                        {chat.saved && !save && (
                           <Bookmark className="ax-bookmarked" size={11} />
                         )}
                       </button>
-                      {rename && (
-                        <button
-                          type="button"
-                          className="ax-conversation-action"
-                          aria-label={`Rename ${chat.title}`}
-                          title="Rename chat"
-                          onClick={() => {
-                            setDraft(chat.title);
-                            setEditing(chat.id);
-                          }}
-                        >
-                          <Pencil size={12} />
-                        </button>
-                      )}
-                      {save && (
-                        <button
-                          type="button"
-                          className="ax-conversation-action"
-                          aria-label={
-                            chat.saved
-                              ? `Unsave ${chat.title}`
-                              : `Save ${chat.title}`
-                          }
-                          aria-pressed={Boolean(chat.saved)}
-                          title={chat.saved ? "Unsave chat" : "Save chat"}
-                          onClick={() => void save(chat.id, !chat.saved)}
-                        >
-                          <Bookmark
-                            className={chat.saved ? "fill-current" : ""}
-                            size={12}
-                          />
-                        </button>
-                      )}
-                      {remove && (
-                        <button
-                          type="button"
-                          className="ax-conversation-action"
-                          aria-label={`Delete ${chat.title}`}
-                          title="Delete chat"
-                          onClick={() => void remove(chat.id)}
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      )}
+                      <div className="ax-conversation-actions">
+                        {rename && (
+                          <button
+                            type="button"
+                            className="ax-conversation-action"
+                            aria-label={`Rename ${chat.title}`}
+                            title="Rename chat"
+                            onClick={() => {
+                              setDraft(chat.title);
+                              setEditing(chat.id);
+                            }}
+                          >
+                            <Pencil size={12} />
+                          </button>
+                        )}
+                        {save && (
+                          <button
+                            type="button"
+                            className="ax-conversation-action"
+                            aria-label={
+                              chat.saved
+                                ? `Unsave ${chat.title}`
+                                : `Save ${chat.title}`
+                            }
+                            aria-pressed={Boolean(chat.saved)}
+                            title={chat.saved ? "Unsave chat" : "Save chat"}
+                            onClick={() => void save(chat.id, !chat.saved)}
+                          >
+                            <Bookmark
+                              className={chat.saved ? "fill-current" : ""}
+                              size={12}
+                            />
+                          </button>
+                        )}
+                        {remove && (
+                          <button
+                            type="button"
+                            className="ax-conversation-action"
+                            aria-label={`Delete ${chat.title}`}
+                            title="Delete chat"
+                            onClick={() => void remove(chat.id)}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </li>
