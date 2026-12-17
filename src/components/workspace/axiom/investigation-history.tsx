@@ -1,15 +1,6 @@
 import type { AxiomThread } from "@marrai/contracts";
 import { useEffect, useState } from "react";
-import {
-  Bookmark,
-  Check,
-  Pencil,
-  Plus,
-  Search,
-  Telescope,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Plus, Search, Telescope } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function InvestigationHistory({
@@ -20,9 +11,6 @@ export function InvestigationHistory({
   preparing,
   conversations,
   thread,
-  rename,
-  save,
-  remove,
   refresh,
 }: {
   select: (id: string) => void;
@@ -32,14 +20,9 @@ export function InvestigationHistory({
   preparing: boolean;
   conversations?: AxiomThread[];
   thread?: string;
-  rename?: (id: string, title: string) => Promise<void>;
-  save?: (id: string, saved: boolean) => Promise<void>;
-  remove?: (id: string) => Promise<void>;
   refresh?: (query?: string) => Promise<void>;
 }) {
   const [query, search] = useState("");
-  const [editing, setEditing] = useState("");
-  const [draft, setDraft] = useState("");
   const chatMode = conversations !== undefined;
 
   useEffect(() => {
@@ -54,7 +37,7 @@ export function InvestigationHistory({
   const visibleChats =
     term && !refresh
       ? (conversations ?? []).filter((chat) =>
-          `${chat.title} ${chat.id}`.toLowerCase().includes(term),
+          `${chat.title}`.toLowerCase().includes(term),
         )
       : (conversations ?? []);
 
@@ -105,106 +88,17 @@ export function InvestigationHistory({
               <ul>
                 {chats.map((chat) => (
                   <li key={chat.id}>
-                    {editing === chat.id ? (
-                      <form
-                        className="ax-conversation-edit"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const title = draft.trim();
-                          if (!title || !rename) return;
-                          void rename(chat.id, title).then(() =>
-                            setEditing(""),
-                          );
-                        }}
-                      >
-                        <input
-                          className="ax-input"
-                          aria-label="Chat title"
-                          value={draft}
-                          maxLength={160}
-                          autoFocus
-                          onChange={(e) => setDraft(e.target.value)}
-                        />
-                        <button
-                          type="submit"
-                          aria-label="Save chat title"
-                          title="Save title"
-                        >
-                          <Check size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Cancel rename"
-                          title="Cancel"
-                          onClick={() => setEditing("")}
-                        >
-                          <X size={14} />
-                        </button>
-                      </form>
-                    ) : (
-                      <div className="ax-conversation-row">
-                        <button
-                          className="ax-library-row"
-                          type="button"
-                          aria-current={chat.id === thread ? "page" : undefined}
-                          title={chat.title}
-                          onClick={() => select(`chat:${chat.id}`)}
-                        >
-                          <span>
-                            <strong>{chat.title}</strong>
-                          </span>
-                          {chat.saved && (
-                            <Bookmark className="ax-bookmarked" size={11} />
-                          )}
-                        </button>
-                        <div className="ax-conversation-actions">
-                          {rename && (
-                            <button
-                              type="button"
-                              className="ax-conversation-action"
-                              aria-label={`Rename ${chat.title}`}
-                              title="Rename chat"
-                              onClick={() => {
-                                setDraft(chat.title);
-                                setEditing(chat.id);
-                              }}
-                            >
-                              <Pencil size={12} />
-                            </button>
-                          )}
-                          {save && (
-                            <button
-                              type="button"
-                              className="ax-conversation-action"
-                              aria-label={
-                                chat.saved
-                                  ? `Unsave ${chat.title}`
-                                  : `Save ${chat.title}`
-                              }
-                              aria-pressed={Boolean(chat.saved)}
-                              title={chat.saved ? "Unsave chat" : "Save chat"}
-                              onClick={() => void save(chat.id, !chat.saved)}
-                            >
-                              <Bookmark
-                                className={chat.saved ? "fill-current" : ""}
-                                size={12}
-                              />
-                            </button>
-                          )}
-                          {remove && (
-                            <button
-                              type="button"
-                              className="ax-conversation-action"
-                              aria-label={`Delete ${chat.title}`}
-                              title="Delete chat"
-                              onClick={() => void remove(chat.id)}
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
+                    <button
+                      className="ax-library-row"
+                      type="button"
+                      aria-current={chat.id === thread ? "page" : undefined}
+                      title={chat.title}
+                      onClick={() => select(`chat:${chat.id}`)}
+                    >
+                      <span>
+                        <strong>{chat.title}</strong>
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>

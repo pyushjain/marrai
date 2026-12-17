@@ -1,6 +1,6 @@
 import type { TurnComparison, MemoryUnit } from "@marrai/contracts";
 import { AxiomMarkdown } from "./axiom-markdown";
-import { MemoryCards, memoryCounts } from "./memory-activity";
+import { MemoryCards } from "./memory-activity";
 
 export function TurnComparisonView({
   comparison: c,
@@ -42,37 +42,51 @@ export function TurnComparisonView({
   return (
     <section className="hs-comparison">
       <div className="hs-banner">
-        <strong>
-          {unavailable
-            ? "Recall unavailable"
-            : d?.recommendationChanged === true
-              ? "Recommendation changed"
-              : d?.recommendationChanged === false
-                ? "Similar recommendation"
+        <header className="hs-comparison-head">
+          <strong>
+            {unavailable
+              ? "Recall unavailable"
+              : d?.recommendationChanged
+                ? "Recommendation changed"
                 : "Memory impact"}
-        </strong>
-        <p>
-          0 memories →{" "}
-          {unavailable
-            ? "Unavailable"
-            : memories.length
-              ? "+" + memoryCounts(memories)
-              : "0 memories"}
-        </p>
-        {pitfalls?.map((v, i) => (
-          <p key={i}>
-            <b>Avoided</b> · {v}
-          </p>
-        ))}
-        {d?.respectedConstraints.map((v, i) => (
-          <p key={i}>
-            <b>Constraints</b> · {v}
-          </p>
-        ))}
+          </strong>
+          <span className="hs-memory-delta">
+            0 memories →{" "}
+            {unavailable
+              ? "Unavailable"
+              : memories.length
+                ? `+${memories.length} recalled`
+                : "0 recalled"}
+          </span>
+        </header>
+        {!!pitfalls?.length && (
+          <div className="hs-comparison-callout" data-tone="caution">
+            <strong>Avoided pitfalls</strong>
+            <ul>
+              {pitfalls.map((value, index) => (
+                <li key={index}>{value}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!!d?.respectedConstraints.length && (
+          <div className="hs-comparison-callout" data-tone="positive">
+            <strong>Respected constraints</strong>
+            <ul>
+              {d.respectedConstraints.map((value, index) => (
+                <li key={index}>{value}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
       <div className="hs-arms">
         {[off, on].map((a) => (
-          <div className="hs-card" key={String(a.memoryEnabled)}>
+          <div
+            className="hs-card"
+            data-memory={a.memoryEnabled}
+            key={String(a.memoryEnabled)}
+          >
             <h4>
               {a.memoryEnabled
                 ? "Memory ON · Hindsight Learning"

@@ -522,14 +522,14 @@ function CitationBreakdownBlock({
 function DataTableBlock({ block }: { block: BlockOf<"data_table"> }) {
   return (
     <div className="ax-gen-table">
-      <div className="ax-table-wrap ax-data-scroll">
+      <div className="ax-table-wrap ax-data-scroll" tabIndex={0} role="region" aria-label="Scrollable data table">
         <table className="ax-table">
           <thead>
             <tr>
               {block.columns.map((col) => (
                 <th
                   key={col.key}
-                  style={{ textAlign: col.align ?? "left" }}
+                  data-align={col.align ?? "left"}
                 >
                   {col.label}
                 </th>
@@ -548,11 +548,11 @@ function DataTableBlock({ block }: { block: BlockOf<"data_table"> }) {
                         ? number.format(val)
                         : val;
                   return cIdx === 0 ? (
-                    <th key={col.key} scope="row" style={{ textAlign: col.align ?? "left" }}>
+                    <th key={col.key} scope="row" data-align={col.align ?? "left"}>
                       {formatted}
                     </th>
                   ) : (
-                    <td key={col.key} style={{ textAlign: col.align ?? "left" }}>
+                    <td key={col.key} data-align={col.align ?? "left"}>
                       {formatted}
                     </td>
                   );

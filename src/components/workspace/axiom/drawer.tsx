@@ -32,7 +32,7 @@ export function Drawer({
       <Dialog.Portal>
         <Dialog.Overlay className="ax-overlay" />
         <Dialog.Content
-          className={`ax-surface ax-drawer ax-drawer-${side}${wide ? " ax-drawer-wide" : ""}`}
+          className={`dashboard ax-surface ax-drawer ax-drawer-${side}${wide ? " ax-drawer-wide" : ""}`}
           onCloseAutoFocus={(e) => {
             if (restore.current?.isConnected) {
               e.preventDefault();

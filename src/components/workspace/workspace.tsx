@@ -333,6 +333,8 @@ export function Dashboard({
   function go(next: Tab) {
     if (next !== currentTab()) {
       const url = new URL(window.location.href);
+      url.searchParams.delete("conversation");
+      url.searchParams.delete("investigation");
       if (next === "Overview") url.searchParams.delete("tab");
       else url.searchParams.set("tab", tabSlug(next));
       window.history.pushState(null, "", url);

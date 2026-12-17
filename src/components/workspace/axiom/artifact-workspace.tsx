@@ -27,6 +27,15 @@ const KIND_LABELS: Record<AxiomArtifact["kind"], string> = {
   memory_timeline: "Memory Timeline",
 };
 
+export function ArtifactKindBadge({ kind }: { kind: AxiomArtifact["kind"] }) {
+  return (
+    <span className="ax-artifact-badge">
+      <ArtifactKindIcon kind={kind} />
+      {KIND_LABELS[kind]}
+    </span>
+  );
+}
+
 function ArtifactKindIcon({ kind }: { kind: AxiomArtifact["kind"] }) {
   switch (kind) {
     case "comparison":
@@ -193,10 +202,7 @@ export function ArtifactWorkspace({
       <div className="ax-artifact-inner">
         <header className="ax-artifact-header">
           <div className="ax-artifact-title-row">
-            <span className="ax-artifact-badge">
-              <ArtifactKindIcon kind={active.kind} />
-              {KIND_LABELS[active.kind]}
-            </span>
+            <ArtifactKindBadge kind={active.kind} />
             <div className="ax-artifact-actions">
               <Button
                 type="button"

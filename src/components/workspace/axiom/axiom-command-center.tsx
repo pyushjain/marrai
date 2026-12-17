@@ -22,6 +22,8 @@ import {
   PanelLeftClose,
   RefreshCw,
   Sparkles,
+  SquarePen,
+  Wrench,
   Telescope,
 } from "lucide-react";
 import type {
@@ -46,11 +48,20 @@ import { AxiomMarkdown } from "./axiom-markdown";
 import { Drawer } from "./drawer";
 import { MemoryActivity } from "./memory-activity";
 import { GenerativeUiList } from "./generative-ui";
-import { ArtifactWorkspace } from "./artifact-workspace";
+import { ArtifactKindBadge, ArtifactWorkspace } from "./artifact-workspace";
 import { TurnComparisonView } from "./turn-comparison";
 import { useMedia } from "./hooks/use-media";
 import { pct, type Benchmark } from "./model";
 import "./axiom.css";
+
+function createChatId() {
+  if (globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
 
 const selectionEvent = "marrai:axiom-selection";
 function getSelection() {
@@ -72,7 +83,7 @@ function chooseSelection(id: string) {
   url.searchParams.delete("investigation");
   if (id.startsWith("chat:")) url.searchParams.set("conversation", id.slice(5));
   else url.searchParams.set("investigation", id);
-  window.history.replaceState(window.history.state, "", url);
+  window.history.replaceState({ ...window.history.state, axiomSelectedChat: id }, "", url);
   window.dispatchEvent(new Event(selectionEvent));
 }
 
@@ -99,6 +110,56 @@ export function AxiomCommandCenter({
 }) {
   const selection = useSyncExternalStore(subscribe, getSelection, () => null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const entry = useRef({ prompt: initialTask, handled: false });
+  const canChat = Boolean(stream);
+
+  useEffect(() => {
+    if (!canChat) return;
+
+    function startFresh(prompt = "") {
+      const id = createChatId();
+      if (prompt) setDrafts((current) => ({ ...current, [id]: prompt }));
+      chooseSelection(`chat:${id}`);
+    }
+
+    const selected = getSelection();
+    if (!entry.current.handled) {
+      entry.current.handled = true;
+      // Explicit chat links still work. A chat selected in this history entry
+      // belongs to the previous visit to Axiom.
+      if (
+        !selected?.startsWith("chat:") ||
+        window.history.state?.axiomSelectedChat === selected
+      ) {
+        startFresh(selected ? "" : entry.current.prompt);
+      } else {
+        chooseSelection(selected);
+      }
+    }
+
+    let wasHidden = document.hidden;
+    function handleVisibility() {
+      if (document.hidden) {
+        wasHidden = true;
+      } else if (wasHidden) {
+        wasHidden = false;
+        startFresh();
+      }
+    }
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) {
+        wasHidden = false;
+        startFresh();
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pageshow", handlePageShow);
+    };
+  }, [canChat]);
+
   const chat = selection?.startsWith("chat:") ? selection.slice(5) : undefined;
   const thread = chat ?? "main";
   return (
@@ -370,7 +431,7 @@ function ConversationDesk({
     setError("");
     setActiveArtifactId(null);
     setArtifactContext(undefined);
-    select(`chat:${crypto.randomUUID()}`);
+    select(`chat:${createChatId()}`);
     requestAnimationFrame(() => document.getElementById("axiom-task")?.focus());
   }
 
@@ -608,57 +669,6 @@ function ConversationDesk({
     }
   }
 
-  async function renameChat(id: string, title: string) {
-    if (!request) return;
-    try {
-      const updated = await request<AxiomThread>(
-        `/conversations/${id}`,
-        "PATCH",
-        { title },
-      );
-      setThreads((rows) =>
-        rows.map((row) => (row.id === id ? { ...row, ...updated } : row)),
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not rename this chat.");
-    }
-  }
-
-  async function saveChat(id: string, saved: boolean) {
-    if (!request) return;
-    try {
-      const updated = await request<AxiomThread>(
-        `/conversations/${id}`,
-        "PATCH",
-        { saved },
-      );
-      setThreads((rows) =>
-        rows
-          .map((row) => (row.id === id ? { ...row, ...updated } : row))
-          .sort(
-            (a, b) =>
-              Number(Boolean(b.saved)) - Number(Boolean(a.saved)) ||
-              String(b.updatedAt ?? "").localeCompare(
-                String(a.updatedAt ?? ""),
-              ),
-          ),
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save this chat.");
-    }
-  }
-
-  async function deleteChat(id: string) {
-    if (!request) return;
-    try {
-      await request(`/conversations/${id}`, "DELETE");
-      setThreads((rows) => rows.filter((row) => row.id !== id));
-      if (id === thread) newRun();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not delete this chat.");
-    }
-  }
-
   const updateRow = useCallback((row: Entry) => {
     setTurns((rows) =>
       rows.map((turn) => ({
@@ -725,14 +735,12 @@ function ConversationDesk({
       conversations={stream ? threads : undefined}
       thread={thread}
       {...{ select, workspace, domain, preparing }}
-      rename={stream ? renameChat : undefined}
-      save={stream ? saveChat : undefined}
-      remove={stream ? deleteChat : undefined}
       refresh={stream ? reloadChats : undefined}
     />
   );
 
   function selectArtifact(id: string | null) {
+    if (id && splitDesktop && window.matchMedia("(width < 1380px)").matches) collapse(true);
     setActiveArtifactId(id);
     setArtifactContext(chatArtifacts.find((a) => a.id === id));
   }
@@ -800,6 +808,11 @@ function ConversationDesk({
                 <History size={16} />
               </Button>
             )}
+            {stream && (!libraryDock || collapsed) && (
+              <Button type="button" size="icon-xs" variant="ghost" aria-label="New chat" title="New chat" disabled={preparing} onClick={newRun}>
+                <SquarePen size={16} />
+              </Button>
+            )}
             <span className="ax-topbar-brand" aria-hidden="true">
               <Telescope size={14} />
             </span>
@@ -814,6 +827,7 @@ function ConversationDesk({
                 type="button"
                 size="sm"
                 variant={openArtifact ? "secondary" : "outline"}
+                aria-label={`Artifacts (${chatArtifacts.length})`}
                 onClick={() =>
                   selectArtifact(
                     openArtifact
@@ -823,7 +837,8 @@ function ConversationDesk({
                 }
               >
                 <FileBarChart2 size={13} />
-                Artifacts ({chatArtifacts.length})
+                <span className="ax-topbar-label">Artifacts</span>
+                <span className="ax-topbar-count">{chatArtifacts.length}</span>
               </Button>
             )}
             {memory && request && (
@@ -832,24 +847,21 @@ function ConversationDesk({
                   size="sm"
                   variant="outline"
                   onClick={() => open("bank")}
+                  aria-label={`Hindsight · ${live?.connected ? "Active" : live || offline ? "Unavailable" : "Checking"}${total !== undefined ? ` · ${total} memories` : ""}`}
                 >
                   <span className="hs-status" data-online={live?.connected}>
-                    Hindsight ·{" "}
-                    {live?.connected
-                      ? "Active"
-                      : live || offline
-                        ? "Unavailable"
-                        : "Checking"}
-                    {total !== undefined ? " · " + total : ""}
+                    <span className="ax-topbar-label">Hindsight · {live?.connected ? "Active" : live || offline ? "Unavailable" : "Checking"}</span>
+                    {total !== undefined && <span className="ax-topbar-count">{total}</span>}
                   </span>
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => open("compare")}
+                  aria-label="Compare OFF / ON"
                 >
                   <GitCompareArrows size={14} />
-                  Compare OFF / ON
+                  <span className="ax-topbar-label">Compare OFF / ON</span>
                 </Button>
               </>
             )}
@@ -871,7 +883,7 @@ function ConversationDesk({
               <div className="ax-empty-hero">
                 <div className="ax-empty-badge">
                   <Sparkles size={14} />
-                  <span>Axiom · AI Search &amp; Marketing Intelligence</span>
+                  <span>Axiom · Agent Command Center</span>
                 </div>
                 <h1>What should we improve for {workspace || domain}?</h1>
                 <p className="ax-empty-lead">
@@ -967,10 +979,9 @@ function ConversationDesk({
                           className="ax-progress-pill"
                           data-kind={progress.kind ?? "thinking"}
                         >
-                          <LoaderCircle
-                            size={13}
-                            className="motion-safe:animate-spin"
-                          />
+                          <span className="ax-progress-dot" aria-hidden="true" />
+                          {progress.kind === "memory" ? <BrainCircuit size={13} /> :
+                            progress.kind === "tool" ? <Wrench size={13} /> : <Sparkles size={13} />}
                           <span>{progress.label}</span>
                         </div>
                       )}
@@ -1029,16 +1040,16 @@ function ConversationDesk({
                                 <FileBarChart2 size={15} />
                               </span>
                               <span className="ax-artifact-launch-copy">
+                                <ArtifactKindBadge kind={art.kind} />
                                 <strong>{art.title}</strong>
                                 <small>
                                   {art.blocks.length} interactive{" "}
                                   {art.blocks.length === 1
                                     ? "module"
-                                    : "modules"}{" "}
-                                  · Open in side workspace
+                                    : "modules"}
                                 </small>
                               </span>
-                              <ArrowUpRight size={14} className="ax-muted" />
+                              <span className="ax-artifact-launch-cta">Open workspace →</span>
                             </button>
                           ))}
                         </div>

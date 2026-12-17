@@ -141,10 +141,13 @@ export function CommandComposer({
                 ) : (
                   <CircleOff size={13} />
                 )}
-                <span>
+                <span className="ax-memory-label">
                   {memoryEnabled
                     ? "Hindsight Memory ON"
                     : "Memory OFF (Stateless)"}
+                </span>
+                <span className="ax-memory-label-short" aria-hidden="true">
+                  Memory {memoryEnabled ? "ON" : "OFF"}
                 </span>
                 <span className="ax-toggle-track" aria-hidden="true">
                   <span className="ax-toggle-thumb" />
@@ -231,11 +234,13 @@ export function Objectives({
     [
       ChartNoAxesCombined,
       "Set priorities",
+      "Priorities · Memory",
       "What should we prioritize next within our current team and budget constraints?",
     ],
     [
       Crosshair,
       "Find citation gaps",
+      "Competitors",
       domain === "attio.com"
         ? "Compare our AI visibility vs HubSpot and Zoho, and show where we're losing first-party citations"
         : "Compare our AI visibility against tracked competitors and show where we're losing first-party citations",
@@ -243,11 +248,13 @@ export function Objectives({
     [
       Globe,
       "Review past tactics",
+      "Past Lessons",
       "Which past SEO tactics failed or were rejected, and what worked instead?",
     ],
     [
       Link2,
       "Plan the next 30 days",
+      "30-Day Plan",
       "Build a 30-day citation action plan that respects our past decisions",
     ],
   ] as const;
@@ -257,7 +264,7 @@ export function Objectives({
         Suggested starting points
       </h3>
       <div className="ax-starter-grid">
-        {defaults.map(([Icon, title, prompt]) => {
+        {defaults.map(([Icon, title, category, prompt]) => {
           return (
             <button
               type="button"
@@ -269,6 +276,7 @@ export function Objectives({
                 <Icon size={15} />
               </span>
               <span className="ax-starter-copy">
+                <span className="ax-starter-category">{category}</span>
                 <strong>{title}</strong>
                 <small>{prompt}</small>
               </span>

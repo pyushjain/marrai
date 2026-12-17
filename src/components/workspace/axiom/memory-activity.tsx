@@ -5,7 +5,7 @@ import type {
   MemoryUnit,
   SyncEvent,
 } from "@marrai/contracts";
-import { BrainCircuit, Check } from "lucide-react";
+import { BrainCircuit, Check, ChevronDown } from "lucide-react";
 import { dateLabel, humanize } from "./model";
 
 const networks = {
@@ -20,7 +20,7 @@ export function memoryCounts(units: MemoryUnit[]) {
   });
   const other = units.filter((m) => !m.factType).length;
   if (other) parts.push(other + " unclassified");
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function MemoryCards({
@@ -51,10 +51,14 @@ export function MemoryCards({
             </header>
             {"title" in m && m.title !== text && <strong>{m.title}</strong>}
             <p>{text}</p>
-            {"influence" in m && m.influence && <small>{m.influence}</small>}
+            {"influence" in m && m.influence && (
+              <small>
+                <strong>Influence</strong> · {m.influence}
+              </small>
+            )}
             {m.sourceId && (
               <button className="hs-link" onClick={() => inspect(m.sourceId!)}>
-                View source ↗
+                Inspect source ↗
               </button>
             )}
           </article>
@@ -80,51 +84,63 @@ export function MemoryActivity({
   retention?: AxiomTurn["memoryRetention"];
   events?: SyncEvent[];
 }) {
-  const job = events?.find((e) => e.source_id === retention?.sourceId);
+  const job = retention?.sourceId
+    ? events?.find((event) => event.source_id === retention.sourceId)
+    : undefined;
   const retained =
     retention?.status === "retained" ||
-    (job?.status === "completed" && job.result?.confirmedAt);
+    (job?.status === "completed" && Boolean(job.result?.confirmedAt));
+  const unavailable = steps.some((step) => step.phase === "unavailable");
   const status = memories.length
-    ? "recalled " + memoryCounts(memories)
-    : steps.some((s) => s.phase === "unavailable")
-      ? "unavailable"
-      : steps.some((s) => s.phase === "completed" && s.count === 0)
-        ? "checked · 0 matching memories"
+    ? "Recalled " + memoryCounts(memories)
+    : unavailable
+      ? "Recall unavailable"
+      : steps.some((step) => step.phase === "completed" && step.count === 0)
+        ? "0 matching memories"
         : running
-          ? "checking…"
-          : "· no recall recorded";
+          ? "Checking memory…"
+          : "No recall recorded";
   if (!memoryEnabled && !retention?.sourceId) return null;
+
+  const receipt = retained ? (
+    <span className="hs-receipt">
+      Retained to Hindsight <Check size={12} />
+    </span>
+  ) : retention?.status === "queued" ? (
+    <small>
+      {job?.status === "failed"
+        ? "Retention failed"
+        : job?.status === "running"
+          ? "Retaining…"
+          : "Retention queued"}
+    </small>
+  ) : null;
   return (
     <div className="hs-ribbon">
-      {memoryEnabled && (
+      {memoryEnabled ? (
         <details>
           <summary>
-            <BrainCircuit size={14} /> Hindsight {status}
+            <BrainCircuit size={15} />
+            <span className="hs-trace-copy">
+              <strong>Hindsight Recall Trace</strong>
+              <span className="hs-status" data-online={memories.length > 0}>
+                {status}
+              </span>
+            </span>
+            {receipt}
+            <ChevronDown className="hs-trace-chevron" size={14} />
           </summary>
-          {memories.length > 0 ? (
-            <MemoryCards units={memories} inspect={onInspectSource} />
-          ) : (
-            <p>
-              {steps.at(-1)?.detail ??
-                steps.at(-1)?.label ??
-                "No recall activity for this turn."}
-            </p>
-          )}
+          <div className="hs-trace-body">
+            {memories.length > 0 ? (
+              <MemoryCards units={memories} inspect={onInspectSource} />
+            ) : (
+              <p>{status}</p>
+            )}
+          </div>
         </details>
+      ) : (
+        receipt
       )}
-      {retained ? (
-        <span>
-          <Check size={12} /> Retained to Hindsight
-        </span>
-      ) : retention?.status === "queued" ? (
-        <small>
-          {job?.status === "failed"
-            ? "Retention failed"
-            : job?.status === "running"
-              ? "Retaining…"
-              : "Retention queued"}
-        </small>
-      ) : null}
     </div>
   );
 }
