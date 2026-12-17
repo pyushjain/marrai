@@ -21,13 +21,12 @@ test("visibility analytics filters, exports, and opens captured evidence", async
     if (request.url().includes("/v1/projects")) calls.push(request.url());
   });
   await page.goto("/demo");
-  const sync = page.getByRole("switch", { name: "Live sync" });
-  await expect(sync).not.toBeChecked();
-  await expect(sync).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "Live sync" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Data origin" })).toHaveCount(0);
   await expect(
-    page.getByText("450 completed answers", { exact: false }),
+    page.getByText(/of 450 answers mention your brand/),
   ).toBeVisible();
+  await expect(page.getByText(/\d completed answers/)).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1050 });
   const legend = page.getByRole("button", {
     name: "RelayNest You",
@@ -40,13 +39,13 @@ test("visibility analytics filters, exports, and opens captured evidence", async
   await platform.click();
   await page.getByRole("option", { name: "ChatGPT", exact: true }).click();
   await expect(
-    page.getByText("150 completed answers", { exact: false }),
+    page.getByText(/of 150 answers mention your brand/),
   ).toBeVisible();
   await platform.click();
   await page.getByRole("option", { name: "All platforms" }).click();
   await expect(platform).toHaveText("All platforms");
   await expect(
-    page.getByText("450 completed answers", { exact: false }),
+    page.getByText(/of 450 answers mention your brand/),
   ).toBeVisible();
   await platform.click();
   await page.getByRole("option", { name: "ChatGPT", exact: true }).click();
@@ -66,7 +65,7 @@ test("visibility analytics filters, exports, and opens captured evidence", async
   await page.keyboard.press("Enter");
   await expect(range).toHaveText("Last 7 days");
   await expect(
-    page.getByText("35 completed answers", { exact: false }),
+    page.getByText(/of 35 answers mention your brand/),
   ).toBeVisible();
   const downloadEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export", exact: true }).click();

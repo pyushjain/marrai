@@ -1,6 +1,6 @@
 # Visibility data model
 
-Overview, AI Visibility, Competitors and Axiom use every workspace answer in the selected period. The window ends on the latest recorded UTC day. **Live sync** controls automatic workspace refresh; turning it off keeps the same data and filters. Recommendation rate uses explicit judgments, first-party citation rate uses answers with citation data, and all observed citations count distinct cited URLs per answer across domains.
+Overview, AI Visibility, Competitors and Axiom use every workspace answer in the selected period. The window ends on the latest recorded UTC day. The signed-in workspace refreshes automatically. Recommendation rate uses explicit judgments, first-party citation rate uses answers with citation data, and all observed citations count distinct cited URLs per answer across domains.
 
 ## Entities
 

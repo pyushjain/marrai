@@ -64,10 +64,7 @@ try {
   const snapshot = await workspaceResponse;
   const { query, summary } = snapshot.data.analytics;
   assert.equal(query.origin, "all");
-  const sync = page.getByRole("switch", { name: "Live sync" });
-  await expect(sync).toBeChecked();
-  await sync.click();
-  await expect(sync).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Live sync" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Data origin" })).toHaveCount(0);
   await expect(
     page.getByText(`${summary.mentionedAnswers} of ${summary.completed} answers mention your brand`),
@@ -87,14 +84,6 @@ try {
     path: "test-results/attio-overview.png",
     fullPage: true,
   });
-  await page.reload();
-  await expect(sync).toBeVisible({ timeout: 45000 });
-  await expect(sync).not.toBeChecked();
-  await Promise.all([
-    page.waitForResponse((r) => r.url() === snapshot.endpoint && r.ok()),
-    sync.click(),
-  ]);
-  await expect(sync).toBeChecked();
   await nav.getByRole("button", { name: "Competitors", exact: true }).click();
   const ranking = page
     .locator("section.analytics-card")

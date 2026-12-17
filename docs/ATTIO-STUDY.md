@@ -6,7 +6,7 @@ This is an independent, authenticated study of Attio’s AI visibility. The sour
 
 With the frontend and API running, open `/sign-in`. Use the private email and password in `apps/api/.env.crm-judge` on the machine where provisioning ran. On a new device the Clerk **development** test-email verification code is `424242`. Logging in opens the regular **Attio** workspace. Use a separate browser profile if already signed into another workspace.
 
-1. **Overview** shows all workspace answers in the selected period. The citation briefing shows coverage and the recommendation gap. **Live sync** refreshes the workspace automatically; pause it to keep a view steady while presenting.
+1. **Overview** shows all workspace answers in the selected period. The citation briefing shows coverage and the recommendation gap. The signed-in workspace refreshes automatically.
 2. **Competitors** compares Attio with HubSpot, Zoho CRM and Freshsales in Marrai’s normal four-brand cohort. Average position uses explicit numbered-list evidence, not roster order or ladder rung.
 3. In **AI Visibility**, filter the platform to Gemini and the prompt to “Which CRM platforms are actually worth it?” Open **Responses** and inspect a matching answer.
 4. In **Axiom → Compare memory off / on**, ask which action to prioritize. Both runs use the same current workspace evidence; the memory-enabled run can also recall dated project history.
@@ -33,4 +33,4 @@ The monthly workspace panel covers November 17–December 16, 2026. Dashboard an
 
 Set `HINDSIGHT_API_URL` and `HINDSIGHT_API_KEY` from the [Hindsight Cloud Connect page](https://docs.hindsight.ai/cloud/api-integration/) or use your self-hosted memory service. After changing `apps/api/.env`, restart the API and run `pnpm providers:check` to verify bank access. In **Axiom**, ask what the December 4 and 6 Attio samples found and inspect the retrieved memory sources. Axiom comparisons also require the configured reasoning deployment.
 
-With the configured app running, `pnpm study:attio:browser` signs in using the private judge account, checks workspace totals, Live sync and the Gemini answer drawer, and opens Axiom. It saves screenshots to `test-results/attio-*.png`. Use `CRM_WEB_ORIGIN` to check another frontend connected to the same development environment.
+With the configured app running, `pnpm study:attio:browser` signs in using the private judge account, checks workspace totals and the Gemini answer drawer, and opens Axiom. It saves screenshots to `test-results/attio-*.png`. Use `CRM_WEB_ORIGIN` to check another frontend connected to the same development environment.
