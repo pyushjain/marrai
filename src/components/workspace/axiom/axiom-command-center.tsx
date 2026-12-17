@@ -40,7 +40,6 @@ import { Button } from "@/components/ui/button";
 import type { RequestApi, StreamApi } from "../client";
 import { CommandComposer, Objectives } from "./command-composer";
 import { MemoryStudio } from "./memory-bank-panel";
-import { SaveMemory } from "./save-memory";
 import { InvestigationHistory } from "./investigation-history";
 import { SourceRecordDrawer } from "./source-record-drawer";
 import { AxiomMarkdown } from "./axiom-markdown";
@@ -83,7 +82,7 @@ function chooseSelection(id: string) {
   url.searchParams.delete("investigation");
   if (id.startsWith("chat:")) url.searchParams.set("conversation", id.slice(5));
   else url.searchParams.set("investigation", id);
-  window.history.replaceState({ ...window.history.state, axiomSelectedChat: id }, "", url);
+  window.history.replaceState(window.history.state, "", url);
   window.dispatchEvent(new Event(selectionEvent));
 }
 
@@ -110,56 +109,6 @@ export function AxiomCommandCenter({
 }) {
   const selection = useSyncExternalStore(subscribe, getSelection, () => null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const entry = useRef({ prompt: initialTask, handled: false });
-  const canChat = Boolean(stream);
-
-  useEffect(() => {
-    if (!canChat) return;
-
-    function startFresh(prompt = "") {
-      const id = createChatId();
-      if (prompt) setDrafts((current) => ({ ...current, [id]: prompt }));
-      chooseSelection(`chat:${id}`);
-    }
-
-    const selected = getSelection();
-    if (!entry.current.handled) {
-      entry.current.handled = true;
-      // Explicit chat links still work. A chat selected in this history entry
-      // belongs to the previous visit to Axiom.
-      if (
-        !selected?.startsWith("chat:") ||
-        window.history.state?.axiomSelectedChat === selected
-      ) {
-        startFresh(selected ? "" : entry.current.prompt);
-      } else {
-        chooseSelection(selected);
-      }
-    }
-
-    let wasHidden = document.hidden;
-    function handleVisibility() {
-      if (document.hidden) {
-        wasHidden = true;
-      } else if (wasHidden) {
-        wasHidden = false;
-        startFresh();
-      }
-    }
-    function handlePageShow(event: PageTransitionEvent) {
-      if (event.persisted) {
-        wasHidden = false;
-        startFresh();
-      }
-    }
-    document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("pageshow", handlePageShow);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("pageshow", handlePageShow);
-    };
-  }, [canChat]);
-
   const chat = selection?.startsWith("chat:") ? selection.slice(5) : undefined;
   const thread = chat ?? "main";
   return (
@@ -283,7 +232,10 @@ function ConversationDesk({
   const [busyTurnId, setBusyTurnId] = useState("");
   const [comparisonText, setComparisonText] = useState("");
   const [comparingTurnId, setComparingTurnId] = useState("");
-  const [copiedTurnId, setCopiedTurnId] = useState("");
+  const [copiedMessage, setCopiedMessage] = useState<{
+    turnId: string;
+    kind: "question" | "answer";
+  }>();
   const [inspected, setInspected] = useState<string>();
   const [activeArtifactId, setActiveArtifactId] = useState<string | null>(null);
   const [artifactContext, setArtifactContext] = useState<
@@ -659,13 +611,18 @@ function ConversationDesk({
     }
   }
 
-  async function copyAnswer(turn: AxiomTurn) {
+  async function copyMessage(turn: AxiomTurn, kind: "question" | "answer") {
     try {
-      await navigator.clipboard.writeText(turn.answer);
-      setCopiedTurnId(turn.id);
-      setTimeout(() => setCopiedTurnId(""), 1800);
+      await navigator.clipboard.writeText(turn[kind]);
+      const copied = { turnId: turn.id, kind };
+      setCopiedMessage(copied);
+      setTimeout(() => {
+        setCopiedMessage((current) =>
+          current === copied ? undefined : current,
+        );
+      }, 1800);
     } catch {
-      setError("Could not copy response to clipboard.");
+      setError("Could not copy to clipboard.");
     }
   }
 
@@ -937,10 +894,27 @@ function ConversationDesk({
               const memories = turn.memories ?? [];
               const hasUiBlocks = Boolean(turn.uiBlocks?.length);
               const oppositeLabel = "Compare OFF vs. ON";
+              const questionCopied =
+                copiedMessage?.turnId === turn.id &&
+                copiedMessage.kind === "question";
+              const answerCopied =
+                copiedMessage?.turnId === turn.id &&
+                copiedMessage.kind === "answer";
               return (
                 <article key={turn.id} className="ax-turn">
                   <div className="ax-user-row">
                     <div className="ax-user-bubble">{turn.question}</div>
+                    <button
+                      type="button"
+                      className="ax-turn-action"
+                      aria-label={
+                        questionCopied ? "User message copied" : "Copy user message"
+                      }
+                      onClick={() => void copyMessage(turn, "question")}
+                    >
+                      {questionCopied ? <Check size={13} /> : <Copy size={13} />}
+                      <span>{questionCopied ? "Copied" : "Copy"}</span>
+                    </button>
                   </div>
 
                   <div className="ax-assistant-row">
@@ -1077,15 +1051,15 @@ function ConversationDesk({
                             type="button"
                             className="ax-turn-action"
                             title="Copy response"
-                            onClick={() => void copyAnswer(turn)}
+                            onClick={() => void copyMessage(turn, "answer")}
                           >
-                            {copiedTurnId === turn.id ? (
+                            {answerCopied ? (
                               <Check size={13} />
                             ) : (
                               <Copy size={13} />
                             )}
                             <span>
-                              {copiedTurnId === turn.id ? "Copied" : "Copy"}
+                              {answerCopied ? "Copied" : "Copy"}
                             </span>
                           </button>
 
@@ -1130,22 +1104,6 @@ function ConversationDesk({
                                 </span>
                               </button>
                             </>
-                          )}
-
-                          {request && (
-                            <SaveMemory
-                              turn={turn}
-                              request={request}
-                              path={path}
-                              update={(updated) => {
-                                setTurns((rows) =>
-                                  rows.map((r) =>
-                                    r.id === updated.id ? updated : r,
-                                  ),
-                                );
-                                refresh((n) => n + 1);
-                              }}
-                            />
                           )}
                         </div>
                       )}
