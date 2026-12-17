@@ -109,8 +109,9 @@ export function AxiomCommandCenter({
 }) {
   const selection = useSyncExternalStore(subscribe, getSelection, () => null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [draftThread] = useState(() => (stream ? createChatId() : "preview"));
   const chat = selection?.startsWith("chat:") ? selection.slice(5) : undefined;
-  const thread = chat ?? "main";
+  const thread = chat ?? draftThread;
   return (
     <ConversationDesk
       key={thread}
@@ -127,6 +128,7 @@ export function AxiomCommandCenter({
       }}
       drafts={drafts}
       setDrafts={setDrafts}
+      fresh={!chat}
       initialTask={selection ? "" : initialTask}
     />
   );
@@ -143,10 +145,12 @@ function ConversationDesk({
   stream,
   fetchRecord,
   thread,
+  fresh,
   drafts,
   setDrafts,
 }: Parameters<typeof AxiomCommandCenter>[0] & {
   thread: string;
+  fresh: boolean;
   drafts: Record<string, string>;
   setDrafts: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }) {
@@ -241,14 +245,14 @@ function ConversationDesk({
   const [artifactContext, setArtifactContext] = useState<
     AxiomArtifact | undefined
   >();
-  const [loaded, setLoaded] = useState(!stream);
+  const [loaded, setLoaded] = useState(fresh || !stream);
 
   const scroll = useRef<HTMLDivElement>(null);
   const followStream = useRef(true);
   const path = `/conversations/${thread}`;
 
   useEffect(() => {
-    if (!request || !stream || preparing) return;
+    if (!request || !stream || fresh || preparing) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
@@ -280,7 +284,7 @@ function ConversationDesk({
       live = false;
       clearTimeout(timer);
     };
-  }, [path, preparing, request, stream]);
+  }, [path, fresh, preparing, request, stream]);
 
   const reloadChats = useCallback(
     async (query = "") => {
@@ -396,6 +400,10 @@ function ConversationDesk({
       return;
     lock.current = true;
     setPreparing(true);
+    if (fresh) {
+      setTask(questionText);
+      chooseSelection(`chat:${thread}`);
+    }
     setError("");
     setProgress({
       label: memoryEnabled
