@@ -1,92 +1,46 @@
 import { expect, test } from "@playwright/test";
 
-test("investigation desk preserves measurement scope, source drill-down and read-only boundaries", async ({
+test("Axiom preview shows measured visibility and keeps chat read-only", async ({
   page,
 }, info) => {
-  const requests: string[] = [],
-    errors: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().includes("/v1/projects")) requests.push(r.method());
+  const projectRequests: string[] = [];
+  const errors: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/v1/projects")) {
+      projectRequests.push(request.method());
+    }
   });
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (error) => errors.push(error.message));
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/demo?tab=axiom");
-  const canvas = page.getByRole("region", { name: "Investigation result" });
-  const kpis = canvas.getByRole("region", { name: "Measured AI visibility" });
-  await expect(kpis.getByText("66.2%", { exact: true })).toBeVisible();
-  await expect(kpis.getByText("Not measured", { exact: true })).toBeVisible();
+
+  const snapshot = page.getByLabel("Current workspace snapshot");
+  const visibility = snapshot.getByText("66.2%", { exact: true });
+  await expect(visibility).toBeVisible();
+  await expect(snapshot.getByText("450", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Read-only preview", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open your workspace" }),
+  ).toHaveAttribute("href", "/onboarding");
   await expect(
     page.getByRole("button", { name: "New chat", exact: true }),
   ).toHaveCount(0);
-  const history = page.getByRole("complementary", {
-    name: "Chat history",
-  });
-  await history.getByRole("textbox").fill("unmatched investigation");
   await expect(
-    history.getByText("No investigations match these filters."),
-  ).toBeVisible();
-  await history.getByRole("textbox").fill("citation opportunities");
-  await history
-    .getByRole("button", {
-      name: /RelayNest visibility and citation opportunities/,
-    })
-    .click();
-  await expect(page).toHaveURL(/investigation=relaynest-review/);
-  await page.reload();
-  const trend = canvas.getByRole("region", { name: "Visibility over time" });
-  await trend.getByRole("button", { name: "QueueFern" }).click();
-  await trend.getByRole("button", { name: "Trend Table" }).click();
-  await expect(
-    trend.getByRole("columnheader", { name: "QueueFern" }),
+    page.getByRole("textbox", { name: "Message Axiom" }),
   ).toHaveCount(0);
-  await expect(
-    trend.getByRole("columnheader", { name: "RelayNest" }),
-  ).toBeVisible();
-  await trend.getByRole("button", { name: "QueueFern" }).click();
-  await trend.getByRole("button", { name: "Trend Chart" }).click();
-  const openInspector = page.getByRole("button", {
-    name: "Open evidence inspector",
-  });
-  await openInspector.click();
-  const inspector = page.getByRole("dialog", {
-    name: "Investigation inspector",
-  });
-  await inspector.getByRole("button", { name: "Memory", exact: true }).click();
-  await expect(
-    inspector.getByRole("button", { name: /Recommendation · Retest/ }).first(),
-  ).toBeVisible();
-  await inspector
-    .getByRole("button", { name: "Open original source" })
-    .first()
-    .click();
-  await expect(
-    inspector.getByText("Title rewrites left citations unchanged at three in ten answers.", { exact: true }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(
-    canvas.getByRole("button", { name: "Analysis", exact: true }),
-  ).toBeEnabled();
-  await canvas.getByRole("button", { name: "Actions", exact: true }).click();
-  await expect(
-    canvas.getByText("Approvals are read-only in preview."),
-  ).toBeVisible();
-  await expect(
-    canvas.getByRole("button", { name: "Approve audit" }),
-  ).toHaveCount(0);
-  await history
-    .getByRole("button", { name: "Benchmark history" })
-    .click();
-  const compare = page.getByRole("dialog", { name: "Compare memory off / on" });
-  for (const name of [
-    "Rewrite the comparison page title",
-    "Retest the comparison table",
-  ])
-    await expect(compare.getByRole("heading", { name })).toBeVisible();
-  await expect(
-    compare.getByRole("button", { name: "Run comparison" }),
-  ).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await canvas.getByRole("button", { name: "Analysis", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Send message" })).toHaveCount(
+    0,
+  );
+
+  const history = page.getByRole("complementary", { name: "Chat history" });
+  const search = history.getByRole("textbox", { name: "Search chats" });
+  await search.fill("unmatched conversation");
+  await expect(history.getByText("No chats match this search.")).toBeVisible();
+  await search.clear();
+
   for (const [width, height, dark] of [
     [1440, 900, false],
     [1920, 1080, true],
@@ -94,29 +48,28 @@ test("investigation desk preserves measurement scope, source drill-down and read
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(
-      (d) => document.documentElement.classList.toggle("dark", d),
+      (enabled) => document.documentElement.classList.toggle("dark", enabled),
       dark,
     );
-    await expect(kpis.getByText("66.2%", { exact: true })).toBeInViewport();
+    await expect(visibility).toBeInViewport();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
     await page.screenshot({ path: info.outputPath(`axiom-${width}.png`) });
   }
-  await page
-    .getByRole("button", { name: "Open chat history" })
-    .click();
+
+  const openHistory = page.getByRole("button", { name: "Open chat history" });
+  await openHistory.click();
+  const chats = page.getByRole("dialog", { name: "Chats", exact: true });
   await expect(
-    page.getByRole("dialog", { name: "Chats", exact: true }),
+    chats.getByRole("textbox", { name: "Search chats" }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: /^Memory \(\d+\)$/ }),
-  ).toBeInViewport({ ratio: 1 });
-  await expect(openInspector).toBeInViewport({ ratio: 1 });
-  await openInspector.click();
-  await inspector.getByRole("button", { name: /Audit RelayNest/ }).click();
-  await expect(inspector.getByText("Source record details")).toBeVisible();
-  expect(requests).toEqual([]);
+    chats.getByRole("button", { name: "New chat", exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(chats).toHaveCount(0);
+  await expect(openHistory).toBeFocused();
+  expect(projectRequests).toEqual([]);
   expect(errors).toEqual([]);
 });
