@@ -81,7 +81,7 @@ export function RecordPreview({
   ).flatMap((v) => (typeof v?.url === "string" ? [v.url as string] : []));
   return (
     <section className="ax-inspector-item ax-record">
-      <p className="ax-overline">
+      <p className="hs-badge">
         {humanize(recordLabel(record.kind))} · Recorded{" "}
         {dateLabel(record.observed_at)}
       </p>

@@ -54,8 +54,11 @@ export function Workspace({
   const snapshotVersion = useRef(0);
   const syncKey = `marrai:live-sync:${org}`;
   const [liveSync, setLiveSync] = useState(() => {
-    try { return window.localStorage.getItem(syncKey) !== "off"; }
-    catch { return true; }
+    try {
+      return window.localStorage.getItem(syncKey) !== "off";
+    } catch {
+      return true;
+    }
   });
   const loadAnalytics = useCallback<LoadAnalytics>(
     (query) => {
@@ -66,40 +69,74 @@ export function Workspace({
     },
     [api, root],
   );
-  const load = useCallback(async (active: () => boolean = () => true) => {
-    const version = ++snapshotVersion.current;
-    const next = await api<Snapshot>(root + "/workspace");
-    if (active() && version === snapshotVersion.current) { set(next); setError(""); }
-  }, [api, root]);
-  const axiomRequest: RequestApi = useCallback(async <T,>(path: string, method = "GET", payload?: unknown) => {
-    const value = await api<T>(root + path, method, payload);
-    if (method !== "GET" && path === "/benchmark") {
-      ++snapshotVersion.current;
-      set((current) => {
-        if (!current) return current;
-        const row = value as Benchmark;
-        return { ...current, benchmarks: [row, ...current.benchmarks.filter((b) => b.id !== row.id)] };
-      });
-    }
-    if (method !== "GET" && path.startsWith("/investigations") && !path.endsWith("/feedback")) {
-      ++snapshotVersion.current;
-      set((current) => {
-        if (!current) return current;
-        const row = value as NonNullable<Snapshot["investigations"]>[number];
-        const rows = current.investigations ?? [];
-        return { ...current, investigations: rows.some((r) => r.id === row.id) ? rows.map((r) => r.id === row.id ? row : r) : [row, ...rows] };
-      });
-    }
-    if (
-      path.includes("/approvals/") ||
-      path.endsWith("/feedback") ||
-      path.startsWith("/memory/")
-    )
-      void load().catch((e) => setError(e.message));
-    return value;
-  }, [api, load, root]);
-  const axiomStream = useCallback<StreamApi>((path, payload, receive) =>
-    api.stream(root + path, payload, receive), [api, root]);
+  const load = useCallback(
+    async (active: () => boolean = () => true) => {
+      const version = ++snapshotVersion.current;
+      const next = await api<Snapshot>(root + "/workspace");
+      if (active() && version === snapshotVersion.current) {
+        set(next);
+        setError("");
+      }
+    },
+    [api, root],
+  );
+  const axiomRequest: RequestApi = useCallback(
+    async <T,>(path: string, method = "GET", payload?: unknown) => {
+      const value = await api<T>(root + path, method, payload);
+      if (method !== "GET" && path === "/benchmark") {
+        ++snapshotVersion.current;
+        set((current) => {
+          if (!current) return current;
+          const row = value as Benchmark;
+          return {
+            ...current,
+            benchmarks: [
+              row,
+              ...current.benchmarks.filter((b) => b.id !== row.id),
+            ],
+          };
+        });
+      }
+      if (
+        method !== "GET" &&
+        path.startsWith("/investigations") &&
+        !path.endsWith("/feedback")
+      ) {
+        ++snapshotVersion.current;
+        set((current) => {
+          if (!current) return current;
+          const row = value as NonNullable<Snapshot["investigations"]>[number];
+          const rows = current.investigations ?? [];
+          return {
+            ...current,
+            investigations: rows.some((r) => r.id === row.id)
+              ? rows.map((r) => (r.id === row.id ? row : r))
+              : [row, ...rows],
+          };
+        });
+      }
+      if (
+        path.includes("/approvals/") ||
+        path.endsWith("/feedback") ||
+        (method !== "GET" && path.startsWith("/memory/"))
+      )
+        void load().catch((e) => setError(e.message));
+      return value;
+    },
+    [api, load, root],
+  );
+  const axiomStream = useCallback<StreamApi>(
+    (path, payload, receive) =>
+      api.stream(root + path, payload, (event) => {
+        receive(event);
+        if (
+          event.type === "turn" &&
+          event.turn.memoryRetention?.status === "queued"
+        )
+          void load().catch((e) => setError(e.message));
+      }),
+    [api, root, load],
+  );
   useEffect(() => {
     if (!isLoaded) return;
     let active = true;
@@ -124,18 +161,59 @@ export function Workspace({
         ...(s.investigations ?? []),
       ].some((r) => ["queued", "running"].includes(r.status))) ||
     Boolean(s?.analytics?.summary.pending);
+  const polls = useRef(0);
   useEffect(() => {
-    if (!isLoaded || !liveSync || !s) return;
+    if (!pending) polls.current = 0;
+    if (!isLoaded || (!liveSync && (!pending || polls.current >= 120)) || !s)
+      return;
     let active = true;
-    const delay = pending ? 3500 : 30_000;
+    const delay = pending ? 3000 : 30_000;
     let timer = setTimeout(poll, delay);
     async function poll() {
-      try { await load(() => active); }
-      catch (e) { if (active) setError(e instanceof Error ? e.message : "Could not refresh workspace."); }
+      if (!liveSync && polls.current++ >= 120) return;
+      try {
+        if (pending) {
+          const jobs = await api<{ id: string; status: string }[]>(
+            root + "/workspace/pending",
+          );
+          const snapshot = s!;
+          const previous = [
+            ...snapshot.runs,
+            ...snapshot.benchmarks,
+            ...snapshot.scans,
+            ...snapshot.rivals,
+            ...snapshot.visibility,
+            ...snapshot.memory.events,
+            ...(snapshot.investigations ?? []),
+          ].filter((row) => ["queued", "running"].includes(row.status));
+          if (!active) return;
+          if (
+            jobs.length &&
+            jobs.length === previous.length &&
+            jobs.every((job) =>
+              previous.some(
+                (row) => row.id === job.id && row.status === job.status,
+              ),
+            )
+          ) {
+            timer = setTimeout(poll, delay);
+            return;
+          }
+        }
+        await load(() => active);
+      } catch (e) {
+        if (active)
+          setError(
+            e instanceof Error ? e.message : "Could not refresh workspace.",
+          );
+      }
       if (active) timer = setTimeout(poll, delay);
     }
-    return () => { active = false; clearTimeout(timer); };
-  }, [isLoaded, load, liveSync, pending, s]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isLoaded, load, liveSync, pending, s, api, root]);
   return (
     <Dashboard
       domain={domain}
@@ -145,7 +223,11 @@ export function Workspace({
       liveSync={liveSync}
       toggleSync={() => {
         setLiveSync(!liveSync);
-        try { window.localStorage.setItem(syncKey, liveSync ? "off" : "on"); } catch { /* Session-only preference. */ }
+        try {
+          window.localStorage.setItem(syncKey, liveSync ? "off" : "on");
+        } catch {
+          /* Session-only preference. */
+        }
         if (!liveSync) void load().catch((e) => setError(e.message));
       }}
       member={member}
@@ -283,11 +365,12 @@ export function Dashboard({
       setBusy(false);
     }
   };
-  const fetchRecord = useCallback(async (id: string) => {
+  const fetchRecord = useCallback(
+    async (id: string) => {
       let source = inspect
         ? await inspect(id)
         : [
-             ...(s?.visibility ?? []),
+            ...(s?.visibility ?? []),
             ...(s?.memory.activity ?? []),
             ...(s?.runs ?? []),
             ...(s?.prompts ?? []),
@@ -299,7 +382,9 @@ export function Dashboard({
       }
       if (!source) throw Error("Source unavailable");
       return source as Entry;
-  }, [inspect, preview, s]);
+    },
+    [inspect, preview, s],
+  );
   async function openRecord(id: string) {
     try {
       setRecord(await fetchRecord(id));
@@ -308,7 +393,13 @@ export function Dashboard({
     }
   }
   return (
-    <div className={"dashboard" + (collapsed ? " collapsed" : "") + (tab === "Axiom" ? " axiom-active" : "")}>
+    <div
+      className={
+        "dashboard" +
+        (collapsed ? " collapsed" : "") +
+        (tab === "Axiom" ? " axiom-active" : "")
+      }
+    >
       <div className="dashboard-main">
         <header className="sticky top-0 z-20 flex h-[54px] items-center gap-3 border-b bg-background px-4 sm:px-7 xl:px-9">
           <Sidebar
@@ -332,14 +423,31 @@ export function Dashboard({
             {domain}
           </button>
           <ChevronRight size={14} className="hidden text-zinc-400 sm:block" />
-          {tab === "Axiom" && s ? <h1 className="truncate font-semibold">Axiom</h1> : <span className="truncate font-medium">{tab}</span>}
+          {tab === "Axiom" && s ? (
+            <h1 className="truncate font-semibold">Axiom</h1>
+          ) : (
+            <span className="truncate font-medium">{tab}</span>
+          )}
           <div className="ml-auto flex items-center gap-3">
             {s && (
-              <button type="button" role="switch" aria-label="Live sync" aria-checked={liveSync}
-                disabled={!toggleSync} onClick={toggleSync}
-                title={preview ? "Live sync is off in the read-only preview" : "Automatically refresh workspace data"}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded px-1 py-1 text-xs text-muted-foreground">
-                <span aria-hidden="true" className={`flex h-4 w-7 items-center rounded-full p-0.5 ${liveSync ? 'justify-end bg-emerald-600' : 'bg-zinc-300'}`}>
+              <button
+                type="button"
+                role="switch"
+                aria-label="Live sync"
+                aria-checked={liveSync}
+                disabled={!toggleSync}
+                onClick={toggleSync}
+                title={
+                  preview
+                    ? "Live sync is off in the read-only preview"
+                    : "Automatically refresh workspace data"
+                }
+                className="inline-flex shrink-0 items-center gap-1.5 rounded px-1 py-1 text-xs text-muted-foreground"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-4 w-7 items-center rounded-full p-0.5 ${liveSync ? "justify-end bg-emerald-600" : "bg-zinc-300"}`}
+                >
                   <span className="size-3 rounded-full bg-white" />
                 </span>
                 Live sync {liveSync ? "on" : "off"}
@@ -361,28 +469,36 @@ export function Dashboard({
             {account}
           </div>
         </header>
-        <main className={tab === "Axiom" && s ? "ax-workspace-main" : "mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-7 xl:px-9 xl:py-7"}>
-          {(tab !== "Axiom" || !s) && <div className="flex items-center justify-between gap-3">
-            <div>
-              <h1 className="text-[26px] font-semibold tracking-[-.04em]">
-                {tab}
-              </h1>
-              {(tab === "Overview" ||
-                tab === "AI Visibility" ||
-                tab === "Competitors" ||
-                tab === "Site Audit") && (
-                <p className="mt-1 text-[13px] text-muted-foreground">
-                  {tab === "Overview"
-                    ? "Your brand’s presence across AI search, at a glance."
-                    : tab === "AI Visibility"
-                      ? "Measure how AI sees your brand. Explore the answers behind the numbers."
-                      : tab === "Competitors"
-                        ? "Compare visibility, rankings and mentions against your competitors."
-                        : "Audit crawl coverage, discovery files and on-page signals."}
-                </p>
-              )}
+        <main
+          className={
+            tab === "Axiom" && s
+              ? "ax-workspace-main"
+              : "mx-auto max-w-[1480px] space-y-5 px-4 py-5 sm:px-7 xl:px-9 xl:py-7"
+          }
+        >
+          {(tab !== "Axiom" || !s) && (
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h1 className="text-[26px] font-semibold tracking-[-.04em]">
+                  {tab}
+                </h1>
+                {(tab === "Overview" ||
+                  tab === "AI Visibility" ||
+                  tab === "Competitors" ||
+                  tab === "Site Audit") && (
+                  <p className="mt-1 text-[13px] text-muted-foreground">
+                    {tab === "Overview"
+                      ? "Your brand’s presence across AI search, at a glance."
+                      : tab === "AI Visibility"
+                        ? "Measure how AI sees your brand. Explore the answers behind the numbers."
+                        : tab === "Competitors"
+                          ? "Compare visibility, rankings and mentions against your competitors."
+                          : "Audit crawl coverage, discovery files and on-page signals."}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>}
+          )}
           {(error || failure) && (
             <div
               role="alert"
@@ -457,8 +573,7 @@ export function Dashboard({
                 <AxiomCommandCenter
                   key={`${axiomScope ?? "preview"}:${question}`}
                   initialTask={question}
-                  investigations={s.investigations ?? []}
-                  suggestions={s.investigationSuggestions ?? []}
+
                   benchmarks={s.benchmarks}
                   memory={s.memory}
                   analytics={s.analytics}
@@ -622,7 +737,7 @@ export function Dashboard({
               </Dialog.Close>
             </div>
             <Dialog.Title className="text-lg font-semibold">
-               {record && recordLabel(record.title)}
+              {record && recordLabel(record.title)}
             </Dialog.Title>
             <Dialog.Description className={small}>
               {record?.status}
@@ -687,7 +802,7 @@ function VisibilityEvidence({ record }: { record: Entry }) {
       <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
         <span className="rounded-md border px-2 py-1">
           {capture?.platform?.replaceAll("_", " ") ||
-             recordLabel(String(body.provider || record.provider))}
+            recordLabel(String(body.provider || record.provider))}
         </span>
         <span className="rounded-md border px-2 py-1">
           {capture?.country || "Provider default market"}

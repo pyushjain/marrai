@@ -13,10 +13,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type {
-  AxiomArtifact,
-  InvestigationSuggestion,
-} from "@marrai/contracts";
+import type { AxiomArtifact } from "@marrai/contracts";
 import type { RefObject } from "react";
 import { Popover } from "radix-ui";
 import { Button } from "@/components/ui/button";
@@ -144,7 +141,11 @@ export function CommandComposer({
                 ) : (
                   <CircleOff size={13} />
                 )}
-                <span>Memory {memoryEnabled ? "ON" : "OFF"}</span>
+                <span>
+                  {memoryEnabled
+                    ? "Hindsight Memory ON"
+                    : "Memory OFF (Stateless)"}
+                </span>
                 <span className="ax-toggle-track" aria-hidden="true">
                   <span className="ax-toggle-thumb" />
                 </span>
@@ -173,8 +174,9 @@ export function CommandComposer({
                       <dt>Memory ON (default)</dt>
                       <dd>
                         Recalls confirmed business constraints, past decisions,
-                        and optimization outcomes from Hindsight — and lets you
-                        retain new confirmed learnings.
+                        and optimization outcomes from Hindsight. Axiom queues
+                        summaries of new analyses and recommendations for
+                        retention.
                       </dd>
                     </div>
                     <div>
@@ -218,75 +220,49 @@ export function CommandComposer({
   );
 }
 
-const objectives = {
-  "suggestion-visibility": [
-    ChartNoAxesCombined,
-    "Prioritize AI search visibility improvements",
-  ],
-  "suggestion-competitors": [
-    Crosshair,
-    "Compare our visibility against tracked competitors",
-  ],
-  "suggestion-audit": [Globe, "Turn the latest site audit into an action plan"],
-  "suggestion-citations": [Link2, "Find missed first-party citation gaps"],
-} as const;
-
 export function Objectives({
-  suggestions,
+  domain,
   choose,
 }: {
-  suggestions: InvestigationSuggestion[];
+  domain: string;
   choose: (prompt: string) => void;
 }) {
-  const defaults: InvestigationSuggestion[] = suggestions.length
-    ? suggestions
-    : [
-        {
-          id: "suggestion-visibility",
-          title: "Prioritize AI search visibility improvements",
-          prompt:
-            "Which AI search visibility improvements should we prioritize next?",
-          reason: "Grounded in workspace visibility, audit data, and Hindsight memory",
-        },
-        {
-          id: "suggestion-competitors",
-          title: "Compare competitor performance",
-          prompt:
-            "How do we compare against tracked competitors, and where are we losing citations?",
-          reason: "Side-by-side brand visibility and prompt gap breakdown",
-        },
-        {
-          id: "suggestion-citations",
-          title: "Uncover citation opportunities",
-          prompt:
-            "Which sources do AI answers cite most, and where are our first-party citation gaps?",
-          reason: "Third-party vs first-party citation source analysis",
-        },
-        {
-          id: "suggestion-audit",
-          title: "Review past decisions & constraints",
-          prompt:
-            "What past marketing decisions, constraints, and outcomes should guide our next quarter?",
-          reason: "Chronological Hindsight business memory timeline",
-        },
-      ];
-
+  const defaults = [
+    [
+      ChartNoAxesCombined,
+      "Set priorities",
+      "What should we prioritize next within our current team and budget constraints?",
+    ],
+    [
+      Crosshair,
+      "Find citation gaps",
+      domain === "attio.com"
+        ? "Compare our AI visibility vs HubSpot and Zoho, and show where we're losing first-party citations"
+        : "Compare our AI visibility against tracked competitors and show where we're losing first-party citations",
+    ],
+    [
+      Globe,
+      "Review past tactics",
+      "Which past SEO tactics failed or were rejected, and what worked instead?",
+    ],
+    [
+      Link2,
+      "Plan the next 30 days",
+      "Build a 30-day citation action plan that respects our past decisions",
+    ],
+  ] as const;
   return (
     <section aria-labelledby="ax-objectives" className="ax-starter-section">
       <h3 id="ax-objectives" className="ax-overline mb-2.5">
         Suggested starting points
       </h3>
       <div className="ax-starter-grid">
-        {defaults.map((s) => {
-          const [Icon, title] = objectives[s.id as keyof typeof objectives] ?? [
-            Crosshair,
-            s.title,
-          ];
+        {defaults.map(([Icon, title, prompt]) => {
           return (
             <button
               type="button"
-              key={s.id}
-              onClick={() => choose(s.prompt)}
+              key={title}
+              onClick={() => choose(prompt)}
               className="ax-starter-card"
             >
               <span className="ax-starter-icon" aria-hidden="true">
@@ -294,7 +270,7 @@ export function Objectives({
               </span>
               <span className="ax-starter-copy">
                 <strong>{title}</strong>
-                <small>{s.reason}</small>
+                <small>{prompt}</small>
               </span>
               <ArrowUpRight size={14} className="ax-muted" />
             </button>

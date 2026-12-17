@@ -15,12 +15,6 @@ export type Card<K extends InvestigationCard["kind"]> = Extract<
   InvestigationCard,
   { kind: K }
 >;
-export type InspectorView = {
-  tab: "evidence" | "memory" | "activity" | "approvals" | "focus" | "compare" | "bank";
-  id?: string;
-  via?: "evidence" | "memory" | "approvals" | "compare" | "bank";
-};
-
 export const resultOf = (
   row?: Investigation,
 ): InvestigationResult | undefined =>

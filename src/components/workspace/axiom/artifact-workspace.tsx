@@ -52,11 +52,15 @@ function artifactToMarkdown(artifact: AxiomArtifact): string {
     lines.push(`## ${block.title}`);
     if (block.type === "metric_summary") {
       for (const m of block.metrics) {
-        lines.push(`- **${m.label}:** ${m.value}${m.delta ? ` (${m.delta})` : ""}`);
+        lines.push(
+          `- **${m.label}:** ${m.value}${m.delta ? ` (${m.delta})` : ""}`,
+        );
       }
     } else if (block.type === "action_plan") {
       block.items.forEach((item, idx) => {
-        lines.push(`${idx + 1}. **[${item.priority}] ${item.title}** — ${item.rationale}`);
+        lines.push(
+          `${idx + 1}. **[${item.priority}] ${item.title}** — ${item.rationale}`,
+        );
       });
     } else if (block.type === "comparison_chart") {
       lines.push("| Brand | Visibility | Mentions |");
@@ -95,7 +99,9 @@ export function ArtifactWorkspace({
     artifacts.find((a) => a.id === activeId) ?? artifacts[artifacts.length - 1];
   const [width, setWidth] = useState<number>(() => {
     try {
-      const saved = Number(window.localStorage.getItem("marrai:artifact-width"));
+      const saved = Number(
+        window.localStorage.getItem("marrai:artifact-width"),
+      );
       if (Number.isFinite(saved) && saved >= 360 && saved <= 900) return saved;
     } catch {
       // Ignore storage failures.
@@ -111,7 +117,10 @@ export function ArtifactWorkspace({
     if (!dragging.current) return;
     const next = Math.max(
       360,
-      Math.min(Math.round(window.innerWidth * 0.6), window.innerWidth - event.clientX),
+      Math.min(
+        Math.round(window.innerWidth * 0.6),
+        window.innerWidth - event.clientX,
+      ),
     );
     setWidth(next);
   }, []);
@@ -155,7 +164,12 @@ export function ArtifactWorkspace({
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${active.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "axiom-artifact"}.md`;
+    link.download = `${
+      active.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "axiom-artifact"
+    }.md`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -188,7 +202,7 @@ export function ArtifactWorkspace({
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                title={copied ? "Copied markdown" : "Copy as Markdown"}
+                title={copied ? "Copied markdown" : "Copy Markdown"}
                 aria-label="Copy artifact as Markdown"
                 onClick={() => void copyMarkdown()}
               >
@@ -198,7 +212,7 @@ export function ArtifactWorkspace({
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                title="Export Markdown (.md)"
+                title="Export .md"
                 aria-label="Export artifact as Markdown"
                 onClick={exportMarkdown}
               >
@@ -223,7 +237,11 @@ export function ArtifactWorkspace({
           </p>
 
           {artifacts.length > 1 && (
-            <div className="ax-artifact-switcher" role="tablist" aria-label="Chat artifacts">
+            <div
+              className="ax-artifact-switcher"
+              role="tablist"
+              aria-label="Chat artifacts"
+            >
               {artifacts.map((art) => (
                 <button
                   key={art.id}
@@ -261,7 +279,7 @@ export function ArtifactWorkspace({
         <div className="ax-artifact-scroll">
           {tab === "visuals" ? (
             <>
-              {active.summary && (
+              {active.summary && !active.summary.includes("|") && (
                 <div className="ax-artifact-summary">
                   <Sparkles size={13} />
                   <p>{active.summary}</p>

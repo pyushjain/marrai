@@ -11,29 +11,25 @@ import {
   ArrowUpRight,
   BrainCircuit,
   Check,
-  CircleAlert,
   CircleOff,
-  Clock3,
   Copy,
   FileBarChart2,
-  GitBranch,
   GitCompareArrows,
   History,
   LoaderCircle,
   LockKeyhole,
-  PanelRight,
+  PanelLeftOpen,
+  PanelLeftClose,
   RefreshCw,
   Sparkles,
   Telescope,
-  ThumbsDown,
-  ThumbsUp,
 } from "lucide-react";
 import type {
   AxiomArtifact,
+  BankLive,
   AxiomThread,
   AxiomTurn,
   Entry,
-  InvestigationSuggestion,
   MemoryActivityStep,
   MemoryView,
   VisibilityAnalytics,
@@ -41,27 +37,19 @@ import type {
 import { Button } from "@/components/ui/button";
 import type { RequestApi, StreamApi } from "../client";
 import { CommandComposer, Objectives } from "./command-composer";
-import type { CardContext } from "./card-renderer";
+import { MemoryStudio } from "./memory-bank-panel";
+import { SaveMemory } from "./save-memory";
 import { InvestigationHistory } from "./investigation-history";
-import { InvestigationInspector } from "./investigation-inspector";
-import { InvestigationCanvas } from "./investigation-canvas";
+import { SourceRecordDrawer } from "./source-record-drawer";
 import { AxiomMarkdown } from "./axiom-markdown";
-import { EvidenceRefs } from "./evidence-refs";
+
 import { Drawer } from "./drawer";
 import { MemoryActivity } from "./memory-activity";
 import { GenerativeUiList } from "./generative-ui";
 import { ArtifactWorkspace } from "./artifact-workspace";
 import { TurnComparisonView } from "./turn-comparison";
 import { useMedia } from "./hooks/use-media";
-import {
-  dateLabel,
-  isActive,
-  pct,
-  resultOf,
-  type Benchmark,
-  type InspectorView,
-  type Investigation,
-} from "./model";
+import { pct, type Benchmark } from "./model";
 import "./axiom.css";
 
 const selectionEvent = "marrai:axiom-selection";
@@ -89,8 +77,6 @@ function chooseSelection(id: string) {
 }
 
 export function AxiomCommandCenter({
-  investigations,
-  suggestions,
   benchmarks,
   memory,
   analytics,
@@ -101,8 +87,6 @@ export function AxiomCommandCenter({
   stream,
   fetchRecord,
 }: {
-  investigations: Investigation[];
-  suggestions: InvestigationSuggestion[];
   benchmarks: Benchmark[];
   memory?: MemoryView;
   analytics?: VisibilityAnalytics;
@@ -116,19 +100,11 @@ export function AxiomCommandCenter({
   const selection = useSyncExternalStore(subscribe, getSelection, () => null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const chat = selection?.startsWith("chat:") ? selection.slice(5) : undefined;
-  const selected = selection
-    ? investigations.find((r) => r.id === (chat ?? selection))
-    : stream
-      ? undefined
-      : investigations[0];
-  const thread = chat ?? selected?.id ?? "main";
+  const thread = chat ?? "main";
   return (
-    <InvestigationDesk
+    <ConversationDesk
       key={thread}
       {...{
-        selected,
-        investigations,
-        suggestions,
         benchmarks,
         memory,
         analytics,
@@ -142,15 +118,11 @@ export function AxiomCommandCenter({
       drafts={drafts}
       setDrafts={setDrafts}
       initialTask={selection ? "" : initialTask}
-      missing={!!selection && selection !== "new" && !chat && !selected}
     />
   );
 }
 
-function InvestigationDesk({
-  selected,
-  investigations,
-  suggestions,
+function ConversationDesk({
   benchmarks,
   memory,
   analytics,
@@ -160,13 +132,10 @@ function InvestigationDesk({
   request,
   stream,
   fetchRecord,
-  missing,
   thread,
   drafts,
   setDrafts,
 }: Parameters<typeof AxiomCommandCenter>[0] & {
-  selected?: Investigation;
-  missing: boolean;
   thread: string;
   drafts: Record<string, string>;
   setDrafts: React.Dispatch<React.SetStateAction<Record<string, string>>>;
@@ -200,7 +169,45 @@ function InvestigationDesk({
   );
 
   const [history, setHistory] = useState(false);
-  const [view, setView] = useState<InspectorView>();
+  const [view, setView] = useState<"bank" | "compare">();
+  const [collapsed, collapse] = useState(false);
+  const [live, setLive] = useState<BankLive>();
+  const [offline, setOffline] = useState(false);
+  const [revision, refresh] = useState(0);
+  const latestReceipt = memory?.events.find((e) => e.result?.confirmedAt)
+    ?.result?.confirmedAt;
+  useEffect(() => {
+    if (!request) return;
+    let active = true;
+    const load = () =>
+      request<BankLive>("/memory/bank-live")
+        .then((data) => {
+          if (active) {
+            setLive(data);
+            setOffline(false);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setLive(undefined);
+            setOffline(true);
+          }
+        });
+    void load();
+    const timer = view ? setInterval(load, 16000) : undefined;
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [request, revision, latestReceipt, view]);
+  const total =
+    live &&
+    live.counts.experience !== null &&
+    live.counts.observation !== null &&
+    live.counts.world !== null
+      ? live.counts.experience + live.counts.observation + live.counts.world
+      : undefined;
+
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
   const [turns, setTurns] = useState<AxiomTurn[]>([]);
@@ -213,6 +220,7 @@ function InvestigationDesk({
     Record<string, MemoryActivityStep[]>
   >({});
   const [busyTurnId, setBusyTurnId] = useState("");
+  const [comparisonText, setComparisonText] = useState("");
   const [comparingTurnId, setComparingTurnId] = useState("");
   const [copiedTurnId, setCopiedTurnId] = useState("");
   const [inspected, setInspected] = useState<string>();
@@ -240,7 +248,6 @@ function InvestigationDesk({
             rows.some(
               (turn) =>
                 turn.status === "running" ||
-                turn.investigations.some(isActive) ||
                 turn.comparison?.status === "running",
             )
           )
@@ -311,19 +318,6 @@ function InvestigationDesk({
     ? chatArtifacts.find((a) => a.id === activeArtifactId)
     : undefined;
 
-  const result = resultOf(selected);
-  const active = !!selected && isActive(selected);
-  const confirmedMemories =
-    memory?.events.filter((e) => e.status === "completed").length ?? 0;
-
-  const inspectorRow =
-    (turns
-      .flatMap((t) => t.investigations)
-      .find((row) => row.id === inspected) as Investigation | undefined) ??
-    selected;
-
-  const submitted = selected?.body.task || selected?.title || "";
-
   const rememberFocus = useCallback(() => {
     restore.current =
       document.activeElement instanceof HTMLElement
@@ -349,7 +343,7 @@ function InvestigationDesk({
   );
 
   const open = useCallback(
-    (next: InspectorView) => {
+    (next: "bank" | "compare") => {
       rememberFocus();
       setHistory(false);
       setView(next);
@@ -357,7 +351,7 @@ function InvestigationDesk({
     [rememberFocus],
   );
 
-  function closeInspector() {
+  function closeStudio() {
     setView(undefined);
     requestAnimationFrame(() => {
       const target = restore.current?.isConnected ? restore.current : null;
@@ -412,9 +406,16 @@ function InvestigationDesk({
         path + "/messages",
         {
           question: trimmed,
-          parentId: selected?.id,
+
           memoryEnabled,
-          ...(ctxPayload ? { artifactContext: ctxPayload } : {}),
+          ...(ctxPayload
+            ? {
+                artifactContext: {
+                  ...ctxPayload,
+                  summary: ctxPayload.summary?.slice(0, 500),
+                },
+              }
+            : {}),
         },
         (event) => {
           if (event.type === "turn") {
@@ -542,6 +543,7 @@ function InvestigationDesk({
   async function compareTurn(turn: AxiomTurn) {
     if (!stream || lock.current || comparingTurnId) return;
     lock.current = true;
+    setComparisonText("");
     setComparingTurnId(turn.id);
     setError("");
     const oppositeOn = turn.memoryEnabled === false;
@@ -553,7 +555,9 @@ function InvestigationDesk({
     });
     try {
       await stream(path + `/turns/${turn.id}/compare`, {}, (event) => {
-        if (event.type === "comparison") {
+        if (event.type === "text")
+          setComparisonText((prev) => prev + event.delta);
+        else if (event.type === "comparison") {
           setTurns((rows) =>
             rows.map((row) =>
               row.id === event.turnId
@@ -575,32 +579,22 @@ function InvestigationDesk({
       );
     } finally {
       lock.current = false;
+      setTurns((rows) =>
+        rows.map((row) =>
+          row.id === turn.id && row.comparison?.status === "running"
+            ? {
+                ...row,
+                comparison: {
+                  ...row.comparison,
+                  status: "failed",
+                  error: "Comparison interrupted. Please retry.",
+                },
+              }
+            : row,
+        ),
+      );
       setComparingTurnId("");
       setProgress(null);
-    }
-  }
-
-  async function submitFeedback(turn: AxiomTurn, vote: "up" | "down") {
-    if (!request) return;
-    const next = turn.feedback === vote ? null : vote;
-    setTurns((rows) =>
-      rows.map((row) =>
-        row.id === turn.id
-          ? { ...row, feedback: next ?? undefined }
-          : row,
-      ),
-    );
-    try {
-      const updated = await request<AxiomTurn>(
-        path + `/turns/${turn.id}/feedback`,
-        "PATCH",
-        { feedback: next },
-      );
-      setTurns((rows) =>
-        rows.map((row) => (row.id === updated.id ? updated : row)),
-      );
-    } catch {
-      // Revert silently if persistence failed.
     }
   }
 
@@ -722,64 +716,15 @@ function InvestigationDesk({
     [request, updateRow],
   );
 
-  function contextFor(
-    row: Investigation,
-    data: NonNullable<ReturnType<typeof resultOf>>,
-  ): CardContext {
-    return {
-      result: data,
-      domain,
-      ownBrandId: analytics?.brands.find((b) => b.own)?.id,
-      inspect: (id, tab = "evidence") => {
-        setInspected(row.id);
-        open({ tab, id });
-      },
-      focus: (id) => {
-        setInspected(row.id);
-        open({ tab: "focus", id });
-      },
-      decide:
-        request &&
-        ((id, decision, reason) => decideById(row.id, id, decision, reason)),
-      investigate:
-        stream &&
-        ((title) => {
-          setView(undefined);
-          draft(`Investigate this recommendation: ${title}`);
-        }),
-    };
-  }
-
-  const lastTurn = turns.at(-1);
-  const turnSuggestions = lastTurn?.suggestedFollowUps?.length
-    ? lastTurn.suggestedFollowUps
-    : (lastTurn?.investigations.flatMap(
-        (entry) => resultOf(entry as Investigation)?.followUps ?? [],
-      ) ?? []);
-
-  const inspectorResult = resultOf(inspectorRow);
-  const inspectorContext =
-    inspectorRow &&
-    inspectorResult &&
-    contextFor(inspectorRow, inspectorResult);
-
+  const turnSuggestions = turns.at(-1)?.suggestedFollowUps ?? [];
   const currentChatTitle =
-    selected?.title ??
-    (missing
-      ? "Conversation unavailable"
-      : threads.find((c) => c.id === thread)?.title || "New conversation");
-
+    threads.find((c) => c.id === thread)?.title || "New conversation";
   const library = (
     <InvestigationHistory
-      rows={investigations}
-      selected={selected?.id}
       start={stream && newRun}
       conversations={stream ? threads : undefined}
       thread={thread}
       {...{ select, workspace, domain, preparing }}
-      compare={() => open({ tab: "compare" })}
-      openBank={memory ? () => open({ tab: "bank" }) : undefined}
-      memoryCount={confirmedMemories}
       rename={stream ? renameChat : undefined}
       save={stream ? saveChat : undefined}
       remove={stream ? deleteChat : undefined}
@@ -787,24 +732,41 @@ function InvestigationDesk({
     />
   );
 
+  function selectArtifact(id: string | null) {
+    setActiveArtifactId(id);
+    setArtifactContext(chatArtifacts.find((a) => a.id === id));
+  }
   const genUiContext = {
     domain,
-    onOpenArtifact: (artifactId: string) => setActiveArtifactId(artifactId),
+    onOpenArtifact: selectArtifact,
     onInspectSource: (sourceId: string) => {
-      open({ tab: "evidence", id: sourceId });
+      setInspected(sourceId);
     },
     onAskFollowUp: (prompt: string) => draft(prompt),
     onDecideApproval: request ? decideById : undefined,
   };
+  const artifactWorkspace = openArtifact && (
+    <ArtifactWorkspace
+      artifacts={chatArtifacts}
+      activeId={openArtifact.id}
+      onSelect={selectArtifact}
+      onClose={() => selectArtifact(null)}
+      onAskAboutArtifact={(art, q) => {
+        if (!splitDesktop) selectArtifact(null);
+        void run(q, { title: art.title, summary: art.summary });
+      }}
+      context={genUiContext}
+    />
+  );
 
   return (
     <div
       className="ax-surface ax-command ax-workspace-shell"
-      data-library={libraryDock}
+      data-library={libraryDock && !collapsed}
       data-artifact={Boolean(openArtifact && splitDesktop)}
       aria-label="Axiom AI marketing workspace"
     >
-      {libraryDock && (
+      {libraryDock && !collapsed && (
         <aside className="ax-library" aria-label="Chat history">
           {library}
         </aside>
@@ -813,6 +775,16 @@ function InvestigationDesk({
       <div className="ax-desk">
         <header className="ax-desk-topbar">
           <div className="ax-topbar-left">
+            {libraryDock && (
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={collapsed ? "Show chats" : "Hide chats"}
+                onClick={() => collapse(!collapsed)}
+              >
+                {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+              </Button>
+            )}
             {!libraryDock && (
               <Button
                 type="button"
@@ -843,7 +815,7 @@ function InvestigationDesk({
                 size="sm"
                 variant={openArtifact ? "secondary" : "outline"}
                 onClick={() =>
-                  setActiveArtifactId(
+                  selectArtifact(
                     openArtifact
                       ? null
                       : chatArtifacts[chatArtifacts.length - 1].id,
@@ -854,28 +826,32 @@ function InvestigationDesk({
                 Artifacts ({chatArtifacts.length})
               </Button>
             )}
-            {memory && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => open({ tab: "bank" })}
-              >
-                <BrainCircuit size={13} /> Memory ({confirmedMemories})
-              </Button>
-            )}
-            {inspectorRow && (
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                className="ax-inspect-toggle"
-                aria-label="Open evidence inspector"
-                title="Evidence & details"
-                onClick={() => open({ tab: "evidence" })}
-              >
-                <PanelRight size={15} />
-              </Button>
+            {memory && request && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => open("bank")}
+                >
+                  <span className="hs-status" data-online={live?.connected}>
+                    Hindsight ·{" "}
+                    {live?.connected
+                      ? "Active"
+                      : live || offline
+                        ? "Unavailable"
+                        : "Checking"}
+                    {total !== undefined ? " · " + total : ""}
+                  </span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => open("compare")}
+                >
+                  <GitCompareArrows size={14} />
+                  Compare OFF / ON
+                </Button>
+              </>
             )}
           </div>
         </header>
@@ -891,58 +867,7 @@ function InvestigationDesk({
           }}
         >
           <div className="ax-chat-column">
-            {result && selected ? (
-              <InvestigationCanvas
-                key={selected.id}
-                row={selected}
-                result={result}
-                context={contextFor(selected, result)}
-                patch={
-                  request &&
-                  ((payload) =>
-                    request(`/investigations/${selected.id}`, "PATCH", payload))
-                }
-              />
-            ) : selected ? (
-              <section className="ax-job" role="status">
-                <div className="ax-mark">
-                  {active ? (
-                    <LoaderCircle
-                      className="motion-safe:animate-spin"
-                      size={18}
-                    />
-                  ) : selected.status === "failed" ? (
-                    <CircleAlert size={18} />
-                  ) : (
-                    <Clock3 size={18} />
-                  )}
-                </div>
-                <div>
-                  <h3>
-                    {selected.status === "failed"
-                      ? "Analysis could not finish"
-                      : active
-                        ? `Analysis ${selected.status}`
-                        : "Results unavailable"}
-                  </h3>
-                  <p>
-                    {active
-                      ? "Gathering workspace evidence. Results appear here automatically."
-                      : ("error" in selected.body && selected.body.error) ||
-                        "No result was recorded."}
-                  </p>
-                  {stream && selected.status === "failed" && (
-                    <Button
-                      size="sm"
-                      disabled={preparing}
-                      onClick={() => void run(submitted)}
-                    >
-                      Retry
-                    </Button>
-                  )}
-                </div>
-              </section>
-            ) : !turns.length && loaded && !preparing ? (
+            {!turns.length && loaded && !preparing ? (
               <div className="ax-empty-hero">
                 <div className="ax-empty-badge">
                   <Sparkles size={14} />
@@ -950,13 +875,11 @@ function InvestigationDesk({
                 </div>
                 <h1>What should we improve for {workspace || domain}?</h1>
                 <p className="ax-empty-lead">
-                  Ask about AI visibility, competitor citations, technical
-                  audits, or next-quarter priorities. Toggle Hindsight memory in
-                  the composer to see how persistent business experience
-                  transforms recommendations.
+                  Explore AI visibility, trace citations and plan your next move
+                  with workspace evidence.
                 </p>
 
-                {analytics && analytics.summary.completed > 0 && (
+                {analytics && (
                   <div
                     className="ax-baseline-strip"
                     aria-label="Current workspace snapshot"
@@ -978,15 +901,13 @@ function InvestigationDesk({
                       </strong>
                     </div>
                     <div>
-                      <span>Hindsight Memories</span>
-                      <strong>{confirmedMemories}</strong>
+                      <span>Hindsight Experiences</span>
+                      <strong>{live?.counts.experience ?? "—"}</strong>
                     </div>
                   </div>
                 )}
 
-                {request && (
-                  <Objectives suggestions={suggestions} choose={draft} />
-                )}
+                {request && <Objectives domain={domain} choose={draft} />}
               </div>
             ) : !loaded ? (
               <div className="ax-loading-state" role="status">
@@ -994,17 +915,6 @@ function InvestigationDesk({
                 <span>Loading conversation…</span>
               </div>
             ) : null}
-
-            {selected?.body.parentId && (
-              <div className="ax-run-meta mb-3">
-                <button
-                  type="button"
-                  onClick={() => select(selected.body.parentId!)}
-                >
-                  <GitBranch size={12} /> Parent analysis
-                </button>
-              </div>
-            )}
 
             {turns.map((turn) => {
               const turnMemoryOn = turn.memoryEnabled !== false;
@@ -1014,10 +924,7 @@ function InvestigationDesk({
                 liveMemorySteps[turn.id] ?? turn.memoryActivity ?? [];
               const memories = turn.memories ?? [];
               const hasUiBlocks = Boolean(turn.uiBlocks?.length);
-              const oppositeLabel = turnMemoryOn
-                ? "Compare without memory"
-                : "Compare with memory";
-
+              const oppositeLabel = "Compare OFF vs. ON";
               return (
                 <article key={turn.id} className="ax-turn">
                   <div className="ax-user-row">
@@ -1049,9 +956,9 @@ function InvestigationDesk({
                         steps={steps}
                         memories={memories}
                         running={isTurnRunning}
-                        onInspectSource={(sourceId) =>
-                          open({ tab: "evidence", id: sourceId })
-                        }
+                        retention={turn.memoryRetention}
+                        events={memory?.events}
+                        onInspectSource={(sourceId) => setInspected(sourceId)}
                       />
 
                       {isTurnRunning && progress && (
@@ -1113,7 +1020,7 @@ function InvestigationDesk({
                               type="button"
                               className="ax-artifact-launch"
                               data-active={activeArtifactId === art.id}
-                              onClick={() => setActiveArtifactId(art.id)}
+                              onClick={() => selectArtifact(art.id)}
                             >
                               <span
                                 className="ax-artifact-launch-icon"
@@ -1137,82 +1044,16 @@ function InvestigationDesk({
                         </div>
                       )}
 
-                      {/* Render any background deep investigation results inline without sidebar clutter */}
-                      {turn.investigations.map((entry) => {
-                        const row = entry as Investigation;
-                        const data = resultOf(row);
-                        if (hasUiBlocks && data) {
-                          return (
-                            <div
-                              key={row.id}
-                              className="ax-turn-evidence-bar"
-                            >
-                              {!!data.evidence.length && (
-                                <EvidenceRefs
-                                  ids={data.evidence
-                                    .slice(0, 5)
-                                    .map((e) => e.id)}
-                                  result={data}
-                                  inspect={(sourceId, tab) => {
-                                    setInspected(row.id);
-                                    open({
-                                      tab: tab ?? "evidence",
-                                      id: sourceId,
-                                    });
-                                  }}
-                                />
-                              )}
-                            </div>
-                          );
-                        }
-                        if (data) {
-                          return (
-                            <div key={row.id} className="ax-chat-analysis">
-                              <InvestigationCanvas
-                                row={row}
-                                result={data}
-                                context={contextFor(row, data)}
-                                patch={
-                                  request &&
-                                  (async (payload) =>
-                                    updateRow(
-                                      await request<Entry>(
-                                        `/investigations/${row.id}`,
-                                        "PATCH",
-                                        payload,
-                                      ),
-                                    ))
-                                }
-                              />
-                            </div>
-                          );
-                        }
-                        return (
-                          <div key={row.id} className="ax-job" role="status">
-                            <LoaderCircle
-                              size={16}
-                              className="motion-safe:animate-spin"
-                            />
-                            <div>
-                              <h3>{row.title}</h3>
-                              <p>
-                                {row.status === "failed" &&
-                                "error" in row.body
-                                  ? row.body.error
-                                  : `Deep analysis ${row.status}…`}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-
                       {turn.comparison && (
                         <TurnComparisonView
                           comparison={turn.comparison}
-                          onRetry={() => void compareTurn(turn)}
-                          onInspectSource={(sourceId) =>
-                            open({ tab: "evidence", id: sourceId })
+                          partial={
+                            comparingTurnId === turn.id
+                              ? comparisonText
+                              : undefined
                           }
+                          onRetry={() => void compareTurn(turn)}
+                          onInspectSource={(sourceId) => setInspected(sourceId)}
                         />
                       )}
 
@@ -1281,28 +1122,19 @@ function InvestigationDesk({
                           )}
 
                           {request && (
-                            <div className="ax-turn-feedback">
-                              <button
-                                type="button"
-                                className="ax-turn-action"
-                                aria-label="Helpful response"
-                                aria-pressed={turn.feedback === "up"}
-                                onClick={() => void submitFeedback(turn, "up")}
-                              >
-                                <ThumbsUp size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                className="ax-turn-action"
-                                aria-label="Unhelpful response"
-                                aria-pressed={turn.feedback === "down"}
-                                onClick={() =>
-                                  void submitFeedback(turn, "down")
-                                }
-                              >
-                                <ThumbsDown size={13} />
-                              </button>
-                            </div>
+                            <SaveMemory
+                              turn={turn}
+                              request={request}
+                              path={path}
+                              update={(updated) => {
+                                setTurns((rows) =>
+                                  rows.map((r) =>
+                                    r.id === updated.id ? updated : r,
+                                  ),
+                                );
+                                refresh((n) => n + 1);
+                              }}
+                            />
                           )}
                         </div>
                       )}
@@ -1337,10 +1169,8 @@ function InvestigationDesk({
                   Boolean(busyTurnId)
                 }
                 run={() => void run()}
-                followUp={!!result || turns.length > 0}
-                suggestions={
-                  result?.followUps?.length ? result.followUps : turnSuggestions
-                }
+                followUp={turns.length > 0}
+                suggestions={turnSuggestions}
                 choose={draft}
                 activeArtifact={artifactContext}
                 onClearArtifactContext={() => setArtifactContext(undefined)}
@@ -1358,53 +1188,51 @@ function InvestigationDesk({
         </footer>
       </div>
 
-      {openArtifact && splitDesktop && (
-        <ArtifactWorkspace
-          artifacts={chatArtifacts}
-          activeId={openArtifact.id}
-          onSelect={(id) => setActiveArtifactId(id)}
-          onClose={() => setActiveArtifactId(null)}
-          onAskAboutArtifact={(art, q) => {
-            setArtifactContext(art);
-            void run(q, { title: art.title, summary: art.summary });
-          }}
-          context={genUiContext}
-        />
-      )}
-
+      {splitDesktop && artifactWorkspace}
       {openArtifact && !splitDesktop && (
         <Drawer
           open
-          close={() => setActiveArtifactId(null)}
+          close={() => selectArtifact(null)}
           title={openArtifact.title}
           description={openArtifact.subtitle ?? "Interactive artifact"}
           side="right"
           wide
           restore={restore}
         >
-          <GenerativeUiList
-            blocks={openArtifact.blocks}
-            context={{ ...genUiContext, compact: true }}
-          />
+          {artifactWorkspace}
         </Drawer>
       )}
 
-      {view && (
-        <InvestigationInspector
-          context={inspectorContext}
-          row={inspectorRow}
+      {view && memory && request && (
+        <Drawer
+          open
+          wide
+          title={`${workspace || domain} · Persistent Memory`}
+          description="Hindsight Memory Studio"
           restore={restore}
+          close={closeStudio}
+        >
+          <MemoryStudio
+            live={live}
+            offline={offline}
+            request={request}
+            memory={memory}
+            benchmarks={benchmarks}
+            inspect={setInspected}
+            refresh={() => refresh((n) => n + 1)}
+            compare={view === "compare"}
+            task={task}
+          />
+        </Drawer>
+      )}
+      {inspected && (
+        <SourceRecordDrawer
+          source={inspected}
+          close={() => setInspected(undefined)}
           fetchRecord={fetchRecord}
-          benchmarks={benchmarks}
-          memory={memory}
-          request={request}
-          task={task || submitted}
-          close={closeInspector}
-          setView={setView}
-          view={view}
+          restore={restore}
         />
       )}
-
       {history && !libraryDock && (
         <Drawer
           open

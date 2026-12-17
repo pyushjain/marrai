@@ -1,183 +1,130 @@
-import { useState } from "react";
-import {
-  ArrowUpRight,
-  BrainCircuit,
-  CheckCircle2,
-  ChevronDown,
-  ChevronRight,
-  CircleOff,
-  Clock3,
-  LoaderCircle,
-  ShieldAlert,
-  Sparkles,
-} from "lucide-react";
 import type {
+  AxiomTurn,
   MemoryActivityStep,
   MemoryAttribution,
+  MemoryUnit,
+  SyncEvent,
 } from "@marrai/contracts";
+import { BrainCircuit, Check } from "lucide-react";
 import { dateLabel, humanize } from "./model";
 
+const networks = {
+  experience: "Experience",
+  world: "World fact",
+  observation: "Observation",
+};
+export function memoryCounts(units: MemoryUnit[]) {
+  const parts = Object.entries(networks).flatMap(([key, label]) => {
+    const n = units.filter((m) => m.factType === key).length;
+    return n ? [`${n} ${label.toLowerCase()}${n === 1 ? "" : "s"}`] : [];
+  });
+  const other = units.filter((m) => !m.factType).length;
+  if (other) parts.push(other + " unclassified");
+  return parts.join(" · ");
+}
+
+export function MemoryCards({
+  units,
+  inspect,
+}: {
+  units: (MemoryUnit | MemoryAttribution)[];
+  inspect: (id: string) => void;
+}) {
+  return (
+    <div className="hs-list">
+      {units.map((m) => {
+        const text = m.text
+          .replace(
+            /Source record:\s*[0-9a-f-]+\.?\s*(Data origin:\s*\w+\.?)?/gi,
+            "",
+          )
+          .trim();
+        const label = m.category !== "unknown" ? humanize(m.category) : "";
+        return (
+          <article key={m.id} className="hs-card">
+            <header>
+              <span className="hs-badge" data-type={m.factType}>
+                {m.factType ? networks[m.factType] : "Memory"}
+              </span>
+              {label} {m.origin === "synthetic" && <span>Study scenario</span>}
+              {m.at && <time>{dateLabel(m.at)}</time>}
+            </header>
+            {"title" in m && m.title !== text && <strong>{m.title}</strong>}
+            <p>{text}</p>
+            {"influence" in m && m.influence && <small>{m.influence}</small>}
+            {m.sourceId && (
+              <button className="hs-link" onClick={() => inspect(m.sourceId!)}>
+                View source ↗
+              </button>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
 export function MemoryActivity({
   memoryEnabled,
-  steps = [],
-  memories = [],
-  running = false,
+  steps,
+  memories,
+  running,
   onInspectSource,
+  retention,
+  events,
 }: {
   memoryEnabled: boolean;
-  steps?: MemoryActivityStep[];
-  memories?: MemoryAttribution[];
-  running?: boolean;
-  onInspectSource?: (sourceId: string) => void;
+  steps: MemoryActivityStep[];
+  memories: MemoryAttribution[];
+  running: boolean;
+  onInspectSource: (id: string) => void;
+  retention?: AxiomTurn["memoryRetention"];
+  events?: SyncEvent[];
 }) {
-  const [expanded, setExpanded] = useState(false);
-
-  const visibleSteps = steps.filter((s) => s.label);
-  const count = memories.length;
-  const unavailable = visibleSteps.some((s) => s.phase === "unavailable");
-  const saving = visibleSteps.some((s) => s.phase === "saving_learning");
-
-  if (!running && !visibleSteps.length && !count && memoryEnabled) {
-    return null;
-  }
-
-  const summaryLabel = !memoryEnabled
-    ? "Memory off · Stateless response"
-    : running
-      ? visibleSteps.at(-1)?.label ?? "Checking project memory…"
-      : count > 0
-        ? `${count} relevant ${count === 1 ? "memory" : "memories"} used`
-        : saving
-          ? "Prepared confirmed learning for Hindsight"
-          : unavailable
-            ? "Project memory unavailable for this turn"
-            : "Project memory checked · 0 matches";
-
-  const hasDetails = visibleSteps.length > 0 || count > 0;
-
+  const job = events?.find((e) => e.source_id === retention?.sourceId);
+  const retained =
+    retention?.status === "retained" ||
+    (job?.status === "completed" && job.result?.confirmedAt);
+  const status = memories.length
+    ? "recalled " + memoryCounts(memories)
+    : steps.some((s) => s.phase === "unavailable")
+      ? "unavailable"
+      : steps.some((s) => s.phase === "completed" && s.count === 0)
+        ? "checked · 0 matching memories"
+        : running
+          ? "checking…"
+          : "· no recall recorded";
+  if (!memoryEnabled && !retention?.sourceId) return null;
   return (
-    <div
-      className="ax-mem-activity"
-      data-mode={memoryEnabled ? "on" : "off"}
-      data-active={running || count > 0}
-    >
-      <button
-        type="button"
-        className="ax-mem-activity-toggle"
-        aria-expanded={expanded}
-        disabled={!hasDetails}
-        onClick={() => hasDetails && setExpanded((v) => !v)}
-      >
-        <span className="ax-mem-activity-icon" aria-hidden="true">
-          {running ? (
-            <LoaderCircle size={13} className="motion-safe:animate-spin" />
-          ) : !memoryEnabled ? (
-            <CircleOff size={13} />
-          ) : unavailable ? (
-            <ShieldAlert size={13} />
-          ) : count > 0 ? (
-            <BrainCircuit size={13} />
+    <div className="hs-ribbon">
+      {memoryEnabled && (
+        <details>
+          <summary>
+            <BrainCircuit size={14} /> Hindsight {status}
+          </summary>
+          {memories.length > 0 ? (
+            <MemoryCards units={memories} inspect={onInspectSource} />
           ) : (
-            <Sparkles size={13} />
+            <p>
+              {steps.at(-1)?.detail ??
+                steps.at(-1)?.label ??
+                "No recall activity for this turn."}
+            </p>
           )}
-        </span>
-        <span className="ax-mem-activity-label">{summaryLabel}</span>
-        {count > 0 && !running && (
-          <span className="ax-mem-activity-meta">Hindsight</span>
-        )}
-        {hasDetails && (
-          <span className="ax-mem-activity-chevron" aria-hidden="true">
-            {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          </span>
-        )}
-      </button>
-
-      {(expanded || (running && visibleSteps.length > 0)) && (
-        <div className="ax-mem-activity-body">
-          {visibleSteps.length > 0 && (
-            <ol
-              className="ax-mem-steps"
-              aria-label="Memory execution steps"
-            >
-              {visibleSteps.map((step) => (
-                <li
-                  key={step.id}
-                  className="ax-mem-step"
-                  data-status={step.status}
-                >
-                  <span className="ax-mem-step-dot" aria-hidden="true">
-                    {step.status === "running" ? (
-                      <LoaderCircle
-                        size={11}
-                        className="motion-safe:animate-spin"
-                      />
-                    ) : step.status === "completed" ? (
-                      <CheckCircle2 size={11} />
-                    ) : step.status === "unavailable" ? (
-                      <ShieldAlert size={11} />
-                    ) : (
-                      <Clock3 size={11} />
-                    )}
-                  </span>
-                  <div className="ax-mem-step-copy">
-                    <strong>{step.label}</strong>
-                    {step.detail && <span>{step.detail}</span>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-
-          {expanded && count > 0 && (
-            <div className="ax-mem-cards" aria-label="Recalled business memories">
-              {memories.map((m) => (
-                <article key={m.id} className="ax-mem-item">
-                  <header className="ax-mem-item-head">
-                    <span className="ax-mem-cat">{humanize(m.category)}</span>
-                    {m.at && (
-                      <time dateTime={m.at} className="ax-mem-date">
-                        {dateLabel(m.at)}
-                      </time>
-                    )}
-                  </header>
-                  <h4 className="ax-mem-item-title">{m.title}</h4>
-                  <p className="ax-mem-item-text">{m.text}</p>
-                  {m.decisionOrOutcome &&
-                    m.decisionOrOutcome !== m.title &&
-                    m.decisionOrOutcome !== m.text && (
-                      <p className="ax-mem-outcome">
-                        <strong>Outcome / decision:</strong>{" "}
-                        {m.decisionOrOutcome}
-                      </p>
-                    )}
-                  {m.influence && (
-                    <p className="ax-mem-influence">
-                      <Sparkles size={11} />
-                      <span>{m.influence}</span>
-                    </p>
-                  )}
-                  <footer className="ax-mem-item-foot">
-                    {onInspectSource ? (
-                      <button
-                        type="button"
-                        className="ax-mem-source-btn"
-                        onClick={() => onInspectSource(m.sourceId)}
-                      >
-                        <span>{m.sourceLabel ?? "View source record"}</span>
-                        <ArrowUpRight size={11} />
-                      </button>
-                    ) : (
-                      <span className="ax-mem-source-static">
-                        {m.sourceLabel ?? "Verified project record"}
-                      </span>
-                    )}
-                  </footer>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
+        </details>
       )}
+      {retained ? (
+        <span>
+          <Check size={12} /> Retained to Hindsight
+        </span>
+      ) : retention?.status === "queued" ? (
+        <small>
+          {job?.status === "failed"
+            ? "Retention failed"
+            : job?.status === "running"
+              ? "Retaining…"
+              : "Retention queued"}
+        </small>
+      ) : null}
     </div>
   );
 }
