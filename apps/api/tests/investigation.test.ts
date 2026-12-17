@@ -42,7 +42,7 @@ function fakeProvider(steps: { tool: string; input: Record<string, unknown> }[])
       const memory = input.memories[0];
       const ids = [
         ...(evidence ? [evidence.id] : []),
-        ...(memory ? [memory.sourceId] : []),
+        ...(memory?.sourceId ? [memory.sourceId] : []),
       ];
       return {
         synthesis: {

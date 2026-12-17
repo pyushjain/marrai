@@ -63,3 +63,102 @@ test(
     }
   },
 );
+
+import Fastify from "fastify";
+import { benchmarkRoutes, type paired } from "../src/evaluation/benchmark.ts";
+import type { Store, NewEntry } from "../src/db.ts";
+test("inline concurrent benchmarks persist one completed result without a queue", async (t) => {
+  const app = Fastify();
+  t.after(() => app.close());
+  let writes = 0,
+    runs = 0;
+  const store = {
+    project: { id: crypto.randomUUID() },
+    add: async (e: NewEntry) => {
+      writes++;
+      return { ...e, status: e.status ?? "completed" };
+    },
+  } as unknown as Store;
+  benchmarkRoutes(
+    app,
+    async () => store,
+    async () => {
+      runs++;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return { on: { provider: "groq" } } as Awaited<ReturnType<typeof paired>>;
+    },
+  );
+  const post = () =>
+    app.inject({
+      method: "POST",
+      url: "/v1/projects/test/benchmark",
+      payload: { task: "Which action?" },
+    });
+  const responses = await Promise.all([post(), post()]);
+  for (const response of responses)
+    assert.equal(response.json().status, "completed");
+  assert.equal(writes, 1);
+  assert.equal(runs, 1);
+});
+
+test("comparison counts recalled networks and quotes only supported changes", async () => {
+  const { buildComparisonDiff, enrichMemories } =
+    await import("../src/workflows/ui-builder.ts");
+  const answer =
+    "Avoid metadata rewrites because they failed. Stay within six hours of marketing capacity.";
+  const units = enrichMemories(
+    [
+      {
+        id: "world",
+        factType: "world",
+        text: "Competitor expanded.",
+        origin: "live",
+        at: null,
+        category: "competitor_event",
+      },
+      {
+        id: "lesson",
+        factType: "experience",
+        text: "Metadata rewrites failed.",
+        origin: "live",
+        at: null,
+        category: "learned_insight",
+      },
+      {
+        id: "limit",
+        factType: "observation",
+        text: "Six hours of marketing capacity.",
+        origin: "unknown",
+        at: null,
+        category: "constraint",
+      },
+    ],
+    answer,
+    new Map(),
+  );
+  assert.equal(units[0].id, "lesson");
+  const off = {
+    answer: "Rewrite all pages.",
+    memoryEnabled: false,
+    memoriesUsed: 0,
+    evidenceCount: 0,
+    latencyMs: 1,
+  };
+  const on = {
+    ...off,
+    memoryEnabled: true,
+    memories: units,
+    answer,
+    memoriesUsed: 3,
+  };
+  const d = buildComparisonDiff(off, on);
+  assert.equal(d.recalledExperiencesCount, 1);
+  assert.equal(d.recalledObservationsCount, 1);
+  assert.equal(d.recalledWorldFactsCount, 1);
+  assert.equal(d.avoidedPitfalls?.length, 1);
+  assert.equal(d.respectedConstraints.length, 1);
+  assert.deepEqual(
+    buildComparisonDiff(off, { ...on, answer: off.answer }).avoidedPitfalls,
+    [],
+  );
+});

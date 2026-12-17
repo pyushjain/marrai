@@ -45,13 +45,55 @@ test("official Hindsight client sends stable source documents, reads returned un
     ) {
       res.end(JSON.stringify({ banks: [{ bank_id: bankId }] }));
     } else if (req.method === "PUT" && req.url === bankPath) {
-      assert.match(body.reflect_mission, /source-grounded/);
+      assert.match(body.reflect_mission, /persistent AI search/);
+      assert.equal(body.mission, body.reflect_mission);
+      assert.equal(body.name, "test.example — Axiom Memory");
+      assert.deepEqual(body.disposition, {
+        skepticism: 4,
+        literalism: 3,
+        empathy: 3,
+      });
       res.end(JSON.stringify({ bank_id: bankId }));
+    } else if (
+      req.url?.startsWith(bankPath + "/directives") ||
+      req.url?.startsWith(bankPath + "/mental-models")
+    ) {
+      if (req.method === "GET") {
+        if (req.url.includes("detail=content")) {
+          res.writeHead(501);
+          res.end("{}");
+        } else res.end(JSON.stringify({ items: [], total: 0 }));
+      } else {
+        if (req.url.includes("mental-models")) {
+          assert.equal(body.trigger.refresh_after_consolidation, true);
+          assert.ok(body.source_query);
+        } else {
+          assert.equal(body.is_active, true);
+          assert.ok(body.content);
+        }
+        res.end(JSON.stringify(body));
+      }
     } else if (req.method === "POST" && req.url === `${bankPath}/memories`) {
       assert.equal(body.items[0].document_id, sourceId);
       assert.equal(body.items[0].metadata.sourceId, sourceId);
       assert.equal(body.items[0].update_mode, "replace");
       assert.equal(body.async, false);
+      const item = body.items[0];
+      assert.ok(
+        Object.values(item.metadata).every((v) => typeof v === "string"),
+      );
+      assert.ok(item.tags.includes("domain:test.example"));
+      if (
+        ["competitor_event", "visibility_observation"].includes(
+          item.metadata.category,
+        )
+      ) {
+        assert.match(item.context, /Objective external/);
+        assert.equal(item.content, "Only one writer.");
+      } else {
+        assert.match(item.context, /assistant .*Axiom/);
+        assert.match(item.content, /^I /);
+      }
       res.end(
         JSON.stringify({
           success: true,
@@ -63,12 +105,28 @@ test("official Hindsight client sends stable source documents, reads returned un
     } else if (
       req.method === "POST" &&
       req.url === `${bankPath}/memories/recall`
-    )
+    ) {
+      assert.deepEqual(body.types, ["experience", "observation", "world"]);
+      assert.equal(body.budget, "mid");
+      assert.equal(body.max_tokens, 2400);
       res.end(
         JSON.stringify({
           results: [
             {
+              id: "belief",
+              type: "observation",
+              text: "A small team.",
+              context: "Consolidated",
+            },
+            {
+              id: "measurement",
+              type: "world",
+              document_id: "external",
+              text: "An observation.",
+            },
+            {
               id: "fact-1",
+              type: "experience",
               document_id: sourceId,
               text: "Only one writer.",
               metadata: { category: "constraint", origin: "synthetic" },
@@ -76,10 +134,18 @@ test("official Hindsight client sends stable source documents, reads returned un
           ],
         }),
       );
-    else if (req.method === "POST" && req.url === `${bankPath}/reflect`)
-      res.end(
-        JSON.stringify({ text: "A smaller change may fit the budget." }),
+    } else if (req.url?.startsWith(bankPath + "/memories/list")) {
+      const type = new URL(req.url, "http://localhost").searchParams.get(
+        "type",
       );
+      res.end(
+        JSON.stringify({
+          total: 1,
+          items: [{ id: type, text: "Bank unit", fact_type: type }],
+        }),
+      );
+    } else if (req.method === "POST" && req.url === `${bankPath}/reflect`)
+      res.end(JSON.stringify({ text: "A smaller change may fit the budget." }));
     else {
       res.writeHead(404);
       res.end("{}");
@@ -91,7 +157,8 @@ test("official Hindsight client sends stable source documents, reads returned un
   process.env.HINDSIGHT_API_KEY = "local-test-only";
   process.env.HINDSIGHT_BANK_PREFIX = "marrai";
   try {
-    const { memory, probeMemory } = await import("../src/providers/memory.ts");
+    const { memory, probeMemory, bankLive } =
+      await import("../src/providers/memory.ts");
     const { statuses } = await import("../src/providers/status.ts");
     const e = {
       sourceId,
@@ -103,28 +170,52 @@ test("official Hindsight client sends stable source documents, reads returned un
     await probeMemory();
     await memory.provision(p);
     assert.equal((await memory.retain(p, e)).documentId, sourceId);
-    const [unit] = await memory.recall(p, "What budget applies?");
-    assert.equal(unit.sourceId, sourceId);
-    assert.equal(unit.score, undefined);
-    assert.match(
-      (await memory.reflect(p, "What change fits?")).text,
-      /budget/,
+    for (const category of [
+      "competitor_event",
+      "visibility_observation",
+      "user_feedback",
+      "business_context",
+      "decision",
+      "learned_insight",
+    ] as const)
+      await memory.retain(p, { ...e, category });
+    const [belief, world, unit] = await memory.recall(
+      p,
+      "What budget applies?",
     );
+    assert.equal(belief.factType, "observation");
+    assert.equal(belief.sourceId, undefined);
+    assert.equal(belief.context, "Consolidated");
+    assert.equal(world.factType, "world");
+    assert.equal(world.sourceId, undefined);
+    assert.equal(unit.factType, "experience");
+    assert.equal(unit.sourceId, sourceId);
+    assert.equal(
+      requests.filter((v) => v.startsWith("POST " + bankPath + "/directives"))
+        .length,
+      3,
+    );
+    assert.equal(
+      requests.filter((v) =>
+        v.startsWith("POST " + bankPath + "/mental-models"),
+      ).length,
+      2,
+    );
+    const live = await bankLive(p);
+    assert.equal(live.units.length, 3);
+    assert.equal(live.counts.observation, 1);
+    assert.equal(live.counts.mentalModels, null);
+    assert.equal(await bankLive(p), live);
+    assert.equal(unit.score, undefined);
+    assert.match((await memory.reflect(p, "What change fits?")).text, /budget/);
     asyncOnly = true;
     await assert.rejects(memory.retain(p, e));
-    assert.deepEqual(requests, [
-      "GET /v1/default/banks?limit=1",
-      `PUT ${bankPath}`,
-      `POST ${bankPath}/memories`,
-      `POST ${bankPath}/memories/recall`,
-      `POST ${bankPath}/reflect`,
-      `POST ${bankPath}/memories`,
-    ]);
-
+    await memory.provision(p);
+    assert.equal(requests.filter((r) => r.startsWith("PUT")).length, 1);
     inferenceOnly = true;
     for (const run of [
       probeMemory,
-      () => memory.provision(p),
+      () => memory.provision({ ...p, id: crypto.randomUUID() }),
       () => memory.retain(p, e),
       () => memory.recall(p, "What budget applies?"),
       () => memory.reflect(p, "What change fits?"),

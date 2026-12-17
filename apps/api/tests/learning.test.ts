@@ -46,7 +46,7 @@ const fixture: ReasoningProvider = {
         rationale: "Test rationale",
         observations: "No search samples",
         historicalLessons: latest?.text ?? "No history",
-        evidenceIds: latest ? [latest.sourceId] : [],
+        evidenceIds: latest?.sourceId ? [latest.sourceId] : [],
         effort: "Small",
         uncertainty: "Low sample",
         alternatives: "Seasonality",
@@ -120,3 +120,50 @@ test(
     }
   },
 );
+
+test("grounded recall preserves native memories and excludes unverified document sources", async () => {
+  const { groundedRecall } = await import("../src/workflows/strategy.ts");
+  const project = {
+    id: randomUUID(),
+    demo: false,
+    domain: "example.com",
+    profile: {},
+    org_id: "org_test",
+    competitors: [],
+  };
+  const sourceId = randomUUID(),
+    foreign = randomUUID();
+  const store = {
+    project,
+    db: {
+      async query(sql: string, values: unknown[]) {
+        assert.match(sql, /project_id=\$1/);
+        assert.deepEqual(values, [project.id, [sourceId, foreign]]);
+        return { rows: [{ id: sourceId }] };
+      },
+    },
+  } as unknown as Store;
+  const base = {
+    text: "Historical lesson",
+    category: "unknown",
+    origin: "unknown",
+    at: null,
+  };
+  const mem: MemoryProvider = {
+    provision: async () => {},
+    retain: async () => ({}),
+    reflect: async () => ({ text: "" }),
+    recall: async () => [
+      { ...base, id: "experience", factType: "experience" },
+      { ...base, id: "belief", factType: "observation" },
+      { ...base, id: "world", sourceId, factType: "world" },
+      { ...base, id: "foreign", sourceId: foreign, factType: "experience" },
+    ],
+  };
+  const units = await groundedRecall(store, "Which experiments worked?", mem);
+  assert.deepEqual(
+    units.map((m) => m.id),
+    ["experience", "belief", "world"],
+  );
+  validateRefs([], [], units.slice(0, 2));
+});

@@ -5,6 +5,7 @@ import Fastify from "fastify";
 import type { AxiomEvent, AxiomTurn, Entry } from "@marrai/contracts";
 import type { NewEntry, Store } from "../src/db.ts";
 import type { ConversationProvider } from "../src/providers/reasoning.ts";
+import { learningRoutes } from "../src/workflows/routes.ts";
 import { conversationRoutes } from "../src/workflows/conversation-routes.ts";
 import { answerConversation } from "../src/workflows/conversation.ts";
 
@@ -129,6 +130,16 @@ function fixture(provider: ConversationProvider) {
           return {
             rows: records.filter((r) => (args[1] as string[]).includes(r.id)),
           };
+        if (sql.includes("insert into marrai.jobs")) {
+          jobs.push({
+            id: String(args[1]),
+            kind: "retain",
+            payload: args[2] as object,
+          });
+          return { rows: [{ lease: randomUUID() }] };
+        }
+        if (sql.includes("update marrai.jobs"))
+          return { rows: [], rowCount: 1 };
         if (sql.includes("count(*)")) return { rows: [{ n: jobs.length }] };
         if (sql.includes("pg_advisory_xact_lock") || sql.includes("for update"))
           return { rows: [] };
@@ -168,11 +179,12 @@ function fixture(provider: ConversationProvider) {
     },
   };
   const app = Fastify();
+  learningRoutes(app, async () => store as unknown as Store);
   conversationRoutes(
     app,
     async () => store as unknown as Store,
-    (s, messages, onText, queue, _provider, onProgress, options) =>
-      answerConversation(s, messages, onText, queue, provider, onProgress, options),
+    (s, messages, onText, _provider, onProgress, options) =>
+      answerConversation(s, messages, onText, provider, onProgress, options),
   );
   const path = "/v1/projects/test/conversations/main";
   return {
@@ -216,7 +228,7 @@ test("greetings, explanations and contextual follow-ups stream without creating 
   let call = 0;
   const { app, jobs, records, path, send } = fixture(
     async ({ messages, tools, onText }) => {
-      assert.ok(tools.start_investigation);
+      assert.equal(tools.start_investigation, undefined);
       assert.deepEqual(
         messages,
         questions
@@ -260,38 +272,7 @@ test("greetings, explanations and contextual follow-ups stream without creating 
   assert.ok(records.every((r) => r.kind === "axiom_turn"));
 });
 
-test("only an explicit investigation tool queues work and its result stays in the same chat", async (t) => {
-  const task =
-    "Analyze visibility, citation gaps and site issues across competitors";
-  const { app, jobs, records, path, send } = fixture(
-    async ({ tools, onText }) => {
-      const execute = tools.start_investigation.execute!;
-      const options = { toolCallId: "job", messages: [], context: undefined };
-      const result = await execute({ task }, options);
-      assert.deepEqual(await execute({ task }, options), result);
-      onText("I’ll run the analysis in the background.");
-      return metadata;
-    },
-  );
-  t.after(() => app.close());
-  await send(task);
-  assert.equal(jobs.length, 1);
-  assert.deepEqual(jobs[0].payload, {
-    task,
-    transcript: [{ role: "user", content: task }],
-  });
-  const job = records.find(({ id }) => id === jobs[0].id)!;
-  job.status = "completed";
-  job.body = {
-    task,
-    summary: "The citation gap is concentrated in comparison prompts.",
-  };
-  const [turn] = (await app.inject(path)).json<AxiomTurn[]>();
-  assert.equal(turn.investigations[0].id, job.id);
-  assert.equal(turn.investigations[0].body.summary, job.body.summary);
-});
-
-test("multiple inline tools preserve evidence and approval cards without queuing work", async (t) => {
+test("multiple inline tools preserve evidence and approval cards and queue only learned experience", async (t) => {
   const options = { toolCallId: "inline", messages: [], context: undefined };
   const { app, records, jobs, path, send } = fixture(
     async ({ tools, onText }) => {
@@ -329,7 +310,11 @@ test("multiple inline tools preserve evidence and approval cards without queuing
     "Summarize our current site audit and save my decision to prioritize comparison pages.",
   );
   const [turn] = (await app.inject(path)).json<AxiomTurn[]>();
-  assert.deepEqual(jobs, []);
+  assert.deepEqual(
+    jobs.map((j) => j.kind),
+    ["retain"],
+  );
+  assert.equal(turn.memoryRetention?.status, "queued");
   assert.equal(turn.investigations.length, 1);
   const result = turn.investigations[0].body;
   assert.ok(
@@ -353,7 +338,7 @@ test("multiple inline tools preserve evidence and approval cards without queuing
 });
 
 test("chats can be listed, searched, renamed, saved and deleted", async (t) => {
-  const { app, path, records, send } = fixture(async ({ onText }) => {
+  const { app, records } = fixture(async ({ onText }) => {
     onText("Useful answer.");
     return metadata;
   });
@@ -382,9 +367,8 @@ test("chats can be listed, searched, renamed, saved and deleted", async (t) => {
   assert.equal(renamed.json().title, "Visibility trend review");
   assert.equal(renamed.json().saved, true);
   assert.equal(
-    (
-      await app.inject("/v1/projects/test/conversations?query=trend")
-    ).json()[0].id,
+    (await app.inject("/v1/projects/test/conversations?query=trend")).json()[0]
+      .id,
     id,
   );
   assert.equal(
@@ -399,7 +383,10 @@ test("chats can be listed, searched, renamed, saved and deleted", async (t) => {
     (await app.inject("/v1/projects/test/conversations")).json().length,
     0,
   );
-  assert.equal((await app.inject("/v1/projects/test/conversations/main")).statusCode, 200);
+  assert.equal(
+    (await app.inject("/v1/projects/test/conversations/main")).statusCode,
+    200,
+  );
 });
 
 test("a failed response can be retried in place", async (t) => {
@@ -436,21 +423,20 @@ test("a failed response can be retried in place", async (t) => {
   assert.equal(conversations.length, 1);
 });
 
-test("memory OFF omits Hindsight tools, records disabled activity, and propagates to background investigations", async (t) => {
+test("memory OFF omits Hindsight tools, records disabled activity", async (t) => {
   const seenModes: (boolean | undefined)[] = [];
-  const { app, jobs, path } = fixture(async ({ tools, memoryEnabled, onText }) => {
-    seenModes.push(memoryEnabled);
-    assert.equal(memoryEnabled, false);
-    assert.equal(tools.recall_business_experience, undefined);
-    assert.equal(tools.record_user_feedback, undefined);
-    assert.ok(tools.get_brand_visibility);
-    await tools.start_investigation.execute!(
-      { task: "Analyze visibility without historical memory" },
-      { toolCallId: "bg-off", messages: [], context: undefined },
-    );
-    onText("Stateless recommendation from live workspace data.");
-    return metadata;
-  });
+  const { app, jobs, path } = fixture(
+    async ({ tools, memoryEnabled, onText }) => {
+      seenModes.push(memoryEnabled);
+      assert.equal(memoryEnabled, false);
+      assert.equal(tools.recall_business_experience, undefined);
+      assert.equal(tools.record_user_feedback, undefined);
+      assert.ok(tools.get_brand_visibility);
+      assert.equal(tools.start_investigation, undefined);
+      onText("Stateless recommendation from live workspace data.");
+      return metadata;
+    },
+  );
   t.after(() => app.close());
 
   const res = await app.inject({
@@ -473,11 +459,7 @@ test("memory OFF omits Hindsight tools, records disabled activity, and propagate
     final.turn.memoryActivity?.some((step) => step.phase === "disabled"),
   );
   assert.deepEqual(seenModes, [false]);
-  assert.equal(jobs.length, 1);
-  assert.equal(
-    (jobs[0].payload as { memoryEnabled?: boolean }).memoryEnabled,
-    false,
-  );
+  assert.equal(jobs.length, 0);
 });
 
 test("on-demand turn comparison runs opposite memory mode and persists diff on the turn", async (t) => {
@@ -509,7 +491,11 @@ test("on-demand turn comparison runs opposite memory mode and persists diff on t
   const turnEvent = firstEvents.at(-1);
   assert.ok(turnEvent?.type === "turn");
   const turnId = turnEvent.turn.id;
-  assert.equal(modes.length, 1, "Initial message must not auto-run two responses");
+  assert.equal(
+    modes.length,
+    1,
+    "Initial message must not auto-run two responses",
+  );
 
   const compareRes = await app.inject({
     method: "POST",
@@ -571,4 +557,98 @@ test("turn feedback and regenerate update the turn in place", async (t) => {
   assert.ok(regenFinal?.type === "turn");
   assert.equal(regenFinal.turn.answer, "Response v2");
   assert.equal(regenFinal.turn.memoryEnabled, false);
+});
+
+import { plainTextSummary } from "../src/workflows/ui-builder.ts";
+import { memory } from "../src/providers/memory.ts";
+test("ordinary questions retrieve native memories before Groq, greetings skip recall", async () => {
+  const s = {
+    project: { id: randomUUID(), domain: "example.com", profile: {} },
+  } as Store;
+  let calls = 0;
+  for (const question of ["hello!", "How do we stack up?"]) {
+    await answerConversation(
+      s,
+      [{ role: "user", content: question }],
+      () => {},
+      async (input) => {
+        assert.equal(input.tools.start_investigation, undefined);
+        if (question.startsWith("How"))
+          assert.match(input.recalledContext!, /\[OBSERVATION\]/);
+        else assert.equal(input.recalledContext, undefined);
+        input.onText("A reply.");
+        return metadata;
+      },
+      undefined,
+      {
+        recall: async () => {
+          calls++;
+          return [
+            {
+              id: "native",
+              text: "New lesson",
+              category: "unknown",
+              origin: "unknown",
+              at: null,
+              factType: "observation",
+            },
+          ];
+        },
+      },
+    );
+  }
+  assert.equal(calls, 1);
+});
+test("plain artifact summary excludes raw markdown tables", () => {
+  assert.equal(
+    plainTextSummary(
+      "# **Revenue**\n| Name | Value |\n| --- | --- |\n| x | y |\nSee [proof](https://example.com) and _check_ `counts`.",
+    ),
+    "Revenue See proof and check counts.",
+  );
+});
+test("saving feedback writes a real source and waits for ingestion", async (t) => {
+  const { app, path, send, records } = fixture(async ({ onText }) => {
+    onText("Compare the two plans.");
+    return metadata;
+  });
+  t.after(() => app.close());
+  t.mock.method(memory, "provision", async () => {});
+  const retain = t.mock.method(memory, "retain", async () => ({
+    confirmedAt: new Date().toISOString(),
+  }));
+  await send("Which plan?");
+  const turn = records.find((r) => r.kind === "axiom_turn")!;
+  const res = await app.inject({
+    method: "PATCH",
+    url: path + "/turns/" + turn.id + "/feedback",
+    payload: { feedback: "down", note: "No budget." },
+  });
+  assert.equal(res.json().memoryRetention.status, "retained");
+  assert.equal(
+    records.find((r) => r.kind === "feedback")?.id,
+    retain.mock.calls[0].arguments[1]!.sourceId,
+  );
+  assert.match(
+    retain.mock.calls[0].arguments[1]!.text,
+    /^I .*rejected.*No budget/,
+  );
+});
+
+test("manual saves report queued status without a receipt when retention fails", async (t) => {
+  const { app, records, jobs } = fixture(async () => metadata);
+  t.after(() => app.close());
+  t.mock.method(memory, "provision", async () => {});
+  t.mock.method(memory, "retain", async () => {
+    throw Error("Unavailable");
+  });
+  const response = await app.inject({
+    method: "POST",
+    url: "/v1/projects/test/memory/experiences",
+    payload: { category: "constraint", title: "Budget", text: "One writer." },
+  });
+  assert.equal(response.statusCode, 202, response.body);
+  assert.equal(response.json().receipt, null);
+  assert.equal(response.json().sourceId, records[0].id);
+  assert.equal(jobs[0].id, records[0].id);
 });
