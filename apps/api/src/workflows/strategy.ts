@@ -136,13 +136,14 @@ export async function groundedRecall(
 ) {
   await mem.provision(s.project);
   const units = await mem.recall(s.project, task);
-  const ids = units.map((m) => m.sourceId);
+  const ids = units.flatMap((m) => (m.sourceId ? [m.sourceId] : []));
+  if (!ids.length) return units;
   const verified = await s.db.query<{ id: string }>(
     "select id from marrai.records where project_id=$1 and id=any($2::uuid[])",
     [s.project.id, ids],
   );
   const allowed = new Set(verified.rows.map((r) => r.id));
-  return units.filter((m) => allowed.has(m.sourceId));
+  return units.filter((m) => !m.sourceId || allowed.has(m.sourceId));
 }
 export function validateRefs(
   ids: string[],
@@ -151,7 +152,7 @@ export function validateRefs(
 ) {
   const allowed = new Set([
     ...evidence.map((e) => e.id),
-    ...units.map((m) => m.sourceId),
+    ...units.flatMap((m) => (m.sourceId ? [m.sourceId] : [])),
   ]);
   if (ids.some((id) => !allowed.has(id)) || (allowed.size && !ids.length))
     throw new ApiError(
@@ -167,7 +168,9 @@ export async function strategist(
   evidence: Evidence[],
   mem: MemoryProvider = memory,
   ai: ReasoningProvider = reasoning,
+  signal?: AbortSignal,
 ): Promise<StrategyResult> {
+  signal?.throwIfAborted();
   const start = Date.now();
   const task = question.parse(input);
   const memories = enabled ? await groundedRecall(s, task, mem) : [];
@@ -180,6 +183,7 @@ export async function strategist(
     start,
     enabled ? "Recalled and verified historical sources" : undefined,
     enabled,
+    signal,
   );
 }
 
@@ -241,8 +245,11 @@ async function plan(
   start: number,
   memoryStep: string | undefined,
   memoryUsed: boolean,
+  signal?: AbortSignal,
 ): Promise<StrategyResult> {
+  signal?.throwIfAborted();
   const answer = await ai.generate({
+    signal,
     domain: s.project.domain,
     task,
     evidence,

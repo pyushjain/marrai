@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { z } from "zod";
+import { logger } from "../logger.ts";
+import { modelSummaries } from "../providers/memory.ts";
 import {
   investigationResult,
-  question,
   toolNames,
   type AxiomArtifact,
   type AxiomUiBlock,
@@ -17,12 +17,10 @@ import {
 import { tool, type ToolSet } from "ai";
 import type { Store } from "../db.ts";
 import { ApiError } from "../errors.ts";
-import {
-  converse,
-  type ConversationMessage,
-} from "../providers/reasoning.ts";
+import { converse, type ConversationMessage } from "../providers/reasoning.ts";
 import { configured } from "../providers/status.ts";
 import {
+  truncateToTokens,
   compactMemoriesForPrompt,
   compactToolResultForModel,
 } from "../providers/token-budget.ts";
@@ -32,6 +30,8 @@ import { tools } from "./tools.ts";
 import {
   buildGenerativeUi,
   enrichMemories,
+  prioritize,
+  plainTextSummary,
   isConstraintMemory,
   isOutcomeMemory,
   isUnsuccessfulMemory,
@@ -45,22 +45,29 @@ export interface AnswerOptions {
   recall?: (s: Store, query: string) => Promise<MemoryUnit[]>;
 }
 
-const MEMORY_TRIGGER_RE =
-  /\b(priorit|recommend|next|improv|strateg|competitor|visibilit|citation|audit|budget|constraint|memory|history|past|previous|remember|feedback|decision|brief|plan|action|declin|drop|gain|focus|where should|what should)\b/i;
+const TRIVIAL_MESSAGE_RE =
+  /^(hi|hello|hey|thanks|thank you|ok|okay|cool|got it|bye)[!.?,\s]*$/i;
 
-const MEMORY_ERROR_CODES = [
-  "not_configured",
-  "authentication_failed",
-  "quota_or_rate_limited",
-  "temporarily_unavailable",
-  "unsupported_capability",
-];
-
+async function learnedContext(s: Store) {
+  const summaries = await modelSummaries(s.project, async () => {
+    const result = await s.db.query<{ text: string }>(
+      "select body->>'hypothesis' as text from marrai.records where project_id=$1 and kind='memory_activity' and body ? 'hypothesis' order by observed_at desc limit 1",
+      [s.project.id],
+    );
+    return result.rows[0]?.text;
+  });
+  return summaries.length
+    ? "[MENTAL MODELS / REFLECTION] " +
+        truncateToTokens(
+          summaries.map((t) => truncateToTokens(t, 155)).join("\n"),
+          330,
+        )
+    : "";
+}
 export async function answerConversation(
   s: Store,
   messages: ConversationMessage[],
   onText: (delta: string) => void,
-  queue: (task: string) => Promise<string>,
   provider = converse,
   onProgress: (
     label: string,
@@ -177,7 +184,7 @@ export async function answerConversation(
       "applying_context",
       "Applying historical context",
       "completed",
-      `${units.length} verified ${units.length === 1 ? "memory" : "memories"} active for this response`,
+      `${units.length} ${units.length === 1 ? "memory" : "memories"} retrieved for this response`,
       units.length,
     );
   };
@@ -192,9 +199,8 @@ export async function answerConversation(
     );
   } else if (
     (options.recall || configured.hindsight) &&
-    MEMORY_TRIGGER_RE.test(latestQuestion)
+    !TRIVIAL_MESSAGE_RE.test(latestQuestion.trim())
   ) {
-    preRecallDone = true;
     onProgress("Retrieving relevant business memories", "memory");
     emitMemoryStep(
       "retrieving",
@@ -202,25 +208,42 @@ export async function answerConversation(
       "running",
     );
     try {
-      const units = await recallFn(s, latestQuestion.slice(0, 500));
+      const [recalled, summary] = await Promise.all([
+        recallFn(s, latestQuestion.slice(-1000)),
+        configured.hindsight
+          ? learnedContext(s).catch((err) => {
+              logger.warn(
+                { err, projectId: s.project.id },
+                "Hindsight summary unavailable",
+              );
+              return "";
+            })
+          : "",
+      ]);
+      preRecallDone = true;
+      const units = prioritize(recalled);
       for (const unit of units) memories.set(unit.id, unit);
       recordRecallPhases(units, true);
-      if (units.length) {
-        const compacted = compactMemoriesForPrompt(units, 850);
-        preRecalledContext = compacted
-          .map(
-            (u, i) =>
-              `[M${i + 1} · ${u.category.replaceAll("_", " ")}${u.at ? ` · ${u.at.slice(0, 10)}` : ""}] ${u.text}`,
-          )
-          .join("\n");
-      }
-    } catch (error) {
-      if (error instanceof ApiError && MEMORY_ERROR_CODES.includes(error.code)) {
-        recordRecallPhases([], false);
-      } else {
-        recordRecallPhases([], false);
-      }
+      const lines = compactMemoriesForPrompt(units, 850).map(
+        (u) =>
+          `[${u.factType === "world" ? "WORLD FACT" : (u.factType?.toUpperCase() ?? "MEMORY")}] ${u.category.replaceAll("_", " ")} · ${u.origin} ${u.at?.slice(0, 10) ?? ""} — ${u.text}`,
+      );
+      preRecalledContext = [...lines, summary].filter(Boolean).join("\n");
+    } catch (err) {
+      logger.warn(
+        { err, projectId: s.project.id },
+        "Hindsight pre-recall failed",
+      );
+      recordRecallPhases([], false);
     }
+  } else if (!TRIVIAL_MESSAGE_RE.test(latestQuestion.trim())) {
+    memoryActivity.push({
+      id: randomUUID(),
+      at: new Date().toISOString(),
+      phase: "unavailable",
+      status: "unavailable",
+      label: "Hindsight is not configured.",
+    });
   }
 
   const permittedTools = memoryEnabled
@@ -334,34 +357,6 @@ export async function answerConversation(
     }
   }
 
-  let job: Promise<string> | undefined;
-  let queued = false;
-  available.start_investigation = tool({
-    description:
-      "Run a substantial multi-stage workspace analysis in the background. Use for deep evidence synthesis across several areas. Simple lookups, conversational follow-ups, and explanations should be handled inline.",
-    inputSchema: z.object({
-      task: question.describe(
-        "Self-contained analysis request, including relevant constraints from the conversation.",
-      ),
-    }),
-    execute: async ({ task }) => {
-      onProgress("Starting a deeper analysis in the background", "tool");
-      job ??= queue(task);
-      try {
-        const investigationId = await job;
-        queued = true;
-        return { status: "queued", investigationId };
-      } catch (error) {
-        return {
-          error:
-            error instanceof ApiError
-              ? error.message
-              : "The analysis could not be scheduled.",
-        };
-      }
-    },
-  });
-
   let answer = "";
   const metadata = await provider({
     domain: s.project.domain,
@@ -377,7 +372,7 @@ export async function answerConversation(
     },
   });
 
-  if (!answer.trim() && !queued && !cards.length)
+  if (!answer.trim() && !cards.length)
     throw new ApiError(
       502,
       "empty_response",
@@ -386,9 +381,11 @@ export async function answerConversation(
 
   // Resolve real source record titles for attributed Hindsight memories.
   const sourceTitles = new Map<string, string>();
-  const memoryList = [...memories.values()].slice(0, 12);
-  if (memoryList.length) {
-    const sourceIds = [...new Set(memoryList.map((m) => m.sourceId))];
+  const memoryList = prioritize([...memories.values()]);
+  if (memoryList.some((m) => m.sourceId)) {
+    const sourceIds = [
+      ...new Set(memoryList.flatMap((m) => (m.sourceId ? [m.sourceId] : []))),
+    ];
     for (const ev of evidence.values()) sourceTitles.set(ev.id, ev.title);
     try {
       const rows = await s.db.query<{ id: string; title: string }>(
@@ -407,7 +404,7 @@ export async function answerConversation(
     ? enrichMemories(memoryList, answer, sourceTitles)
     : [];
 
-  const task = latestQuestion;
+  const task = latestQuestion.slice(-1000);
   const artifact =
     cards.length || evidence.size || memories.size || approvals.length
       ? investigationResult.parse({
@@ -431,9 +428,11 @@ export async function answerConversation(
             ? "disabled"
             : memories.size > 0
               ? "retrieved"
-              : preRecallDone
-                ? "no_matches"
-                : "not_requested",
+              : memoryActivity.some((step) => step.phase === "unavailable")
+                ? "unavailable"
+                : preRecallDone
+                  ? "no_matches"
+                  : "not_requested",
         })
       : undefined;
 
@@ -449,8 +448,37 @@ export async function answerConversation(
     turnId: options.turnId,
   });
 
+  // Do not convert pending approvals into confirmed business decisions.
+  const pendingApproval = toolRecords.some(
+    (t) => t.tool === "record_user_feedback",
+  );
+  const analysis = toolRecords
+    .filter(
+      (t) =>
+        !["record_user_feedback", "recall_business_experience"].includes(
+          t.tool,
+        ),
+    )
+    .map((t) => t.summary)
+    .join(" ");
+  const topic = pendingApproval
+    ? "workspace evidence"
+    : plainTextSummary(latestQuestion, 180);
+  const lesson =
+    plainTextSummary(pendingApproval ? analysis : answer, 500) ||
+    plainTextSummary(analysis, 400);
   return {
     answer,
+    learning:
+      memoryEnabled &&
+      !TRIVIAL_MESSAGE_RE.test(latestQuestion.trim()) &&
+      lesson &&
+      (analysis ||
+        /\b(recommend|prioriti[sz]e|should|start with|publish|focus on|next steps?|action plan|test|avoid|build|optimi[sz]e)\b/i.test(
+          answer,
+        ))
+        ? `I analyzed ${topic} for ${s.project.domain} on ${new Date().toISOString().slice(0, 10)}. I reported the following (no outcome verified): ${lesson}`
+        : undefined,
     artifact,
     memoryEnabled,
     memoryActivity,

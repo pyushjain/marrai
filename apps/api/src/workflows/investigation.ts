@@ -51,30 +51,60 @@ const toolTimeout = (name: ToolName) =>
   name === "recall_business_experience" ? 20000 : 5000;
 
 export function fallbackPlan(task: string, memoryEnabled = true) {
-  const steps: { tool: ToolName; input: Record<string, unknown>; purpose: string }[] = [];
-  const add = (tool: ToolName, input: Record<string, unknown>, purpose: string) => {
+  const steps: {
+    tool: ToolName;
+    input: Record<string, unknown>;
+    purpose: string;
+  }[] = [];
+  const add = (
+    tool: ToolName,
+    input: Record<string, unknown>,
+    purpose: string,
+  ) => {
     if (steps.length < 5 && !steps.some((s) => s.tool === tool))
       steps.push({ tool, input, purpose });
   };
   if (/visibility|share of voice|recommendation rate/i.test(task))
     add("get_brand_visibility", { days: 30 }, "Measure current visibility.");
-  if (/change|trend|month|week|period|compare|since|improv|declin|drop|gain/i.test(task))
-    add("compare_visibility_periods", { days: 30 }, "Compare with the preceding period.");
+  if (
+    /change|trend|month|week|period|compare|since|improv|declin|drop|gain/i.test(
+      task,
+    )
+  )
+    add(
+      "compare_visibility_periods",
+      { days: 30 },
+      "Compare with the preceding period.",
+    );
   if (/competitor|rival|outrank|versus|\bvs\b|against/i.test(task))
     add("analyze_competitors", { days: 30 }, "Compare tracked competitors.");
   if (/citation|source|cite|link|reference/i.test(task))
-    add("analyze_citation_sources", { days: 30 }, "See which sources answers cite.");
+    add(
+      "analyze_citation_sources",
+      { days: 30 },
+      "See which sources answers cite.",
+    );
   if (/gap|missing|prompt|question|absent|lose|losing/i.test(task))
-    add("identify_citation_gaps", { days: 30 }, "Find prompts where competitors appear without you.");
+    add(
+      "identify_citation_gaps",
+      { days: 30 },
+      "Find prompts where competitors appear without you.",
+    );
   if (/keyword|search console|organic/i.test(task))
     add("get_keyword_performance", {}, "Review keyword position movement.");
   if (/audit|site|technical|page|index|crawl/i.test(task))
     add("get_site_audit", {}, "Review the latest site audit.");
   if (/action plan|prioritize|recommendations|next steps/i.test(task))
-    add("generate_action_plan", {}, "Prioritize actions backed by project evidence.");
+    add(
+      "generate_action_plan",
+      {},
+      "Prioritize actions backed by project evidence.",
+    );
   if (
     memoryEnabled &&
-    /memory|history|previous|learn|constraint|budget|past|decision|earlier/i.test(task)
+    /memory|history|previous|learn|constraint|budget|past|decision|earlier/i.test(
+      task,
+    )
   )
     add(
       "recall_business_experience",
@@ -200,8 +230,13 @@ export async function investigateTask(
   const history = (await s.list<InvestigationResult>("investigation", 5))
     .filter((r) => r.status === "completed")
     .map((r) => ({ title: r.title, summary: r.body.summary.slice(0, 400) }));
-  const parent = parentId ? await s.get<InvestigationResult>("investigation", parentId) : undefined;
-  const conversation = parent && { question: parent.body.task, summary: parent.body.summary.slice(0, 1200) };
+  const parent = parentId
+    ? await s.get<InvestigationResult>("investigation", parentId)
+    : undefined;
+  const conversation = parent && {
+    question: parent.body.task,
+    summary: parent.body.summary.slice(0, 1200),
+  };
   const allowedTools = memoryEnabled
     ? toolCatalog
     : toolCatalog.filter(
@@ -253,11 +288,14 @@ export async function investigateTask(
   let memoryRecall: InvestigationResult["memoryRecall"] = memoryEnabled
     ? "not_requested"
     : "disabled";
-  const effectiveRecall = memoryEnabled
-    ? recall
-    : async () => [];
-  const ctx = toolContext(s, evidence, approvals, effectiveRecall, (title, description) =>
-    event("approval", `Approval needed: ${title}`, description),
+  const effectiveRecall = memoryEnabled ? recall : async () => [];
+  const ctx = toolContext(
+    s,
+    evidence,
+    approvals,
+    effectiveRecall,
+    (title, description) =>
+      event("approval", `Approval needed: ${title}`, description),
   );
   const results: {
     tool: string;
@@ -295,14 +333,24 @@ export async function investigateTask(
           else if (memoryRecall !== "no_matches") memoryRecall = "unavailable";
         }
       }
-      event("tool", name === "recall_business_experience" ? "Checked for relevant past experience" : friendly[name], output.summary.slice(0, 600));
+      event(
+        "tool",
+        name === "recall_business_experience"
+          ? "Checked for relevant past experience"
+          : friendly[name],
+        output.summary.slice(0, 600),
+      );
       for (const card of output.cards ?? []) {
         if (cards.some((c) => c.id === card.id)) {
           cards.push({ ...card, id: `${card.id}-${index}` });
         } else cards.push(card);
       }
     } catch (error) {
-      if (name === "recall_business_experience" && memoryRecall === "not_requested") memoryRecall = "unavailable";
+      if (
+        name === "recall_business_experience" &&
+        memoryRecall === "not_requested"
+      )
+        memoryRecall = "unavailable";
       events.push({
         at: at(),
         kind: "tool",
@@ -335,7 +383,7 @@ export async function investigateTask(
   });
   const allowed = new Set([
     ...evidenceList.map((e) => e.id),
-    ...memories.map((m) => m.sourceId),
+    ...memories.flatMap((m) => (m.sourceId ? [m.sourceId] : [])),
   ]);
   const refs = [
     ...synthesis.synthesis.evidenceIds,
@@ -368,9 +416,7 @@ export async function investigateTask(
       kind: "findings",
       title: "Key findings",
       evidenceIds: [
-        ...new Set(
-          synthesis.synthesis.findings.flatMap((f) => f.evidenceIds),
-        ),
+        ...new Set(synthesis.synthesis.findings.flatMap((f) => f.evidenceIds)),
       ],
       items: synthesis.synthesis.findings.map((f) => ({
         title: f.title,
@@ -454,7 +500,10 @@ export async function updateApprovalCard(
 export async function investigationSuggestions(s: Store) {
   const [visibility, scans] = await Promise.all([
     s.db
-      .query<{ n: number }>("select count(*)::int as n from marrai.visibility_responses where project_id=$1 and status='completed'", [s.project.id])
+      .query<{ n: number }>(
+        "select count(*)::int as n from marrai.visibility_responses where project_id=$1 and status='completed'",
+        [s.project.id],
+      )
       .then((r) => r.rows[0]?.n ?? 0),
     s.list("scan", 1),
   ]);
@@ -475,7 +524,8 @@ export async function investigationSuggestions(s: Store) {
     suggestions.push({
       id: "suggestion-competitors",
       title: "Compare against competitors",
-      prompt: "How do we compare with tracked competitors, and where are we losing?",
+      prompt:
+        "How do we compare with tracked competitors, and where are we losing?",
       reason: "Tracked brands and competitor scans",
     });
   const scan = scans[0];
@@ -483,14 +533,16 @@ export async function investigationSuggestions(s: Store) {
     suggestions.push({
       id: "suggestion-audit",
       title: "Turn the latest audit into actions",
-      prompt: "What should we fix from our latest site audit, and what should we test next?",
+      prompt:
+        "What should we fix from our latest site audit, and what should we test next?",
       reason: `Audit from ${new Date(scan.observed_at).toISOString().slice(0, 10)}`,
     });
   if (suggestions.length < 4)
     suggestions.push({
       id: "suggestion-citations",
       title: "Find citation gaps",
-      prompt: "Which prompts have competitor-only visibility or lack first-party citations?",
+      prompt:
+        "Which prompts have competitor-only visibility or lack first-party citations?",
       reason: "Citation and prompt coverage",
     });
   return suggestions.slice(0, 4);

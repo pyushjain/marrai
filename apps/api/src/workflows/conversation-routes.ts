@@ -17,12 +17,13 @@ import type {
 } from "@marrai/contracts";
 import type { Store } from "../db.ts";
 import { ApiError } from "../errors.ts";
-import { submitInTransaction } from "../jobs.ts";
+import { hash, remember, saveExperience } from "./learning.ts";
 import type { Scope } from "../routes.ts";
 import { answerConversation } from "./conversation.ts";
 import { investigationView } from "./investigation-view.ts";
 import { keyOf } from "./routes.ts";
 import {
+  plainTextSummary,
   buildComparisonDiff,
   generateConversationTitle,
 } from "./ui-builder.ts";
@@ -49,7 +50,12 @@ const regenerateBody = z.strictObject({
   memoryEnabled: z.boolean().optional(),
 });
 const feedbackBody = z.strictObject({
-  feedback: z.enum(["up", "down"]).nullable(),
+  feedback: z.enum(["up", "down"]).nullable().optional(),
+  category: z
+    .enum(["decision", "constraint", "learned_insight", "user_feedback"])
+    .optional(),
+  note: z.string().trim().min(1).max(1000).optional(),
+  retainToMemory: z.boolean().optional(),
 });
 const patch = z.strictObject({
   title: z.string().trim().min(1).max(160).optional(),
@@ -68,16 +74,20 @@ type TurnBody = Pick<AxiomTurn, "question" | "answer" | "error"> & {
   artifacts?: AxiomArtifact[];
   comparison?: TurnComparison;
   feedback?: "up" | "down";
+  memoryRetention?: AxiomTurn["memoryRetention"];
   suggestedFollowUps?: string[];
   artifactContext?: { title: string; summary?: string };
 };
-type TurnRow = Entry<TurnBody> & { dedupe?: string };
+type TurnRow = Entry<TurnBody> & { dedupe?: string; retained?: boolean };
 type ThreadRow = AxiomThread & { saved: boolean; updatedAt: string };
 
 async function history(s: Store, thread: string, lock = false) {
   return (
     await s.db.query<TurnRow>(
-      `select * from marrai.records where project_id=$1 and kind='axiom_turn'
+      `select r.*, exists(select 1 from marrai.jobs j where j.project_id=r.project_id
+      and j.source_id=(r.body->'memoryRetention'->>'sourceId')::uuid and j.kind='retain'
+      and j.status='completed' and j.result->>'confirmedAt' is not null) as retained
+      from marrai.records r where project_id=$1 and kind='axiom_turn'
       and body->>'thread'=$2 order by observed_at,id ${lock ? "for update" : ""}`,
       [s.project.id, thread],
     )
@@ -143,7 +153,7 @@ async function renderTurns(s: Store, rows: TurnRow[]): Promise<AxiomTurn[]> {
   const byId = new Map(
     investigations.map((row) => [row.id, investigationView(row)]),
   );
-  return rows.map(({ id, body, status, observed_at }) => {
+  return rows.map(({ id, body, status, observed_at, retained }) => {
     const expired =
       status === "running" &&
       Date.now() - new Date(observed_at).getTime() > 120_000;
@@ -162,6 +172,9 @@ async function renderTurns(s: Store, rows: TurnRow[]): Promise<AxiomTurn[]> {
       status: expired ? "failed" : (status as AxiomTurn["status"]),
       error: expired ? "The response was interrupted." : body.error,
       memoryEnabled: body.memoryEnabled ?? true,
+      memoryRetention: retained
+        ? { ...body.memoryRetention, status: "retained" }
+        : body.memoryRetention,
       ...(body.memoryActivity?.length
         ? { memoryActivity: body.memoryActivity }
         : {}),
@@ -288,8 +301,7 @@ export function conversationRoutes(
         [s.project.id, thread, input.title ?? null, input.saved ?? null],
       )
     ).rows[0];
-    if (!row)
-      throw new ApiError(404, "not_found", "Conversation not found.");
+    if (!row) throw new ApiError(404, "not_found", "Conversation not found.");
     return row;
   });
 
@@ -366,7 +378,16 @@ export function conversationRoutes(
       );
       return { row, prior, duplicate: false };
     });
-    await streamTurn(r, reply, s, row, prior, input.question, duplicate, answer);
+    await streamTurn(
+      r,
+      reply,
+      s,
+      row,
+      prior,
+      input.question,
+      duplicate,
+      answer,
+    );
   });
 
   app.post(path + "/:thread/turns/:turnId/retry", async (r, reply) => {
@@ -483,9 +504,7 @@ export function conversationRoutes(
         memoryEnabled,
         investigationIds: [],
         ...(existing.body.parentId ? { parentId: existing.body.parentId } : {}),
-        ...(existing.body.comparison
-          ? { comparison: existing.body.comparison }
-          : {}),
+        artifactContext: existing.body.artifactContext,
       };
       const updated = (
         await tx.db.query<TurnRow>(
@@ -509,6 +528,7 @@ export function conversationRoutes(
     await streamTurn(r, reply, s, row, prior, row.body.question, false, answer);
   });
 
+  const comparing = new Set<string>();
   app.post(path + "/:thread/turns/:turnId/compare", async (r, reply) => {
     const s = await scope(r);
     const { thread, turnId } = turnParams.parse(r.params);
@@ -529,6 +549,14 @@ export function conversationRoutes(
       );
 
     const prior = rows.slice(0, index);
+    const lock = s.project.id + ":" + turnId;
+    if (comparing.has(lock))
+      throw new ApiError(
+        409,
+        "already_comparing",
+        "This answer is already being compared.",
+      );
+    comparing.add(lock);
     const baseMemoryEnabled = existing.body.memoryEnabled !== false;
     const oppositeMemoryEnabled = !baseMemoryEnabled;
     const stream = new PassThrough();
@@ -541,7 +569,9 @@ export function conversationRoutes(
       memoryEnabled: baseMemoryEnabled,
       latencyMs: 0,
       evidenceCount: existing.body.uiBlocks?.length ?? 0,
-      memoriesUsed: baseMemoryEnabled ? (existing.body.memories?.length ?? 0) : 0,
+      memoriesUsed: baseMemoryEnabled
+        ? (existing.body.memories?.length ?? 0)
+        : 0,
       ...(baseMemoryEnabled && existing.body.memories?.length
         ? { memories: existing.body.memories }
         : {}),
@@ -572,6 +602,7 @@ export function conversationRoutes(
           prior,
           existing.body.question,
           existing.body.parentId,
+          existing.body.artifactContext,
         );
         emit({
           type: "progress",
@@ -584,21 +615,13 @@ export function conversationRoutes(
         const oppositeResult = await answer(
           s,
           messages,
-          () => {},
-          async () => {
-            throw new ApiError(
-              400,
-              "compare_inline_only",
-              "Comparisons run inline without background jobs.",
-            );
-          },
+          (delta) => emit({ type: "text", delta }),
           undefined,
           (label, kind) => emit({ type: "progress", label, kind }),
           {
             memoryEnabled: oppositeMemoryEnabled,
             turnId: `${turnId}-compare`,
-            onMemoryActivity: (step) =>
-              emit({ type: "memory_activity", step }),
+            onMemoryActivity: (step) => emit({ type: "memory_activity", step }),
           },
         );
 
@@ -634,8 +657,7 @@ export function conversationRoutes(
           withMemory,
           diff,
         };
-        body = { ...body, comparison: completed };
-        await s.update(existing.id, existing.status, body);
+        body = await mergeTurn(s, existing, { comparison: completed });
         emit({ type: "comparison", turnId, comparison: completed });
         const [turn] = await renderTurns(s, [{ ...existing, body }]);
         emit({ type: "turn", turn });
@@ -648,10 +670,10 @@ export function conversationRoutes(
               ? error.message
               : "Could not generate the comparison. Try again.",
         };
-        body = { ...body, comparison: failed };
-        await s.update(existing.id, existing.status, body).catch(() => {});
+        await mergeTurn(s, existing, { comparison: failed }).catch(() => {});
         emit({ type: "comparison", turnId, comparison: failed });
       } finally {
+        comparing.delete(lock);
         stream.end();
       }
     })();
@@ -674,15 +696,69 @@ export function conversationRoutes(
         "not_found",
         "Turn not found in this conversation.",
       );
-    const nextBody: TurnBody = { ...existing.body };
-    if (input.feedback) nextBody.feedback = input.feedback;
-    else delete nextBody.feedback;
-    await s.update(existing.id, existing.status, nextBody);
+    const patch: Partial<TurnBody> = {};
+    if (input.feedback !== undefined)
+      patch.feedback = input.feedback ?? undefined;
+    if (input.retainToMemory ?? Boolean(input.note)) {
+      if (existing.status !== "completed")
+        throw new ApiError(
+          409,
+          "turn_not_completed",
+          "Wait for the answer to finish.",
+        );
+      const category =
+        input.category ?? (input.feedback ? "user_feedback" : "decision");
+      const verdict =
+        input.feedback === "down"
+          ? "unhelpful or rejected"
+          : input.feedback === "up"
+            ? "helpful or approved"
+            : "saved";
+      const title = `Response ${verdict} · ${existing.body.question}`.slice(
+        0,
+        180,
+      );
+      const text = `I advised the ${s.project.domain} team on "${plainTextSummary(existing.body.question, 150)}". My response was "${plainTextSummary(existing.body.answer, 450)}". The user marked it as ${verdict}.${input.note ? " User " + category.replaceAll("_", " ") + ": " + input.note : ""}`;
+      const item = { title, text, turnId, category };
+      const saved = await saveExperience(s, item, "feedback:" + hash(item));
+      patch.memoryRetention = {
+        status: saved.receipt ? "retained" : "queued",
+        summary: input.note ?? title,
+        sourceId: saved.sourceId,
+      };
+    }
+    const nextBody = await mergeTurn(s, existing, patch);
     const [turn] = await renderTurns(s, [{ ...existing, body: nextBody }]);
     return turn;
   });
 }
 
+// Keep a late comparison or synchronous feedback receipt from overwriting
+// edits saved while the remote call was in flight.
+async function mergeTurn(
+  s: Store,
+  existing: TurnRow,
+  patch: Partial<TurnBody>,
+) {
+  return s.atomic(async (tx) => {
+    const current = (await history(tx, existing.body.thread, true)).find(
+      (r) => r.id === existing.id,
+    );
+    if (
+      !current ||
+      current.status !== "completed" ||
+      current.body.answer !== existing.body.answer
+    )
+      throw new ApiError(
+        409,
+        "turn_changed",
+        "The answer changed. Refresh this conversation.",
+      );
+    const body = { ...current.body, ...patch };
+    await tx.update(existing.id, current.status, body);
+    return body;
+  });
+}
 async function streamTurn(
   r: FastifyRequest,
   reply: FastifyReply,
@@ -694,7 +770,8 @@ async function streamTurn(
   answer: typeof answerConversation,
 ) {
   const stream = new PassThrough();
-  const emit = (event: AxiomEvent) => stream.write(JSON.stringify(event) + "\n");
+  const emit = (event: AxiomEvent) =>
+    stream.write(JSON.stringify(event) + "\n");
   const [current] = await renderTurns(s, [row]);
   if (duplicate) {
     emit({ type: "turn", turn: current });
@@ -743,35 +820,6 @@ async function streamTurn(
           streamed += delta;
           emit({ type: "text", delta });
         },
-        async (task) => {
-          const updated = await s.atomic(async (tx) => {
-            const job = await submitInTransaction(
-              tx,
-              "investigation",
-              task,
-              {
-                task,
-                transcript: messages,
-                ...(memoryEnabled === false ? { memoryEnabled: false } : {}),
-              },
-              row.id,
-            );
-            const next = {
-              ...body,
-              investigationIds: [...body.investigationIds, job.id],
-            };
-            const saved = (await tx.update(
-              row.id,
-              "running",
-              next,
-            )) as TurnRow;
-            return { job, saved };
-          });
-          body = updated.saved.body;
-          current.investigations.push(investigationView(updated.job));
-          emit({ type: "turn", turn: { ...current, answer: streamed } });
-          return updated.job.id;
-        },
         undefined,
         (label, kind) => emit({ type: "progress", label, kind }),
         {
@@ -792,8 +840,28 @@ async function streamTurn(
         artifacts: result.artifacts,
         suggestedFollowUps: result.suggestedFollowUps,
       };
-      if (artifact) {
-        await s.atomic(async (tx) => {
+      await s.atomic(async (tx) => {
+        body.memoryRetention = { status: "skipped" };
+        if (result.learning) {
+          const source = await tx.add({
+            kind: "context",
+            key: "turn:" + row.id,
+            title: question.slice(0, 180),
+            body: { summary: result.learning, turnId: row.id },
+          });
+          await remember(
+            tx,
+            source,
+            "learned_insight",
+            String(source.body.summary),
+          );
+          body.memoryRetention = {
+            status: "queued",
+            summary: String(source.body.summary),
+            sourceId: source.id,
+          };
+        }
+        if (artifact) {
           const saved = await tx.add({
             kind: "investigation",
             title: artifact.title,
@@ -810,11 +878,9 @@ async function streamTurn(
             ...(patchedBlocks ? { uiBlocks: patchedBlocks } : {}),
             investigationIds: [...body.investigationIds, saved.id],
           };
-          await tx.update(row.id, status, body);
-        });
-      } else {
-        await s.update(row.id, status, body);
-      }
+        }
+        await tx.update(row.id, status, body);
+      });
       await s.db.query(
         "update marrai.conversations set updated_at=now() where project_id=$1 and id=$2",
         [s.project.id, row.body.thread],

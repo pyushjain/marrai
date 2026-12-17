@@ -3,9 +3,14 @@ import { question, type AuditSnapshot } from "@marrai/contracts";
 import { suggestProfile } from "../providers/reasoning.ts";
 import { z } from "zod";
 import type { Scope } from "../routes.ts";
-import { bank, memory } from "../providers/memory.ts";
+import {
+  bank,
+  bankLive,
+  memory,
+  experienceConfirmed,
+} from "../providers/memory.ts";
 import { submit } from "../jobs.ts";
-import { confirmProfile, remember } from "./learning.ts";
+import { confirmProfile, remember, saveExperience } from "./learning.ts";
 import { groundedRecall } from "./strategy.ts";
 import { ApiError } from "../errors.ts";
 const root = "/v1/projects/:org";
@@ -100,10 +105,38 @@ export function learningRoutes(app: FastifyInstance, scope: Scope) {
       return e;
     });
   });
+  app.get(root + "/memory/bank-live", async (r) =>
+    bankLive((await scope(r)).project),
+  );
+  app.post(root + "/memory/experiences", async (r, reply) => {
+    const s = await scope(r);
+    const input = z
+      .strictObject({
+        category: z.enum([
+          "decision",
+          "constraint",
+          "learned_insight",
+          "user_feedback",
+        ]),
+        title: z.string().trim().min(1).max(180),
+        text: z.string().trim().min(1).max(5000),
+        outcome: z
+          .enum(["worked", "failed", "constraint", "decision"])
+          .optional(),
+      })
+      .parse(r.body);
+    const saved = await saveExperience(s, input, keyOf(r));
+    const classified =
+      saved.receipt && (await experienceConfirmed(s.project, saved.sourceId));
+    return reply
+      .code(saved.receipt ? 200 : 202)
+      .send({ ...saved, ...(classified ? { factType: "experience" } : {}) });
+  });
   app.get(root + "/memory", async (r) => {
     const s = await scope(r);
     return {
       bank: bank(s.project),
+      live: await bankLive(s.project),
       events: (
         await s.db.query(
           "select id,source_id,status,payload,error,result from marrai.jobs where project_id=$1 and kind='retain' order by created_at desc limit 60",
@@ -114,16 +147,21 @@ export function learningRoutes(app: FastifyInstance, scope: Scope) {
     };
   });
   app.post(root + "/memory/recall", async (r) => {
+    const start = Date.now();
     const s = await scope(r),
       task = taskOf(r.body);
     return s.add({
       kind: "memory_activity",
       title: task,
       provider: "hindsight",
-      body: { units: await groundedRecall(s, task) },
+      body: {
+        units: await groundedRecall(s, task),
+        durationMs: Date.now() - start,
+      },
     });
   });
   app.post(root + "/memory/reflect", async (r) => {
+    const start = Date.now();
     const s = await scope(r),
       task = taskOf(r.body);
     await memory.provision(s.project);
@@ -131,7 +169,10 @@ export function learningRoutes(app: FastifyInstance, scope: Scope) {
       kind: "memory_activity",
       title: task,
       provider: "hindsight",
-      body: { hypothesis: (await memory.reflect(s.project, task)).text },
+      body: {
+        hypothesis: (await memory.reflect(s.project, task)).text,
+        durationMs: Date.now() - start,
+      },
     });
   });
   app.post(root + "/memory/:id/retry", async (r) => {

@@ -14,10 +14,44 @@ import {
 } from "@marrai/contracts";
 
 const STOP_WORDS = new Set([
-  "the", "and", "for", "that", "this", "with", "from", "have", "were", "been",
-  "into", "your", "about", "their", "there", "which", "would", "could", "should",
-  "what", "when", "where", "they", "them", "than", "then", "also", "more", "most",
-  "some", "such", "only", "very", "just", "over", "after", "before", "because",
+  "the",
+  "and",
+  "for",
+  "that",
+  "this",
+  "with",
+  "from",
+  "have",
+  "were",
+  "been",
+  "into",
+  "your",
+  "about",
+  "their",
+  "there",
+  "which",
+  "would",
+  "could",
+  "should",
+  "what",
+  "when",
+  "where",
+  "they",
+  "them",
+  "than",
+  "then",
+  "also",
+  "more",
+  "most",
+  "some",
+  "such",
+  "only",
+  "very",
+  "just",
+  "over",
+  "after",
+  "before",
+  "because",
 ]);
 
 function keywordsOf(text: string): Set<string> {
@@ -35,6 +69,29 @@ function cleanSnippet(text: string, max = 220): string {
   return stripped.slice(0, max - 1).trimEnd() + "…";
 }
 
+export function plainTextSummary(markdown: string, max = 260) {
+  const prose = markdown
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*\||\|.*\|/.test(line))
+    .map((line) =>
+      line
+        .replace(/^\s*(?:#{1,6}|[-+*>]|\d+[.)])\s+/, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/[*_`]/g, "")
+        .trim(),
+    )
+    .filter(Boolean)
+    .join(" ")
+    .split(/(?<=[.!?])\s+/)
+    .slice(0, 2)
+    .join(" ");
+  return cleanSnippet(prose, max);
+}
+export function prioritize(units: MemoryUnit[]) {
+  const rank = (u: MemoryUnit) =>
+    u.factType === "experience" ? 0 : u.factType === "observation" ? 1 : 2;
+  return [...units].sort((a, b) => rank(a) - rank(b));
+}
 function firstSentence(text: string, max = 140): string {
   const clean = cleanSnippet(text, max * 2);
   const split = clean.split(/(?<=[.!?])\s+/)[0] ?? clean;
@@ -95,31 +152,21 @@ export function enrichMemories(
   sourceTitles: Map<string, string>,
 ): MemoryAttribution[] {
   const answerTerms = keywordsOf(answer);
-  const answerLower = answer.toLowerCase();
 
-  return units.slice(0, 10).map((unit) => {
-    const clean = cleanSnippet(unit.text, 900);
-    const title = sourceTitles.get(unit.sourceId) ?? firstSentence(clean, 100);
+  return prioritize(units).map((unit) => {
+    const clean = cleanSnippet(unit.text, 1600);
+    const title =
+      (unit.sourceId ? sourceTitles.get(unit.sourceId) : undefined) ??
+      firstSentence(clean, 100);
     const memTerms = keywordsOf(clean);
     const overlap = [...memTerms].filter((term) => answerTerms.has(term));
     const avoided = isUnsuccessfulMemory(clean);
     const constraint = isConstraintMemory(unit.category, clean);
 
-    let influence: string | undefined;
-    if (overlap.length >= 2) {
-      if (avoided && /\b(avoid|skip|instead|rather than|previously|past)\b/i.test(answerLower)) {
-        influence =
-          "Helped steer recommendations away from a previously unsuccessful or rejected tactic.";
-      } else if (constraint) {
-        influence =
-          "Applied as a confirmed business constraint or preference shaping the priorities.";
-      } else {
-        influence = `Directly informed the response around ${overlap.slice(0, 3).join(", ")}.`;
-      }
-    } else if (overlap.length === 1) {
-      influence = `Referenced as supporting context related to ${overlap[0]}.`;
-    }
-
+    const influence =
+      overlap.length >= 2
+        ? `Also discussed in this answer — ${overlap.slice(0, 3).join(", ")}.`
+        : "Retrieved for context. No clear textual match in the answer.";
     let decisionOrOutcome: string | undefined;
     if (avoided) {
       decisionOrOutcome = firstSentence(clean, 190);
@@ -130,15 +177,19 @@ export function enrichMemories(
     return memoryAttribution.parse({
       id: unit.id,
       sourceId: unit.sourceId,
-      title: title.slice(0, 220),
-      text: clean.slice(0, 1500),
-      category: unit.category,
+      factType: unit.factType,
+      context: unit.context,
+      title: title.slice(0, 220) || "Recalled memory",
+      text: clean || unit.text.slice(0, 1600),
+      category: unit.category.slice(0, 80) || "unknown",
       at: unit.at,
-      origin: unit.origin,
-      ...(unit.score !== undefined ? { score: Number(unit.score.toFixed(3)) } : {}),
+      origin: unit.origin.slice(0, 60),
+      ...(unit.score !== undefined
+        ? { score: Number(unit.score.toFixed(3)) }
+        : {}),
       ...(decisionOrOutcome ? { decisionOrOutcome } : {}),
-      ...(sourceTitles.has(unit.sourceId)
-        ? { sourceLabel: sourceTitles.get(unit.sourceId) }
+      ...(unit.sourceId && sourceTitles.has(unit.sourceId)
+        ? { sourceLabel: sourceTitles.get(unit.sourceId)?.slice(0, 220) }
         : {}),
       ...(influence ? { influence } : {}),
     });
@@ -301,7 +352,10 @@ export function buildGenerativeUi(input: {
             note: card.note,
           });
         }
-      } else if (card.id.startsWith("card-gaps") || card.id.startsWith("card-keywords")) {
+      } else if (
+        card.id.startsWith("card-gaps") ||
+        card.id.startsWith("card-keywords")
+      ) {
         pushBlock({
           id: `ui-${card.id}`,
           type: "data_table",
@@ -310,7 +364,11 @@ export function buildGenerativeUi(input: {
           columns: card.id.startsWith("card-gaps")
             ? [
                 { key: "item", label: "Prompt", align: "left" },
-                { key: "detail", label: "Competitor & coverage", align: "left" },
+                {
+                  key: "detail",
+                  label: "Competitor & coverage",
+                  align: "left",
+                },
                 { key: "value", label: "Missed answers", align: "right" },
               ]
             : [
@@ -340,12 +398,17 @@ export function buildGenerativeUi(input: {
           })),
           note: card.note,
         });
-        if (card.id.startsWith("card-audit") && card.rows.length > 0 && card.rows[0].value > 0) {
+        if (
+          card.id.startsWith("card-audit") &&
+          card.rows.length > 0 &&
+          card.rows[0].value > 0
+        ) {
           pushBlock({
             id: `ui-checklist-${card.id}`,
             type: "checklist",
             title: "Technical fix checklist",
-            subtitle: "Track audit remediation steps as your team resolves them",
+            subtitle:
+              "Track audit remediation steps as your team resolves them",
             evidenceIds: card.evidenceIds,
             items: card.rows.slice(0, 6).map((r, idx) => ({
               id: `audit-check-${idx}`,
@@ -429,7 +492,7 @@ export function buildGenerativeUi(input: {
       type: "historical_timeline",
       title: "Historical decisions & business memory timeline",
       subtitle: `${sorted.length} verified records recalled from Hindsight`,
-      items: sorted.map((m) => ({
+      items: sorted.slice(0, 12).map((m) => ({
         id: m.id,
         date: m.at,
         category: m.category,
@@ -470,7 +533,9 @@ export function buildGenerativeUi(input: {
             ? "memory_timeline"
             : blocks.some((b) => b.type === "content_brief")
               ? "strategy"
-              : blocks.some((b) => b.type === "line_chart" || b.type === "data_table")
+              : blocks.some(
+                    (b) => b.type === "line_chart" || b.type === "data_table",
+                  )
                 ? "chart_table"
                 : "report";
 
@@ -493,7 +558,7 @@ export function buildGenerativeUi(input: {
       kind,
       title: artifactTitle,
       subtitle: generateConversationTitle(input.question),
-      summary: firstSentence(input.answer, 320),
+      summary: plainTextSummary(input.answer),
       markdown: input.answer.slice(0, 12000),
       blocks: artifactBlocks.slice(0, 12),
       evidenceIds: input.evidence.map((e) => e.id).slice(0, 24),
@@ -546,30 +611,54 @@ export function buildComparisonDiff(
       recommendationDifferences.push(
         `With memory prioritized: "${onSentences[0].slice(0, 180)}"`,
       );
-    } else {
-      recommendationDifferences.push(
-        "Both runs converged on a similar headline action, while Memory ON incorporated historical business context.",
-      );
     }
   }
 
-  const avoidedStrategies = memories
-    .filter((m) => isUnsuccessfulMemory(m.text))
+  // Quote the ON answer only where it also matches retrieved evidence.
+  const linked = (sentence: string, check: (m: MemoryAttribution) => boolean) =>
+    memories.some(
+      (m) =>
+        check(m) &&
+        [...keywordsOf(m.text)].filter((w) => keywordsOf(sentence).has(w))
+          .length >= 2,
+    );
+  const avoidedStrategies = onSentences
+    .filter(
+      (s) =>
+        /\b(avoid|skip|reject\w*|instead of|do not|don't|won't|defer|rule out)\b/i.test(
+          s,
+        ) && linked(s, (m) => isUnsuccessfulMemory(m.text)),
+    )
     .slice(0, 4)
-    .map((m) => firstSentence(m.text, 240));
-
-  const respectedConstraints = memories
-    .filter((m) => isConstraintMemory(m.category, m.text))
+    .map((s) => s.slice(0, 260));
+  const respectedConstraints = onSentences
+    .filter(
+      (s) =>
+        /\b(within|budget|hours?|hrs?|resources?|capacity|constraint\w*|no engineering|limit\w*|headcount)\b/i.test(
+          s,
+        ) && linked(s, (m) => isConstraintMemory(m.category, m.text)),
+    )
     .slice(0, 4)
-    .map((m) => firstSentence(m.text, 240));
+    .map((s) => s.slice(0, 260));
 
   const historicalContextUsed = memories
     .slice(0, 5)
-    .map((m) =>
-      `${m.category.replaceAll("_", " ")}${m.at ? ` (${m.at.slice(0, 10)})` : ""}: ${firstSentence(m.text, 180)}`,
+    .map(
+      (m) =>
+        `${m.category.replaceAll("_", " ")}${m.at ? ` (${m.at.slice(0, 10)})` : ""}: ${firstSentence(m.text, 180)}`,
     );
 
   return {
+    recommendationChanged: recommendationDifferences.length > 0,
+    avoidedPitfalls: avoidedStrategies,
+    recalledExperiencesCount: memories.filter(
+      (m) => m.factType === "experience",
+    ).length,
+    recalledObservationsCount: memories.filter(
+      (m) => m.factType === "observation",
+    ).length,
+    recalledWorldFactsCount: memories.filter((m) => m.factType === "world")
+      .length,
     recommendationDifferences,
     avoidedStrategies,
     respectedConstraints,

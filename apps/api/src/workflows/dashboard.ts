@@ -11,6 +11,14 @@ import { investigationSuggestions } from "./investigation.ts";
 import { investigationView } from "./investigation-view.ts";
 export function dashboardRoutes(app: FastifyInstance, scope: Scope) {
   const root = "/v1/projects/:org";
+  app.get(root + "/workspace/pending", async (req) => {
+    const s = await scope(req);
+    const { rows } = await s.db.query<{ id: string; status: string }>(
+      "select case when kind='retain' then id else source_id end as id,status from marrai.jobs where project_id=$1 and status in ('queued','running') order by id",
+      [s.project.id],
+    );
+    return rows;
+  });
   app.get(root + "/workspace", async (req) => {
     const s = await scope(req);
     const [
