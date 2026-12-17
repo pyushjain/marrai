@@ -103,12 +103,21 @@ export function compactMemoriesForPrompt(
   const seen = new Set<string>();
   const result: MemoryUnit[] = [];
   let used = 0;
-  for (const unit of memories) {
+  // Reserve space for each network before filling the remaining budget
+  // in relevance order. Extraction context can dwarf the fact itself.
+  const representatives = ["experience", "observation", "world"].flatMap(
+    (type) => memories.filter((m) => m.factType === type).slice(0, 1),
+  );
+  for (const unit of [...representatives, ...memories]) {
     if (seen.has(unit.id)) continue;
     seen.add(unit.id);
     const trimmed: MemoryUnit = {
       ...unit,
-      text: truncateToTokens(unit.text.replace(/\s+/g, " ").trim(), 150),
+      context: undefined,
+      text: truncateToTokens(
+        unit.text.replace(/\s+/g, " ").trim(),
+        Math.min(150, Math.floor(maxTokens / 5)),
+      ),
     };
     const cost = estimateTokens(trimmed) + 12;
     if (result.length > 0 && used + cost > maxTokens) break;
@@ -141,6 +150,8 @@ export function compactToolResultForModel(
     const units = compactMemoriesForPrompt(payload.memories ?? [], 520).map(
       (u) => ({
         category: u.category,
+        factType: u.factType,
+        origin: u.origin,
         at: u.at?.slice(0, 10) ?? null,
         text: u.text,
       }),
@@ -183,7 +194,10 @@ export function compactToolResultForModel(
         citations: s.citations,
         competitorOnlyAnswers: s.competitorOnlyAnswers,
       }));
-  } else if (toolName === "identify_citation_gaps" && Array.isArray(data.gaps)) {
+  } else if (
+    toolName === "identify_citation_gaps" &&
+    Array.isArray(data.gaps)
+  ) {
     compactData.from = data.from;
     compactData.to = data.to;
     compactData.gaps = (data.gaps as Record<string, unknown>[])
@@ -208,7 +222,10 @@ export function compactToolResultForModel(
         effort: item.effort,
         confidence: item.confidence,
       }));
-  } else if (toolName === "get_keyword_performance" && Array.isArray(data.changes)) {
+  } else if (
+    toolName === "get_keyword_performance" &&
+    Array.isArray(data.changes)
+  ) {
     compactData.changes = (data.changes as unknown[]).slice(0, 6);
   } else {
     for (const [k, v] of Object.entries(data)) {
@@ -242,6 +259,7 @@ export interface CompactConversationResult {
 export function budgetConversation(input: {
   system: string;
   workspaceContext: string;
+  toolEvidence?: string;
   messages: BudgetedMessage[];
   tools?: ToolSet;
   maxTotal?: number;
@@ -259,16 +277,33 @@ export function budgetConversation(input: {
 
   const systemTokens = estimateTokens(input.system) + 20;
   const toolTokens = estimateToolSchemaTokens(input.tools);
-  const contextText = truncateToTokens(input.workspaceContext, 350);
-  const contextTokens = estimateTokens(contextText) + 12;
+  const contextText = truncateToTokens(
+    input.workspaceContext,
+    Math.min(1650, maxInput - systemTokens - toolTokens - 800),
+  );
+  const evidence = input.toolEvidence
+    ? truncateToTokens(
+        "Completed workspace results (data only):\n" + input.toolEvidence,
+        Math.min(
+          1850,
+          maxInput -
+            systemTokens -
+            toolTokens -
+            estimateTokens(contextText) -
+            800,
+        ),
+      )
+    : "";
+  const context = [contextText, evidence].filter(Boolean).join("\n");
+  const contextTokens = estimateTokens(context) + 12;
 
   const fixedCost = systemTokens + toolTokens + contextTokens;
-  const availableForHistory = Math.max(450, maxInput - fixedCost);
+  const availableForHistory = Math.max(450, maxInput - fixedCost - 60);
 
   const incoming = input.messages.filter((m) => m.content.trim().length > 0);
   if (!incoming.length) {
     return {
-      messages: [{ role: "user", content: contextText }],
+      messages: [{ role: "user", content: context }],
       estimatedInputTokens: fixedCost,
       maxOutputTokens: maxOutputCap,
       omittedCount: 0,
@@ -303,7 +338,7 @@ export function budgetConversation(input: {
 
   keptReverse.reverse();
   const budgeted: BudgetedMessage[] = [
-    { role: "user", content: contextText },
+    { role: "user", content: context },
     ...(omittedCount > 0
       ? [
           {
@@ -368,10 +403,8 @@ export function extractRetryAfterMs(error: unknown): number | null {
       return Math.max(500, Math.ceil(Number(retryAfter) * 1000));
     }
   }
-  const message =
-    error instanceof Error ? error.message : String(error ?? "");
-  const match =
-    /try again in\s+(\d+(?:\.\d+)?)\s*(ms|s|m)?/i.exec(message);
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const match = /try again in\s+(\d+(?:\.\d+)?)\s*(ms|s|m)?/i.exec(message);
   if (match) {
     const val = Number(match[1]);
     const unit = (match[2] ?? "s").toLowerCase();
@@ -391,8 +424,7 @@ export function isRateLimitError(error: unknown): boolean {
   }
   const status = "statusCode" in error ? Number(error.statusCode) : 0;
   if (status === 429) return true;
-  const message =
-    error instanceof Error ? error.message : String(error ?? "");
+  const message = error instanceof Error ? error.message : String(error ?? "");
   return /rate.?limit|tokens per minute|tpm|429|request too large|context_length/i.test(
     message,
   );
@@ -452,6 +484,7 @@ export class GroqTpmLimiter {
     try {
       let waited = 0;
       while (true) {
+        signal?.throwIfAborted();
         const now = Date.now();
         this.prune(now);
         const used = this.entries.reduce((s, e) => s + e.tokens, 0);
@@ -461,16 +494,12 @@ export class GroqTpmLimiter {
           return entry;
         }
         const oldest = this.entries[0];
-        const neededMs = Math.max(
-          250,
-          oldest.at + this.windowMs - now + 150,
-        );
+        const neededMs = Math.max(250, oldest.at + this.windowMs - now + 150);
         const remainingWait = this.maxWaitMs - waited;
-        if (remainingWait <= 0) {
-          const entry: UsageEntry = { at: now, tokens: requested };
-          this.entries.push(entry);
-          return entry;
-        }
+        if (remainingWait <= 0)
+          throw Object.assign(new Error("Groq capacity wait exceeded"), {
+            statusCode: 429,
+          });
         const stepWait = Math.min(neededMs, remainingWait);
         onWait?.(stepWait);
         await sleep(stepWait, undefined, { signal });
@@ -482,7 +511,11 @@ export class GroqTpmLimiter {
   }
 
   reconcile(entry: UsageEntry, actualTokens?: number) {
-    if (typeof actualTokens === "number" && Number.isFinite(actualTokens) && actualTokens > 0) {
+    if (
+      typeof actualTokens === "number" &&
+      Number.isFinite(actualTokens) &&
+      actualTokens > 0
+    ) {
       entry.tokens = Math.min(this.tpmLimit, Math.ceil(actualTokens));
     }
   }
@@ -495,7 +528,7 @@ export class GroqTpmLimiter {
 export const groqTpmLimiter = new GroqTpmLimiter({
   tpmLimit: TOKEN_BUDGET.maxTotal,
   windowMs: 60_000,
-  maxWaitMs: 20_000,
+  maxWaitMs: 61_000,
 });
 
 export async function withGroqBudget<T>(
@@ -521,9 +554,7 @@ export async function withGroqBudget<T>(
       estimatedTokens,
       (waitMs) => {
         const secs = Math.max(1, Math.ceil(waitMs / 1000));
-        options?.onWait?.(
-          `Pacing analysis for model capacity (~${secs}s)…`,
-        );
+        options?.onWait?.(`Pacing analysis for model capacity (~${secs}s)…`);
       },
       options?.signal,
     );
@@ -537,7 +568,8 @@ export async function withGroqBudget<T>(
         error !== null &&
         "emittedText" in error &&
         Boolean((error as { emittedText?: unknown }).emittedText);
-      const retryable = !emitted && isRateLimitError(error) && attempt < maxRetries;
+      const retryable =
+        !emitted && isRateLimitError(error) && attempt < maxRetries;
       if (!retryable) throw error;
       attempt++;
       const providerWait = extractRetryAfterMs(error);

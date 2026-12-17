@@ -5,6 +5,7 @@
   "packageManager": "pnpm@12.28.0",
   "scripts": {
     "study:attio": "pnpm --filter @marrai/api exec node --env-file-if-exists=.env src/study/cli.ts",
+    "study:seed-experiences": "pnpm study:attio --experiences",
     "study:attio:month": "pnpm study:attio --month",
     "study:attio:browser": "node --env-file=apps/api/.env.crm-judge scripts/verify-attio.mjs",
     "db:backfill-visibility": "pnpm --filter @marrai/api exec node --env-file-if-exists=.env src/visibility/backfill.ts",

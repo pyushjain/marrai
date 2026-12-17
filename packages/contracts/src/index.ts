@@ -137,10 +137,38 @@ export const recommendation = z.strictObject({
   measurement: line,
 });
 export type Recommendation = z.infer<typeof recommendation>;
+export const network = z.enum(["experience", "observation", "world"]);
+export type Network = z.infer<typeof network>;
+export interface BankLive {
+  bank: string;
+  connected: boolean;
+  checkedAt: string;
+  counts: Record<Network | "mentalModels" | "directives", number | null>;
+  units: MemoryUnit[];
+  models: {
+    id: string;
+    name: string;
+    content?: string | null;
+    last_refreshed_at?: string | null;
+  }[];
+  directives: {
+    id: string;
+    name: string;
+    content: string;
+    is_active?: boolean;
+  }[];
+  stats?: {
+    total_documents: number;
+    pending_operations: number;
+    last_consolidated_at?: string | null;
+  };
+}
 export interface MemoryUnit {
   id: string;
   text: string;
-  sourceId: string;
+  sourceId?: string;
+  factType?: Network;
+  context?: string;
   category: string;
   at: string | null;
   origin: string;
@@ -295,6 +323,7 @@ export interface AuditSnapshot {
   }[];
 }
 export interface MemoryView {
+  live?: BankLive;
   bank: string;
   events: SyncEvent[];
   activity: Entry<{ hypothesis?: string; units?: MemoryUnit[] }>[];
@@ -349,7 +378,9 @@ const cardBase = {
   title: line,
   evidenceIds: z.array(z.string()).max(24),
 };
-const measurementPeriod = z.strictObject({ from: z.iso.date(), to: z.iso.date(), origin: z.string() }).optional();
+const measurementPeriod = z
+  .strictObject({ from: z.iso.date(), to: z.iso.date(), origin: z.string() })
+  .optional();
 export const investigationCard = z.discriminatedUnion("kind", [
   z.strictObject({
     ...cardBase,
@@ -489,7 +520,9 @@ export const investigationResult = z.strictObject({
       z.object({
         id: z.string(),
         text: z.string(),
-        sourceId: z.uuid(),
+        sourceId: z.uuid().optional(),
+        factType: network.optional(),
+        context: z.string().optional(),
         category: z.string(),
         at: z.string().nullable(),
         origin: z.string(),
@@ -512,7 +545,13 @@ export const investigationResult = z.strictObject({
   memoryUsed: z.boolean(),
   memoryEnabled: z.boolean().optional(),
   memoryRecall: z
-    .enum(["retrieved", "no_matches", "unavailable", "not_requested", "disabled"])
+    .enum([
+      "retrieved",
+      "no_matches",
+      "unavailable",
+      "not_requested",
+      "disabled",
+    ])
     .optional(),
   saved: z.boolean().optional(),
 });
@@ -544,6 +583,7 @@ export interface Snapshot {
     task: string;
     off: StrategyResult;
     on: StrategyResult;
+    diff?: TurnComparison["diff"];
     offScore: Record<string, unknown>;
     onScore: Record<string, unknown>;
   }>[];
@@ -629,7 +669,9 @@ export type MemoryActivityStep = z.infer<typeof memoryActivityStep>;
 
 export const memoryAttribution = z.strictObject({
   id: z.string().min(1).max(160),
-  sourceId: z.string().min(1).max(160),
+  sourceId: z.string().min(1).max(160).optional(),
+  factType: network.optional(),
+  context: z.string().optional(),
   title: z.string().min(1).max(220),
   text: z.string().min(1).max(1600),
   category: z.string().min(1).max(80),
@@ -655,7 +697,11 @@ export const axiomUiBlock = z.discriminatedUnion("type", [
     ...uiBlockBase,
     type: z.literal("metric_summary"),
     period: z
-      .strictObject({ from: z.string(), to: z.string(), label: z.string().optional() })
+      .strictObject({
+        from: z.string(),
+        to: z.string(),
+        label: z.string().optional(),
+      })
       .optional(),
     metrics: z
       .array(
@@ -886,7 +932,7 @@ export const comparisonArm = z.strictObject({
   latencyMs: z.number().nonnegative(),
   evidenceCount: z.number().int().nonnegative(),
   memoriesUsed: z.number().int().nonnegative(),
-  memories: z.array(memoryAttribution).max(12).optional(),
+  memories: z.array(memoryAttribution).optional(),
   uiBlocks: z.array(axiomUiBlock).max(12).optional(),
   memoryActivity: z.array(memoryActivityStep).max(16).optional(),
 });
@@ -902,6 +948,11 @@ export const turnComparison = z.strictObject({
   withMemory: comparisonArm.optional(),
   diff: z
     .strictObject({
+      recommendationChanged: z.boolean().optional(),
+      avoidedPitfalls: z.array(z.string()).optional(),
+      recalledExperiencesCount: z.number().optional(),
+      recalledObservationsCount: z.number().optional(),
+      recalledWorldFactsCount: z.number().optional(),
       recommendationDifferences: z.array(z.string().max(300)).max(8),
       avoidedStrategies: z.array(z.string().max(300)).max(8),
       respectedConstraints: z.array(z.string().max(300)).max(8),
@@ -924,6 +975,11 @@ export interface AxiomTurn {
   artifacts?: AxiomArtifact[];
   comparison?: TurnComparison;
   feedback?: "up" | "down";
+  memoryRetention?: {
+    status: "queued" | "skipped" | "retained";
+    summary?: string;
+    sourceId?: string;
+  };
   investigations: Entry[];
   suggestedFollowUps?: string[];
   createdAt?: string;

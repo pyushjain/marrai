@@ -1,8 +1,17 @@
 import type { Entry, Evidence, StrategyResult } from "@marrai/contracts";
 import { question } from "@marrai/contracts";
 import { Store } from "../db.ts";
-import { evaluationEvidence, investigationEvidence, strategist } from "../workflows/strategy.ts";
-import { handlers, submit } from "../jobs.ts";
+import {
+  evaluationEvidence,
+  investigationEvidence,
+  strategist,
+} from "../workflows/strategy.ts";
+import { ApiError } from "../errors.ts";
+import {
+  buildComparisonDiff,
+  enrichMemories,
+} from "../workflows/ui-builder.ts";
+import { handlers } from "../jobs.ts";
 import type { FastifyInstance } from "fastify";
 import type { Scope } from "../routes.ts";
 import { keyOf, rid, taskOf } from "../workflows/routes.ts";
@@ -23,15 +32,15 @@ export const tasks = [
     "comparison",
   ],
   ["Is there historical evidence for a podcast campaign?", "none"],
-  [
-    "How does our latest feedback inform the next recommendation?",
-    "latest",
-  ],
+  ["How does our latest feedback inform the next recommendation?", "latest"],
 ] as const;
 type Scorable = Pick<StrategyResult, "latencyMs" | "usage"> & {
   evidence: { id: string }[];
-  memories: { sourceId: string }[];
-  recommendation: Pick<StrategyResult["recommendation"], "evidenceIds" | "action">;
+  memories: { sourceId?: string }[];
+  recommendation: Pick<
+    StrategyResult["recommendation"],
+    "evidenceIds" | "action"
+  >;
 };
 export function score(r: Scorable, expected: string[] | null) {
   const cited = r.recommendation.evidenceIds,
@@ -79,27 +88,115 @@ async function expectedSources(s: Store, task: string) {
     )
   ).rows.map((r) => r.id);
 }
-export async function paired(s: Store, task: string, frozen?: Evidence[]) {
-  const observations = frozen ?? await investigationEvidence(s, task);
-  const off = await strategist(s, task, false, observations),
-    on = await strategist(s, task, true, observations);
+export async function paired(
+  s: Store,
+  task: string,
+  frozen?: Evidence[],
+  signal?: AbortSignal,
+) {
+  const observations = frozen ?? (await investigationEvidence(s, task));
+  const off = await strategist(
+      s,
+      task,
+      false,
+      observations,
+      undefined,
+      undefined,
+      signal,
+    ),
+    on = await strategist(
+      s,
+      task,
+      true,
+      observations,
+      undefined,
+      undefined,
+      signal,
+    );
   const expected = await expectedSources(s, task);
+  function arm(result: StrategyResult) {
+    const r = result.recommendation;
+    const answer = [
+      r.action,
+      r.rationale,
+      r.historicalLessons,
+      r.effort,
+      r.alternatives,
+    ].join("\n");
+    return {
+      answer,
+      memoryEnabled: result.memory,
+      latencyMs: result.latencyMs,
+      evidenceCount: result.evidence.length,
+      memoriesUsed: result.memories.length,
+      memories: enrichMemories(result.memories, answer, new Map()),
+    };
+  }
+  const diff = buildComparisonDiff(arm(off), arm(on));
+  diff.recommendationChanged =
+    off.recommendation.action.trim().toLowerCase() !==
+    on.recommendation.action.trim().toLowerCase();
   return {
     task,
     off,
     on,
+    diff,
     offScore: score(off, expected),
     onScore: score(on, expected),
     expected,
   };
 }
-export function benchmarkRoutes(app: FastifyInstance, scope: Scope) {
+export function benchmarkRoutes(
+  app: FastifyInstance,
+  scope: Scope,
+  run = paired,
+) {
+  const running = new Map<string, Promise<Entry>>();
   handlers.benchmark = (s, p) => paired(s, question.parse(p.task));
   const root = "/v1/projects/:org/benchmark";
   app.post(root, async (r) => {
     const s = await scope(r),
       task = taskOf(r.body);
-    return submit(s, "benchmark", task, { task }, keyOf(r));
+    const lock = JSON.stringify([s.project.id, task]),
+      key = keyOf(r);
+    const previous = running.get(lock);
+    if (previous) return previous;
+    const job = (async () => {
+      const controller = new AbortController();
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new ApiError(
+                  504,
+                  "comparison_timeout",
+                  "Comparison timed out. Please retry.",
+                ),
+              ),
+            150000,
+          );
+        });
+        const body = await Promise.race([
+          run(s, task, undefined, controller.signal),
+          timeout,
+        ]);
+        return await s.add({
+          kind: "benchmark",
+          title: task,
+          body,
+          key,
+          provider: body.on.provider,
+        });
+      } finally {
+        controller.abort();
+        clearTimeout(timer);
+        running.delete(lock);
+      }
+    })();
+    running.set(lock, job);
+    return job;
   });
   app.get(root, async (r) => (await scope(r)).list("benchmark", 10));
   app.get(root + "/:id", async (r) =>
