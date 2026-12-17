@@ -15,11 +15,11 @@ export function TrackingFeatureSection() {
       >
         <div className="mx-auto max-w-6xl px-7 sm:px-10 lg:px-8">
           <h2 className="text-balance text-[clamp(2.75rem,10vw,3.75rem)] font-bold leading-[1.05] text-foreground sm:text-[clamp(4rem,5.6vw,5rem)] lg:text-[clamp(3.75rem,4vw,4.75rem)]">
-            Track Multiple AI Platforms
+            Track the answers your buyers see
           </h2>
           <p className="mx-auto mt-5 max-w-4xl text-body leading-relaxed text-muted-foreground sm:mt-8 sm:text-body-lg">
-            See how your brand appears across AI answer engines, search
-            experiences, and discovery platforms.
+            Capture answers from ChatGPT, Gemini, and Google AI Mode on demand.
+            Compare mentions, recommendations, and citations by prompt and market.
           </p>
         </div>
 

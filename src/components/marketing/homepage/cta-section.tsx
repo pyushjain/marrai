@@ -21,12 +21,12 @@ export function CtaSection({ projectAction }: { projectAction: ProjectEntryActio
             id="cta-heading"
             className="mx-auto max-w-5xl text-balance text-[clamp(2.65rem,10.5vw,3.75rem)] font-bold leading-[1.08] text-foreground sm:text-[clamp(4rem,6.2vw,5.5rem)] lg:text-[clamp(3.75rem,4.6vw,5rem)]"
           >
-            See How AI Understands Your Brand
+            Find your next AI visibility opportunity
           </h2>
 
           <p className="mx-auto mt-6 max-w-3xl text-balance text-body leading-relaxed text-muted-foreground sm:mt-8 sm:text-body-lg">
-            AI visibility shows where your brand is mentioned, cited, or missing
-            in AI answers.
+            Start with a buyer question and see which brands and sources show up
+            in the answer.
           </p>
 
           <Button

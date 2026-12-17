@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useRef } from "react"
 import { motion, useInView } from "framer-motion"
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion"
@@ -8,7 +7,6 @@ import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion"
 import { AiDiscoveryVisual } from "@/components/marketing/visuals/ai-discovery-visual"
 import { MarketingContainer } from "@/components/marketing/primitives/marketing-container"
 import { MarketingSection } from "@/components/marketing/primitives/marketing-section"
-import { Button } from "@/components/ui/button"
 
 const discoveryEase = [0.16, 1, 0.3, 1] as const
 const digitSequence = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
@@ -138,35 +136,15 @@ export function AiDiscoverySection() {
             className="max-w-3xl"
           >
             <h2 className="max-w-xl text-[clamp(2.25rem,8vw,3rem)] font-bold leading-[1.08] text-foreground sm:max-w-none sm:text-[clamp(3rem,5.4vw,4.5rem)] lg:text-[clamp(2.7rem,3.5vw,3.75rem)]">
-              AI Discovery is Already Mainstream
+              See How AI Answers Talk About Your Brand
             </h2>
             <p className="mt-5 max-w-2xl text-body leading-relaxed text-muted-foreground sm:mt-7 sm:text-body-lg lg:text-body">
-              Millions of people now ask AI tools what to buy, compare, and
-              trust. Marrai helps you see if your brand shows up.
+              Track the questions buyers ask, see which brands are mentioned or
+              cited, and investigate your next step with Axiom.
             </p>
-            <motion.div
-              initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.45 }}
-              transition={{
-                delay: shouldReduceMotion ? 0 : 0.14,
-                duration: shouldReduceMotion ? 0 : 0.55,
-                ease: discoveryEase,
-              }}
-              whileHover={shouldReduceMotion ? undefined : { y: -2 }}
-              className="mt-8 inline-flex sm:mt-10"
-            >
-              <Button
-                asChild
-                size="lg"
-                className="h-9 rounded-lg px-5 sm:h-11 sm:px-6"
-              >
-                <Link href="/#platforms">See the Platforms</Link>
-              </Button>
-            </motion.div>
           </motion.div>
 
-          <div className="mt-12 sm:mt-20 lg:mt-24">
+          <div className="mt-10 sm:mt-14">
             <AiDiscoveryVisual />
           </div>
         </div>
@@ -190,7 +168,7 @@ export function AiDiscoverySection() {
               }}
               className="mt-4 text-small font-semibold text-foreground sm:mt-6 sm:text-body-lg"
             >
-              And its Just in 4 Years
+              In Just Four Years
             </motion.p>
           </div>
 

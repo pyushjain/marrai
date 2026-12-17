@@ -7,7 +7,7 @@ export type FaqItem = {
 export const faqSectionCopy = {
   heading: "Frequently Asked Questions",
   description:
-    "Everything you need to know about Marrai, AI visibility, and how brands can grow across AI search platforms.",
+    "How Marrai measures AI visibility and helps teams act on what they find.",
 } as const
 
 export const faqItems = [
@@ -15,7 +15,7 @@ export const faqItems = [
     id: "faq-1",
     question: "What is Marrai?",
     answer:
-      "Marrai helps brands understand, track, and improve how they appear across AI platforms like ChatGPT, Perplexity, Gemini, Claude, and other AI search experiences.",
+      "Marrai helps teams track brand mentions and citations in AI answers, compare competitors, audit public pages, and investigate changes with Axiom.",
   },
   {
     id: "faq-2",
@@ -33,7 +33,7 @@ export const faqItems = [
     id: "faq-4",
     question: "Which AI platforms does Marrai track?",
     answer:
-      "Marrai is built to track visibility across major AI platforms including ChatGPT, Perplexity, Gemini, Claude, Copilot, Grok, DeepSeek, and more as the ecosystem evolves.",
+      "Marrai captures answers on demand from ChatGPT, Gemini, and Google AI Mode.",
   },
   {
     id: "faq-5",
@@ -43,15 +43,15 @@ export const faqItems = [
   },
   {
     id: "faq-6",
-    question: "What does an AI visibility audit show?",
+    question: "What does a site audit show?",
     answer:
-      "It shows where your brand appears, where competitors are mentioned instead, which sources AI tools cite, and what gaps are stopping your brand from being recommended.",
+      "A site audit checks reachable public pages and discovery files. You can review the crawl map, findings, and previous snapshots.",
   },
   {
     id: "faq-7",
-    question: "Can Marrai help improve my AI search presence?",
+    question: "How does Axiom recommend a next step?",
     answer:
-      "Yes. Marrai helps identify content gaps, citation opportunities, competitor advantages, and optimization actions that can improve how AI platforms understand and mention your brand.",
+      "Axiom reviews captured search evidence and can use your team's past decisions and feedback to recommend what to investigate or change next.",
   },
   {
     id: "faq-8",

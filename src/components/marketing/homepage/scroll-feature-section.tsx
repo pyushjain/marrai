@@ -4,16 +4,11 @@ import { useEffect, useRef, useState } from "react"
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion"
 
 import { ScrollFeatureVisual } from "@/components/marketing/visuals/scroll-feature-visual"
-import { cn } from "@/lib/utils"
-
-function clamp(value: number, min = 0, max = 1) {
-  return Math.min(Math.max(value, min), max)
-}
 
 export function ScrollFeatureSection() {
-  const sectionRef = useRef<HTMLDivElement>(null)
-  const frameRef = useRef<number | null>(null)
-  const [progress, setProgress] = useState(0)
+  const sectionRef = useRef<HTMLElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [progress, setProgress] = useState(1)
   const shouldReduceMotion = usePrefersReducedMotion()
 
   useEffect(() => {
@@ -22,36 +17,27 @@ export function ScrollFeatureSection() {
     }
 
     const section = sectionRef.current
+    const panel = panelRef.current
 
-    if (!section) {
+    if (!section || !panel) {
       return
     }
 
+    let frame: number | null = null
+
     const updateProgress = () => {
-      frameRef.current = null
+      frame = null
 
-      const rect = section.getBoundingClientRect()
-      const viewportHeight = window.innerHeight
-      const scrollDistance = section.offsetHeight - viewportHeight
-
-      const nextProgress =
-        scrollDistance <= 0 ? 1 : clamp(-rect.top / scrollDistance)
-
-      setProgress((currentProgress) => {
-        if (Math.abs(currentProgress - nextProgress) < 0.001) {
-          return currentProgress
-        }
-
-        return nextProgress
-      })
+      const sectionBounds = section.getBoundingClientRect()
+      const scrollDistance = sectionBounds.height - panel.getBoundingClientRect().height
+      const progress = scrollDistance > 0 ? -sectionBounds.top / scrollDistance : 1
+      setProgress(Math.min(Math.max(progress, 0), 1))
     }
 
     const requestProgressUpdate = () => {
-      if (frameRef.current !== null) {
-        return
+      if (frame === null) {
+        frame = window.requestAnimationFrame(updateProgress)
       }
-
-      frameRef.current = window.requestAnimationFrame(updateProgress)
     }
 
     requestProgressUpdate()
@@ -63,36 +49,23 @@ export function ScrollFeatureSection() {
       window.removeEventListener("scroll", requestProgressUpdate)
       window.removeEventListener("resize", requestProgressUpdate)
 
-      if (frameRef.current !== null) {
-        window.cancelAnimationFrame(frameRef.current)
+      if (frame !== null) {
+        window.cancelAnimationFrame(frame)
       }
     }
   }, [shouldReduceMotion])
 
   return (
-    <section className="dark relative -mt-px bg-background text-foreground">
+    <section
+      ref={sectionRef}
+      aria-labelledby="future-of-search-heading"
+      className="dark relative bg-background text-foreground motion-safe:after:block motion-safe:after:h-[60svh] sm:motion-safe:after:h-[75svh]"
+    >
       <div
-        ref={sectionRef}
-        className={cn(
-          "relative",
-          shouldReduceMotion
-            ? "h-svh min-h-[34rem]"
-            : "h-[185svh] sm:h-[200svh] lg:h-[210svh]"
-        )}
+        ref={panelRef}
+        className="grid min-h-[22rem] place-items-center px-5 py-16 sm:px-8 lg:px-10 motion-safe:sticky motion-safe:top-0 motion-safe:min-h-svh"
       >
-        <div
-          className={cn(
-            "relative w-full",
-            shouldReduceMotion ? "h-svh min-h-[34rem]" : "sticky top-0 h-svh"
-          )}
-        >
-          <div className="absolute left-1/2 top-1/2 w-full -translate-x-1/2 -translate-y-1/2 px-5 text-center sm:px-8 lg:px-10">
-            <ScrollFeatureVisual
-              progress={shouldReduceMotion ? 1 : progress}
-              shouldReduceMotion={shouldReduceMotion}
-            />
-          </div>
-        </div>
+        <ScrollFeatureVisual progress={shouldReduceMotion ? 1 : progress} />
       </div>
     </section>
   )

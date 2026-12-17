@@ -1,99 +1,41 @@
-"use client"
-
 const statement =
-  "The future of search is changing. Marrai is being built for the new era of AI discovery."
+  "The future of search is in AI answers. See when your brand is mentioned, recommended, or cited."
 
 const words = statement.split(" ")
+const accentWordCount = "The future of search".split(" ").length
 
-const textClassName =
-  "mx-auto max-w-[20rem] text-center text-[clamp(2.15rem,9vw,3.15rem)] font-bold leading-[1.12] tracking-[-0.04em] sm:max-w-5xl sm:text-[clamp(3rem,5.5vw,4.5rem)] sm:leading-[1.08] lg:max-w-6xl lg:text-[clamp(3.1rem,4vw,4.4rem)]"
+function getWordOpacity(progress: number, index: number) {
+  const start = (index / (words.length - 1)) * 0.74
+  const fraction = Math.min(Math.max((progress - start) / 0.14, 0), 1)
 
-type ScrollFeatureVisualProps = {
-  progress: number
-  shouldReduceMotion: boolean
+  return fraction * fraction * (3 - 2 * fraction)
 }
 
-type HighlightWordProps = {
-  word: string
-  index: number
-  total: number
-  progress: number
-}
-
-function clamp(value: number, min = 0, max = 1) {
-  return Math.min(Math.max(value, min), max)
-}
-
-function smoothstep(value: number) {
-  const clamped = clamp(value)
-
-  return clamped * clamped * (3 - 2 * clamped)
-}
-
-function getWordOpacity(progress: number, index: number, total: number) {
-  /*
-   * Reveal starts after a tiny pause and completes before sticky release,
-   * so the page feels held until the full sentence is readable.
-   */
-  const revealProgress = clamp((progress - 0.04) / 0.9)
-  const segment = 1 / total
-  const start = index * segment * 0.88
-  const end = Math.min(1, start + segment * 1.45)
-  const raw = (revealProgress - start) / (end - start)
-
-  return smoothstep(raw)
-}
-
-function HighlightWord({
-  word,
-  index,
-  total,
-  progress,
-}: HighlightWordProps) {
-  const opacity = getWordOpacity(progress, index, total)
-
+export function ScrollFeatureVisual({ progress }: { progress: number }) {
   return (
-    <span className="relative inline-block whitespace-nowrap text-muted-foreground/20">
-      <span aria-hidden="true">{word}</span>
-      <span
-        aria-hidden="true"
-        style={{ opacity }}
-        className="absolute inset-0 text-foreground"
-      >
-        {word}
-      </span>
-    </span>
-  )
-}
-
-export function ScrollFeatureVisual({
-  progress,
-  shouldReduceMotion,
-}: ScrollFeatureVisualProps) {
-  if (shouldReduceMotion) {
-    return <h2 className={`${textClassName} text-foreground`}>{statement}</h2>
-  }
-
-  return (
-    <>
-      <h2 className="sr-only">{statement}</h2>
-
-      <div
-        aria-hidden="true"
-        className={`${textClassName} text-muted-foreground/20`}
-      >
+    <h2
+      id="future-of-search-heading"
+      className="mx-auto max-w-[20rem] text-balance text-center text-[clamp(1.9rem,8vw,3.15rem)] font-bold leading-[1.12] tracking-[-0.04em] sm:max-w-5xl sm:text-[clamp(3rem,5.5vw,4.5rem)] lg:max-w-6xl lg:text-[clamp(3.1rem,4vw,4.4rem)]"
+    >
+      <span className="sr-only">{statement}</span>
+      <span aria-hidden="true">
         {words.map((word, index) => (
-          <span key={`${word}-${index}`} className="inline">
-            <HighlightWord
-              word={word}
-              index={index}
-              total={words.length}
-              progress={progress}
-            />
+          <span key={index}>
+            <span className="relative inline-block whitespace-nowrap text-muted-foreground/75">
+              {word}
+              <span
+                style={{ opacity: getWordOpacity(progress, index) }}
+                className={`absolute inset-0 motion-reduce:opacity-100! ${
+                  index < accentWordCount ? "text-primary" : "text-foreground"
+                }`}
+              >
+                {word}
+              </span>
+            </span>
             {index < words.length - 1 ? " " : null}
           </span>
         ))}
-      </div>
-    </>
+      </span>
+    </h2>
   )
 }

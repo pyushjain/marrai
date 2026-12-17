@@ -21,7 +21,7 @@ export function TrackingFeatureVisual() {
   return (
     <div className="mt-12 space-y-3 overflow-hidden sm:mt-20 sm:space-y-5">
       <p className="sr-only">
-        Marrai tracks AI visibility across {platformNames}.
+        AI search platforms pictured include {platformNames}.
       </p>
 
       <PlatformRow

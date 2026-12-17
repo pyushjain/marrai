@@ -11,6 +11,40 @@ test("marketing landing is visible and unauthenticated visitors cannot open a wo
   ).toHaveCount(0);
 });
 
+test("the future of search lights up while pinned on desktop and mobile", async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const section = page.getByRole("region", { name: /^The future of search/ });
+    const panel = section.locator(":scope > div");
+    const highlights = section.locator("span[style*='opacity']");
+    const firstWord = highlights.first();
+    const lastWord = highlights.last();
+    const scrollToProgress = (progress: number) =>
+      panel.evaluate((element, progress) => {
+        const section = element.parentElement!.getBoundingClientRect();
+        const travel = section.height - element.getBoundingClientRect().height;
+        window.scrollTo(0, window.scrollY + section.top + travel * progress);
+      }, progress);
+
+    await expect(firstWord).toHaveCSS("opacity", "0");
+    await scrollToProgress(0.5);
+    await expect(firstWord).toHaveCSS("opacity", "1");
+    await expect(lastWord).toHaveCSS("opacity", "0");
+    expect(Math.abs((await panel.boundingBox())!.y)).toBeLessThan(1);
+    await scrollToProgress(0.95);
+    await expect(lastWord).toHaveCSS("opacity", "1");
+    expect(Math.abs((await panel.boundingBox())!.y)).toBeLessThan(1);
+    await scrollToProgress(1.25);
+    await expect.poll(async () => (await panel.boundingBox())!.y).toBeLessThan(-20);
+  }
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const section = page.getByRole("region", { name: /^The future of search/ });
+  await expect(section.locator(":scope > div")).toHaveCSS("position", "static");
+  await expect(section.locator("span[style*='opacity']").last()).toHaveCSS("opacity", "1");
+});
+
 test("visibility analytics filters, exports, and opens captured evidence", async ({
   page,
 }) => {
