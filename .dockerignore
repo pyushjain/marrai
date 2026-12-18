@@ -3,3 +3,7 @@
 .git
 .next
 **/dist
+media/
+test-results/
+playwright-report/
+**/.cache/

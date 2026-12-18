@@ -1,89 +1,207 @@
-# Marrai
+<div align="center">
+  <img src="public/brand/logo-primary-light.svg" alt="Marrai" width="260" />
+  <h1>Marrai</h1>
+  <p><strong>Be understood. Get cited.</strong></p>
+  <p>AI visibility intelligence with a persistent memory of what works for your brand.</p>
+  <p>
+    <a href="https://marrai.pyushjain.dev/workspace/org_3NXqMPbVHA1Uh0M8R6cDjF2aKOt"><strong>Open live workspace</strong></a> &nbsp;·&nbsp;
+    <a href="https://marrai.pyushjain.dev">Website</a> &nbsp;·&nbsp;
+    <a href="media/Marrai-Demo-Final.mp4">Watch demo (2:19)</a> &nbsp;·&nbsp;
+    <a href="#built-with-hindsight">Hindsight integration</a> &nbsp;·&nbsp;
+    <a href="#run-locally">Run locally</a>
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/Hindsight-Persistent%20Memory-087F5B?style=flat-square" alt="Hindsight persistent memory" />
+    <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&amp;logo=nextdotjs" alt="Next.js 16" />
+    <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/Groq-Reasoning-F55036?style=flat-square" alt="Groq reasoning" />
+    <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&amp;logo=postgresql&amp;logoColor=white" alt="PostgreSQL" />
+  </p>
+  <p><strong>Explore the public Attio workspace with live Axiom and Hindsight memory. No sign-in required.</strong></p>
+</div>
 
-**Search intelligence that learns with every decision.**
+[![Marrai Attio workspace showing AI visibility and competitor analytics](media/overview.png)](https://marrai.pyushjain.dev/workspace/org_3NXqMPbVHA1Uh0M8R6cDjF2aKOt)
 
-SEO teams can usually see a drop in citations. It is harder to answer *“What did we already try, and what is worth our next four hours?”* Marrai joins timestamped search evidence with a project-specific Hindsight memory bank. Axiom recommends a next action and can use the team’s feedback in a later investigation.
+<p align="center"><a href="media/Marrai-Demo-Final.mp4"><strong>▶ Watch the full Marrai demo</strong></a> · MP4, 2 min 19 sec</p>
 
-**HackwithHyderabad 4.0 · Marketing & Content · SEO & Citation Agent.** Start with the [judge walkthrough](docs/DEMO.md). Hindsight Cloud has been exercised against the configured service with confirmed Attio history receipts, and reasoning is configured for Groq (`GROQ_API_KEY`, `GROQ_MODEL`). The live paired benchmark is pending. See [Axiom progress](PROGRESS.md) for the staged redesign.
+## Why Marrai exists
 
-## The product
+AI-generated search answers are increasingly important to brand discovery. Marketing teams need to understand where their brand is mentioned, which pages earn citations, where competitors appear, and which changes are worth their limited time.
 
-For the hackathon's **signed-in Attio CRM workspace**, see [provisioning and the judge walkthrough](docs/ATTIO-STUDY.md). It uses the published visibility study and the normal Clerk workspace, with dated source records for Axiom.
+Marrai combines AI visibility measurement, technical site audits, and **Axiom**, an evidence-grounded strategist that remembers business goals, earlier decisions, feedback, and observed outcomes across sessions. Every investigation can build on the team's accumulated experience.
 
-With the frontend running, open [the read-only workspace preview](http://localhost:3000/demo) without signing in. Its fictional responses, memories and scripted comparison illustrate the interface. It never calls a model or accesses a project. Use the signed-in workspace for the live demonstration.
+## Built with Hindsight
 
-| Workspace screen | What you can do |
-|---|---|
-| Overview | Review mentions, recommendations, first-party citation rate, tracked mention share and explicit rank. Send a measured gap to Axiom. |
-| AI Visibility | Capture ChatGPT, Gemini, and Google AI Mode answers through Bright Data. Compare trends by prompt and market and inspect citations. |
-| Site audit | Crawl up to 20 reachable HTML pages, check discovery files, and inspect the crawl map, findings, and previous snapshots. |
-| Activity | Open the source record for a recent observation or decision. |
-| Settings | Review a draft from an audit or confirm a business profile. |
-| Competitors | Compare observed mentions, cited responses, citation gaps and public page audits for up to three competitors. |
-| Axiom | Start an evidence-backed investigation, give feedback, or compare two independently generated recommendations using one current-evidence snapshot. |
+[Hindsight](https://docs.hindsight.ai/) powers Axiom's persistent experiential memory through the official TypeScript SDK. Axiom can retrieve relevant project history, account for resource constraints, and use earlier outcomes when proposing the next action.
+
+### The learning loop
+
+```mermaid
+flowchart LR
+    A[Visibility & site evidence] --> B[(PostgreSQL)]
+    B --> C[Axiom investigation]
+    H[(Hindsight memory bank)] -->|Recall| C
+    C --> D[Evidence-backed action plan]
+    D --> E[Team feedback & observed outcomes]
+    E -->|Source record + retryable job| B
+    B -->|Retain| H
+    H -->|Reflect| F[Historical hypothesis]
+```
+
+| Hindsight capability | How Marrai uses it |
+| --- | --- |
+| **Retain** | Store timestamped observations, team constraints, decisions, and feedback with stable source IDs and confirmed ingestion receipts. |
+| **Recall** | Retrieve relevant experiences and observations for an investigation, validate their source records against the authorized workspace, and expose the retrieved memories in Axiom. |
+| **Reflect** | Synthesize accumulated history into a hypothesis through the Hindsight reflection endpoint. |
+| **Memory banks** | Provision a deterministic bank per project, with isolation for demo workspaces and separate environment prefixes. |
+| **Directives and mental models** | Provision guidance for past outcomes, current resources, and evidence quality, plus models for active strategy and successful or failed tactics when supported by the service. |
+
+The memory write path uses retryable jobs and stable document IDs. PostgreSQL holds timestamped source records and delivery receipts. Hindsight supplies persistent retrieval, while the reasoning model generates recommendations from authorized evidence.
+
+<table>
+  <tr>
+    <td><a href="apps/api/src/providers/memory.ts"><strong>Memory provider</strong></a><br/>SDK integration, banks, retain, recall, reflect</td>
+    <td><a href="apps/api/src/workflows/learning.ts"><strong>Learning workflow</strong></a><br/>Feedback, source records, recoverable retention</td>
+  </tr>
+  <tr>
+    <td><a href="apps/api/src/workflows/conversation.ts"><strong>Axiom reasoning</strong></a><br/>Memory-aware answers and evidence tools</td>
+    <td><a href="src/components/workspace/axiom/memory-bank-panel.tsx"><strong>Memory Studio</strong></a><br/>Inspect memories and their source references</td>
+  </tr>
+</table>
+
+[Read the Hindsight implementation guide →](docs/HINDSIGHT.md)
+
+## See the difference memory makes
+
+> What should we prioritize next within our current team and budget constraints?
+
+![Axiom compares the same question with memory disabled and enabled, displaying 62 recalled memories](media/memory-comparison.png)
+
+In this captured Attio investigation, Axiom's comparison displays **62 recalled memories** and a changed recommendation.
+
+| Memory OFF | Memory ON · Hindsight |
+| --- | --- |
+| Focuses on resolving crawl and indexability issues, followed by heading corrections. | Also prioritizes a citation-rich landing page based on a prominent CRM query and earlier findings. |
+| Proposes technical SEO changes. | Incorporates previously recorded staffing constraints and a measurable first-party citation coverage target. |
+
+The Memory Studio exposes the recalled material, recommendation differences, and underlying evidence. This screenshot illustrates a specific recommendation change. The ten-task paired benchmark is implemented, with aggregate live results still pending. See the [evaluation protocol](docs/EVALUATION.md) for metrics and reproducibility.
+
+## Explore the workspace
+
+The [live public Attio workspace](https://marrai.pyushjain.dev/workspace/org_3NXqMPbVHA1Uh0M8R6cDjF2aKOt) includes imported visibility data, site audit findings, and interactive Axiom conversations with Hindsight. Open **Axiom**, try the question above, and select **Compare OFF / ON** to inspect the memory-enabled answer alongside its comparison. See the [product walkthrough](docs/DEMO.md).
+
+### Axiom — an AI search strategist
+
+Investigate visibility drops, citation gaps, competitor performance, and technical findings using a conversational workspace. Axiom returns findings, source references, prioritized actions, and follow-up questions. Save useful team feedback and recall it in a future session.
+
+![Axiom recommendation with Hindsight recall trace and prioritized next actions](media/axiom-answer.png)
+
+### Visibility intelligence and site audit
+
+| AI visibility & competitor analytics | Technical site audit |
+| --- | --- |
+| [![Overview showing visibility trends and competitor performance](media/overview.png)](media/overview.png) | [![Site audit showing crawl graph and discovery files](media/site-audit.png)](media/site-audit.png) |
+| Track brand mentions, recommendations, first-party citations, and explicit rankings across answers and prompts. Capture fresh answers with Bright Data. | Inspect crawl findings, indexability, page metadata, robots.txt, sitemaps, and llms.txt. Send evidence directly into Axiom. |
+
+The included Attio study brings a published AI visibility dataset into the native workspace for an independent CRM comparison. It includes prompt, answer, brand judgment and citation data with source attribution. See the [study setup](docs/ATTIO-STUDY.md) and [dataset documentation](visibility-dataset/README.md).
+
+<details>
+<summary>View the Marrai landing page</summary>
+
+![Marrai landing page with AI discovery visualization](media/landing-page.png)
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Web[Next.js workspace] --> API[Fastify API]
+    Clerk[Clerk identity & organizations] --> API
+    API --> DB[(Supabase PostgreSQL)]
+    API --> Axiom[Axiom orchestration]
+    API --> Jobs[Persistent worker]
+    Axiom --> Groq[Groq via AI SDK]
+    Axiom --> Hindsight[(Hindsight Cloud)]
+    Axiom --> DB
+    Jobs --> Hindsight
+    Jobs --> BrightData[Bright Data AI answers]
+    Jobs --> Crawl[Site crawler / Firecrawl]
+    Jobs --> DB
+```
+
+- **Frontend** — Next.js App Router, React, TypeScript, Tailwind CSS, Recharts.
+- **Backend** — Fastify, Zod contracts and persistent background jobs.
+- **Memory and reasoning** — Hindsight TypeScript SDK, Groq and Vercel AI SDK.
+- **Evidence and identity** — Supabase PostgreSQL, Clerk Organizations, Bright Data, site crawling and Search Console CSV import.
+
+Workspace authorization is enforced server-side, with public access granted to the explicitly configured Attio showcase. Retrieved historical sources are scoped to the active project, recommendations retain evidence provenance, and site changes require human execution.
+
+[Architecture and API boundaries](docs/ARCHITECTURE.md) · [Provider configuration](docs/PROVIDERS.md)
 
 ## Run locally
 
-Use Node 24 LTS (or newer), pnpm 12.28.0 and PostgreSQL 15+. The API can start without provider credentials. To use protected routes, enable **Organizations** in a Clerk application. To complete the live loop, configure Hindsight Cloud and Groq.
+Requires **Node.js 24+** and **pnpm 12.28.0**.
 
-```sh
+```bash
 pnpm install --frozen-lockfile
-# On a fresh checkout only; keep any existing local credentials.
-cp -n .env.example .env.local
-cp -n apps/api/.env.example apps/api/.env
 ```
 
-1. In `.env.local` set the Clerk publishable and secret keys; leave `NEXT_PUBLIC_API_BASE_URL=http://localhost:4000` for local use.
-2. In `apps/api/.env` set the **same** Clerk secret, `CLERK_ISSUER` (exact Clerk Frontend API origin in the token's `iss`), allowed `FRONTEND_ORIGINS`, and the Supabase Postgres **session pooler** `DATABASE_URL`. No browser Supabase key or PostgREST service-role key is needed.
-3. In that file set `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY` and an environment-specific `HINDSIGHT_BANK_PREFIX`. Set `GROQ_API_KEY` and `GROQ_MODEL` (for example `openai/gpt-oss-120b` or `qwen/qwen3-32b`). See [provider settings](docs/PROVIDERS.md).
-4. Apply each unapplied migration in order. For a **new development database**, run all three migrations below. For an existing database, apply only the migrations it is missing (the visibility backfill follows the visibility migration). The commands use the URL from the API env file without printing it:
+### Full application with Hindsight
 
-```sh
-node --env-file=apps/api/.env -e "require('node:child_process').execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-f','supabase/migrations/202612150001_workspaces.sql'],{stdio:'inherit'})"
-node --env-file=apps/api/.env -e "require('node:child_process').execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-f','supabase/migrations/202612160001_visibility.sql'],{stdio:'inherit'})"
-node --env-file=apps/api/.env -e "require('node:child_process').execFileSync('psql',[process.env.DATABASE_URL,'-v','ON_ERROR_STOP=1','-f','supabase/migrations/202612170001_conversations.sql'],{stdio:'inherit'})"
-pnpm db:backfill-visibility
-pnpm dev:api       # terminal 1: Fastify + persistent worker
-pnpm dev:web       # terminal 2: Next.js (pnpm dev is also supported)
+1. Copy `.env.example` to `.env.local` and `apps/api/.env.example` to `apps/api/.env` on a fresh checkout.
+2. Configure Clerk Organizations, a PostgreSQL 15+ database (Supabase session pooler), Groq, and a Hindsight Cloud key with memory bank access.
+3. Apply the SQL migrations and start the API and frontend by following the [local development guide](docs/LOCAL-DEVELOPMENT.md).
+4. Open `/onboarding` to create a workspace, or reproduce the [Attio study](docs/ATTIO-STUDY.md).
+
+Verify a real standalone Hindsight round trip with your configured provider:
+
+```bash
+pnpm hindsight:verify --standalone
 ```
 
-Open [onboarding](http://localhost:3000/onboarding) to enter your name and role. People with a verified work email can join their exact domain’s Marrai organization. The first member creates it, picks a goal and can add up to three competitors and an editable first prompt. The goal enters the memory queue and the prompt waits for a manual search. Recognized personal email providers get separate workspaces. You can [preview setup](http://localhost:3000/demo/onboarding) without creating an account.
+This creates or updates a dedicated synthetic memory bank, retains an experience, requires the same document to be recalled, and exercises reflection. It requires provider credentials and may consume quota.
 
-Each user opens one workspace. For accounts with multiple previous memberships, the earliest Marrai membership is used. No existing memberships are removed. Legacy organizations without a verified company association remain membership-only.
+## Verification and evidence
 
-`GET http://localhost:4000/ready` checks the migrated database; `/health` checks liveness. `pnpm providers:check` checks configured integrations (can consume provider quota). Missing services are labeled rather than simulated.
+| Evidence | Reproduce or inspect |
+| --- | --- |
+| Live Hindsight Cloud retain, recall and reflect exercised in a dedicated bank | `pnpm hindsight:verify --standalone` · [historical verification](docs/HINDSIGHT.md) |
+| Memory ON/OFF recommendation comparison | [Screenshot](media/memory-comparison.png) · [Demo video](media/Marrai-Demo-Final.mp4) |
+| SDK wire contract, tenant isolation and learning workflow tests | [API tests](apps/api/tests/) |
+| Controlled ten-task evaluation with shared evidence snapshot | [Benchmark design](docs/EVALUATION.md) · `pnpm benchmark` after demo setup |
 
-### Backend logs
-
-`pnpm dev:api` prints readable terminal logs. Production defaults to structured JSON for the container log collector. Override the format with `LOG_FORMAT=pretty` or `LOG_FORMAT=json` in the API environment. Use `LOG_LEVEL=debug` for successful health checks and provider timings, or `LOG_LEVEL=warn` to focus on failures. The default is `info`.
-
-- For a failed API request, copy the `x-request-id` response header and search for that value under `requestId`. The request entry shows the route, HTTP status, and error code. Any provider entries with the same ID show which operation failed and the upstream status when available.
-- For a failed background workflow, search by the workspace record ID under `sourceId`. Use the matching `jobId` to follow attempts, retry delays, and the final outcome.
-- For a failing readiness probe, look for `errorCode=database_unavailable` and read the PostgreSQL diagnostic. For example, `42P01` points to a missing table and can indicate that the app migration is absent from the connected database.
-
-## Verification
-
-```sh
+```bash
 pnpm lint
 pnpm typecheck
-pnpm test                     # offline; database tests skipped unless enabled
-pnpm build                    # independent API + production frontend
-pnpm exec playwright install chromium
-pnpm test:browser             # production web build required
+pnpm test
+pnpm build
 ```
 
-For the full suite, migrate a **disposable local test database** and run `MARRAI_TEST_DB=1 DATABASE_URL=<local-test-uri> pnpm test`. The tests claim worker jobs: never point them at a shared database. CI provisions isolated PostgreSQL. The [evaluation report](docs/EVALUATION.md) distinguishes local evidence from live-service evidence.
+Backend database integration tests require a disposable migrated database. [CI](.github/workflows/checks.yml) provisions one, and also runs Chromium browser tests. See the [verification instructions](docs/LOCAL-DEVELOPMENT.md#verification).
 
-## Layout and operations
+## Repository guide
 
-`src/` is the existing Next.js app; `apps/api/` is the independently deployable backend; `packages/contracts/` contains shared Zod schemas/types; `supabase/migrations/` owns the SQL schema. Source-of-truth records and delivery jobs live in PostgreSQL. Experiential retrieval lives in Hindsight. The model cannot run SQL, access credentials or edit websites.
+```text
+marrai/
+├── src/                   Next.js application and Axiom workspace
+├── apps/api/              Fastify API, providers, workflows and backend tests
+├── packages/contracts/    Shared TypeScript and Zod contracts
+├── supabase/migrations/   PostgreSQL schema
+├── visibility-dataset/    Attributed AI visibility study data
+├── browser-tests/         Playwright coverage
+├── docs/                  Architecture, setup, evaluation and study notes
+└── media/                 Demo video and product screenshots
+```
 
-- [Architecture and trust boundaries](docs/ARCHITECTURE.md) · [implementation ledger](docs/IMPLEMENTATION.md)
-- [Hindsight retain → recall → reflect](docs/HINDSIGHT.md) · [provider matrix and measurement definitions](docs/PROVIDERS.md)
-- [Vercel + container deployment](docs/DEPLOYMENT.md) · [demo and human submission checklist](docs/DEMO.md)
+| Product and research | Development and operations |
+| --- | --- |
+| [Product walkthrough](docs/DEMO.md) | [Local development](docs/LOCAL-DEVELOPMENT.md) |
+| [Hindsight integration](docs/HINDSIGHT.md) | [Architecture](docs/ARCHITECTURE.md) |
+| [Attio study](docs/ATTIO-STUDY.md) | [Deployment](docs/DEPLOYMENT.md) |
+| [Evaluation methodology](docs/EVALUATION.md) | [Implementation history](docs/IMPLEMENTATION.md) |
 
-### Live visibility
-
-Set `BRIGHTDATA_API_TOKEN` on the API server to enable on-demand captures. `BRIGHTDATA_MONTHLY_CAPTURE_LIMIT` defaults to 4,500 submissions per UTC month across the Marrai deployment and accepts values from 0 through 5,000. The cap tracks Marrai reservations. Usage elsewhere on the same Bright Data token is billed by Bright Data separately from this counter. Each click requests one answer from the selected platform.
-
-Overview and Visibility use normalized response, mention, ranking, and citation tables across the full selected 7/30/90-day window, with a matching previous-period comparison. There is no 300-answer cap on these dashboards. See [schemas, metric definitions, and migration](docs/VISIBILITY.md). Live captures run on demand. Deployment Specific Bright Data access and paid reasoning services depend on provider configuration.
+<div align="center">
+  <img src="public/brand/icon-mark-dark.svg" alt="Marrai" width="42" />
+  <p><strong>Marrai · Search intelligence that learns with every decision.</strong></p>
+</div>

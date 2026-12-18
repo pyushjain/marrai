@@ -24,7 +24,7 @@ Dependency review at this milestone: `pnpm audit --prod --audit-level high` repo
 
 ## Axiom milestone 1
 
-Verified Cloud bank access after replacing an inference-only key, ran a live retain/recall/reflect check in a dedicated synthetic bank, and recovered both dated Attio retention jobs. The configured GPT-5 Nano deployment returned validated structured output with low reasoning effort and provider token counts. Production runs now assemble bounded, inspectable analytics and relevant audit evidence separately from the controlled paired snapshot. See [PROGRESS.md](../PROGRESS.md) for continuation.
+Verified Cloud bank access after replacing an inference-only key, ran a live retain/recall/reflect check in a dedicated synthetic bank, and recovered both dated Attio retention jobs. The configured GPT-5 Nano deployment returned validated structured output with low reasoning effort and provider token counts. Production runs now assemble bounded, inspectable analytics and relevant audit evidence separately from the controlled paired snapshot. See [Axiom development history](history/AXIOM-PROGRESS.md) for continuation.
 
 ## Axiom milestone 2
 

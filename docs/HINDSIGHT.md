@@ -1,4 +1,4 @@
-# Experiential memory
+# Hindsight integration and experiential memory
 
 PostgreSQL can answer “what was the measured position on Tuesday?” Hindsight is asked a different question: “Which past decisions and outcomes matter to today's investigation?” A new strategist session has no message transcript. The reasoning model is not fine-tuned. Changes in its context come from an independent recall call to persistent memory.
 
@@ -13,9 +13,11 @@ Bank names are `<prefix>-project-<internal UUID>` or `<prefix>-demo-<internal UU
 
 ## Read path and provenance
 
-`apps/api/src/providers/memory.ts` calls the official `@vectorize-io/hindsight-client` SDK. Recall requests have low budget, a 1,800-token cap, bounded retries and a timeout. Raw experience/world units with an identifiable document ID are checked against the authorized project's records. Unknown sources are excluded. Unit IDs, document IDs, texts, timestamps and actual scores when supplied are saved with each run. The strategist checks output citations against exactly the current observations and retrieved sources shown to the model. Memory text cannot authorize any tool or external action.
+[`memory.ts`](../apps/api/src/providers/memory.ts) calls the official `@vectorize-io/hindsight-client` SDK. Recall requests search the experience, observation, and world networks with a medium budget, a 2,400-token cap, bounded retries and a timeout. Returned units with an identifiable source ID are checked against the authorized project's records. Consolidated memories without a source ID remain available as contextual knowledge. Unit IDs, document IDs, texts, timestamps and scores when supplied are saved with each run. The strategist checks output citations against the current observations and retrieved sources shown to the model. Memory text cannot authorize any tool or external action.
 
-Open the memory section of an **Axiom** investigation to inspect what Hindsight returned and follow the source records. The project ledger stores concise delivery receipts and activity. When Hindsight is unavailable, a production investigation can use current evidence and marks historical knowledge as unavailable. The controlled memory-enabled arm requires Hindsight recall.
+Bank provisioning also attempts to configure directives covering past outcomes, resource limits, and evidence quality, and mental models for active strategy and tactic outcomes. These features are optional when the service does not support them.
+
+Open the memory section of an **Axiom** conversation to inspect what Hindsight returned and follow available source records. The project ledger stores concise delivery receipts and activity. The **Hindsight Memory Studio** exposes the bank status, experiences and comparison results. When Hindsight is unavailable, a production investigation can use current evidence and marks historical knowledge as unavailable. The controlled memory-enabled arm requires Hindsight recall.
 
 ## Showing real evidence
 

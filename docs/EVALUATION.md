@@ -2,6 +2,8 @@
 
 **Live paired evaluation pending.** The Hindsight Cloud live provider check passed independently. The synthetic historical metrics describe a fictional company. There are no measured production recall rates, recommendation lifts or cost savings from the paired evaluation.
 
+The [Attio Memory Studio screenshot](../media/memory-comparison.png) captures an interactive comparison with 62 recalled memories and a changed recommendation. This provides a product demonstration. The controlled ten-task evaluation below uses a separately frozen evidence snapshot for each pair and still awaits aggregate live results.
+
 ## Protocol
 
 `apps/api/src/evaluation/benchmark.ts` defines ten fixed tasks: failed strategy, promising content change, current constraint, rejected redesign, inconclusive observation, conflicting budgets, competitor update, specific source citation, unsupported podcast claim and recent feedback. Save feedback in the demo before scoring the last task.

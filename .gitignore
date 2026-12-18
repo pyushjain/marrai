@@ -26,6 +26,7 @@ test-results/
 # misc
 .DS_Store
 *.pem
+/visibility-dataset/.cache/
 
 # debug
 npm-debug.log*

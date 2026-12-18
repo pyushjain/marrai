@@ -1,14 +1,23 @@
-# Judge walkthrough · RelayNest
+# Product walkthrough
+
+Start with the [Marrai demo video](../media/Marrai-Demo-Final.mp4) and the [Attio memory comparison](../media/memory-comparison.png).
+
+## Attio workspace
+
+1. Open the [live public Attio workspace](https://marrai.pyushjain.dev/workspace/org_3NXqMPbVHA1Uh0M8R6cDjF2aKOt). No sign-in is required. Review the Overview and first-party citation gaps. The [Attio study guide](ATTIO-STUDY.md) documents how to reproduce the data.
+2. Open **Axiom** and ask which action to prioritize given the current team and budget. Turn on Hindsight memory and inspect the recall trace.
+3. Use **Compare OFF / ON** to generate the alternate memory mode. The comparison shows recommendation differences, respected constraints, and the recalled memories.
+4. Inspect the source evidence and save concrete feedback to memory. Ask a follow-up in a fresh conversation to see whether the new experience is recalled.
+
+## RelayNest controlled evaluation
 
 **Opening line:** “A citation decline is easy to spot. Should we spend another four hours rewriting titles? Watch how Marrai uses the team’s earlier observations to answer that question.”
 
-For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:3000/demo?tab=axiom). It uses fictional workspace observations, decisions and outcomes and makes no provider calls or sign-in requests. Use the authenticated seven-week project below for the live demonstration.
-
 ## Prepare once
 
-1. Use a development Supabase database, Clerk instance, Hindsight Cloud bank prefix and reasoning deployment. Start the API/worker and frontend as in the [README](../README.md). Check `pnpm providers:check`. The demo needs working Hindsight and a reasoning model; it does not need a web-search deployment or Firecrawl.
+1. Use a development Supabase database, Clerk instance, Hindsight Cloud bank prefix and reasoning deployment. Start the API/worker and frontend as in the [local development guide](LOCAL-DEVELOPMENT.md). Check `pnpm providers:check`. The demo needs working Hindsight and a reasoning model; it does not need a web-search deployment or Firecrawl.
 2. Sign in at `/onboarding` with a fresh verified personal email account. Name the organization RelayNest and enter the reserved website `relaynest.example`. It starts empty for seeding. Take its `org_…` ID from the workspace URL. Do not confirm any profile or create records yet.
-3. In `apps/api/.env` set `DEMO_MODE=true`, `DEMO_ORG_ID=<that org ID>` and a dedicated `HINDSIGHT_BANK_PREFIX` (e.g. `marrai-judging`). Restart `pnpm dev:api`.
+3. In `apps/api/.env` set `DEMO_MODE=true`, `DEMO_ORG_ID=<that org ID>` and a dedicated `HINDSIGHT_BANK_PREFIX` (e.g. `marrai-evaluation`). Restart `pnpm dev:api`.
 
    ```sh
    pnpm demo:seed          # PostgreSQL only; repeatable
@@ -23,7 +32,7 @@ For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:30
 | Time | Show | What matters |
 |---|---|---|
 | 0–10s | Overview → select the last date on the seven-week panel → **Investigate** | Visibility declined in the prompt panel. This is an observation, not an explanation. |
-| 10–30s | Axiom → review the question with the two sample counts → **Compare memory off / on** | Identical current observations and model. The enabled arm retrieves past experience. Pre-run one real pair before judging if model latency is high. |
+| 10–30s | Axiom → review the question with the two sample counts → **Compare memory off / on** | Identical current observations and model. The enabled arm retrieves past experience. |
 | 30–45s | Open a source from Retrieved memories and check the supporting IDs | Compare the retrieved metadata result, comparison-content observation or four-hour constraint with its source record. |
 | 45–60s | Show the proposed change, uncertainty and success criteria | The recommendation is actionable and testable; the site is never changed automatically. |
 
@@ -33,15 +42,3 @@ For a quick UI rehearsal, open [the read-only Axiom preview](http://localhost:30
 2. Give feedback on the recommendation with a concrete reason, such as “Prioritize the existing comparison page; we have four writer hours this week.”
 3. In a fresh Axiom investigation, ask how the team's feedback should affect the next action and inspect the cited source.
 4. `pnpm benchmark` runs all ten pairs and stores the answers and measurements. See [evaluation methodology](EVALUATION.md).
-
-## Submission checklist · human verification required
-
-- [ ] Publish reviewed Git branch and verify clean public repository.
-- [ ] Verify deployed frontend/API, live authorized workspace, Hindsight round trip and fresh-session demonstration.
-- [ ] Record demo video with receipts, source IDs and measurement dates.
-- [ ] Explain retain/recall/reflect and paired evaluation in the submission.
-- [ ] Verify Band AI Desktop participation requirements and evidence.
-- [ ] Each team member: article, social post, and video per official rules.
-- [ ] Obtain the separate official content guide and review format, deadlines and submission links.
-
-No Band AI participation, content publication, remote deployment or hackathon submission is asserted by this repository.

@@ -57,8 +57,14 @@ Worker claims use `FOR UPDATE SKIP LOCKED`, a six-minute lease and fenced final 
 
 1. Import this repository/branch into Vercel; framework preset **Next.js**, root directory `.`, Node **24.x**. Enable the project package manager version (`pnpm@12.28.0`; Corepack if necessary).
 2. Set install command `pnpm install --frozen-lockfile`. Set build command `pnpm exec next build` for the frontend; the install lifecycle builds shared contracts. Keep Next.js output defaults. `pnpm build` is also supported for a full monorepo check.
-3. Set **only** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `NEXT_PUBLIC_API_BASE_URL=https://<your-api-host>`. Set the API URL **before** building; Next.js inlines public variables. Redeploy if it changes.
+3. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, and `NEXT_PUBLIC_API_BASE_URL=https://<your-api-host>`. For public workspace deployments, also configure the public variables below. Set the API URL **before** building; Next.js inlines public variables. Redeploy if it changes.
 4. Add the final Vercel origin to both Clerk and API `FRONTEND_ORIGINS`. Configure preview environments separately; do not use wildcard origins. Open `/onboarding`, sign in, complete organization setup, confirm context and check the memory ledger. Run the [demo](DEMO.md) on a dedicated development organization.
+
+## Public workspace
+
+Marrai can expose a designated seeded organization at `/workspace/<organizationId>` without requiring a sign-in. Set `PUBLIC_WORKSPACE_ORG_ID` on the API and the matching `NEXT_PUBLIC_PUBLIC_WORKSPACE_ORG_ID` on the frontend before building. `NEXT_PUBLIC_PUBLIC_WORKSPACE_DOMAIN` and `NEXT_PUBLIC_PUBLIC_WORKSPACE_NAME` set the workspace identity, and `DEMO_MODE` stays `false`.
+
+The public workspace supports live Axiom conversations and Hindsight memory comparisons. `PUBLIC_WORKSPACE_ALLOW_EXPENSIVE_WRITES` controls visitor access to protected operations such as settings edits, new scans and live visibility captures, and defaults to `false`.
 
 ## Release gates
 

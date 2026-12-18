@@ -1,12 +1,14 @@
 # Attio workspace · operator notes
 
-This is an independent, authenticated study of Attio’s AI visibility. The source is the [AI Visibility Ladder Study, eSizemore Consulting, December 2026](https://esizemore.com/ai-visibility-ladder-study/) ([dataset DOI](https://doi.org/10.5281/zenodo.25029614), ODC-By 1.0). All six engines were sampled in US English. The India-relevant competitors do not make this an India-market capture.
+This is an independent study of Attio’s AI visibility. The source is the [AI Visibility Ladder Study, eSizemore Consulting, December 2026](https://esizemore.com/ai-visibility-ladder-study/) ([dataset DOI](https://doi.org/10.5281/zenodo.25029614), ODC-By 1.0). All six engines were sampled in US English. The India-relevant competitors do not make this an India-market capture.
 
-## Sign in and present
+Historical report exports are available in [examples/attio](examples/attio/). They preserve the findings and prompt gaps from a captured workspace snapshot. Use current workspace source records when reproducing measurements.
 
-With the frontend and API running, open `/sign-in`. Use the private email and password in `apps/api/.env.crm-judge` on the machine where provisioning ran. On a new device the Clerk **development** test-email verification code is `424242`. Logging in opens the regular **Attio** workspace. Use a separate browser profile if already signed into another workspace.
+## Explore the public workspace
 
-1. **Overview** shows all workspace answers in the selected period. The citation briefing shows coverage and the recommendation gap. The signed-in workspace refreshes automatically.
+Open the [live Attio workspace](https://marrai.pyushjain.dev/workspace/org_3NXqMPbVHA1Uh0M8R6cDjF2aKOt) without signing in. Axiom supports live conversations and Hindsight memory comparisons in the public workspace.
+
+1. **Overview** shows all workspace answers in the selected period. The citation briefing shows coverage and the recommendation gap.
 2. **Competitors** compares Attio with HubSpot, Zoho CRM and Freshsales in Marrai’s normal four-brand cohort. Average position uses explicit numbered-list evidence, not roster order or ladder rung.
 3. In **AI Visibility**, filter the platform to Gemini and the prompt to “Which CRM platforms are actually worth it?” Open **Responses** and inspect a matching answer.
 4. In **Axiom → Compare memory off / on**, ask which action to prioritize. Both runs use the same current workspace evidence; the memory-enabled run can also recall dated project history.
@@ -27,10 +29,10 @@ pnpm dev:web
 
 The provisioner generates an account and private credentials file (mode `0600`, git-ignored), verifies the password and membership, and never sets a company-domain enrollment marker. It checks the dataset digest on repeat execution. Keep the credentials file for reruns. The account is for a development Clerk instance with Organizations and email/password sign-in enabled.
 
-The importer writes native prompt/visibility records and the same response, mention, ranking and citation tables used for live captures. Five prompts are active; the remaining fifteen are archived and still filterable. The source keys, all 15,437 original judgments and 2,248 link rows remain in PostgreSQL. Visible answer URLs are normalized and deduplicated for the native citation metric. The upgrade preserves the original record UUIDs and login. `/demo` continues to use its own preview.
+The importer writes native prompt/visibility records and the same response, mention, ranking and citation tables used for live captures. Five prompts are active; the remaining fifteen are archived and still filterable. The source keys, all 15,437 original judgments and 2,248 link rows remain in PostgreSQL. Visible answer URLs are normalized and deduplicated for the native citation metric. The upgrade preserves the original record UUIDs and login. To expose this workspace publicly in your deployment, follow the [public workspace configuration](DEPLOYMENT.md#public-workspace).
 
 The monthly workspace panel covers November 17–December 16, 2026. Dashboard and Axiom queries use the full panel within the requested window. Individual sources retain their original metadata; previously saved investigations retain their recorded results.
 
 Set `HINDSIGHT_API_URL` and `HINDSIGHT_API_KEY` from the [Hindsight Cloud Connect page](https://docs.hindsight.ai/cloud/api-integration/) or use your self-hosted memory service. After changing `apps/api/.env`, restart the API and run `pnpm providers:check` to verify bank access. In **Axiom**, ask what the December 4 and 6 Attio samples found and inspect the retrieved memory sources. Axiom comparisons also require the configured reasoning deployment.
 
-With the configured app running, `pnpm study:attio:browser` signs in using the private judge account, checks workspace totals and the Gemini answer drawer, and opens Axiom. It saves screenshots to `test-results/attio-*.png`. Use `CRM_WEB_ORIGIN` to check another frontend connected to the same development environment.
+For authenticated local testing, sign in using the development account provisioned in `apps/api/.env.crm-judge`. With the configured app running, `pnpm study:attio:browser` signs in using that account, checks workspace totals and the Gemini answer drawer, and opens Axiom. It saves screenshots to `test-results/attio-*.png`. Use `CRM_WEB_ORIGIN` to check another frontend connected to the same development environment.
