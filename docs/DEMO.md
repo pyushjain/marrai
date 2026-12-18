@@ -1,6 +1,6 @@
 # Product walkthrough
 
-Start with the [Marrai demo video](../media/Marrai-Demo-Final.mp4) and the [Attio memory comparison](../media/memory-comparison.png).
+Start with the [Marrai demo video on YouTube](https://www.youtube.com/watch?v=n4GGA_U7Zo8) and the [Attio memory comparison](../media/memory-comparison.png).
 
 ## Attio workspace
 

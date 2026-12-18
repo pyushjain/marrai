@@ -6,7 +6,7 @@
   <p>
     <a href="https://marrai.pyushjain.dev/workspace/org_3NXqMPbVHA1Uh0M8R6cDjF2aKOt"><strong>Open live workspace</strong></a> &nbsp;·&nbsp;
     <a href="https://marrai.pyushjain.dev">Website</a> &nbsp;·&nbsp;
-    <a href="media/Marrai-Demo-Final.mp4">Watch demo (2:19)</a> &nbsp;·&nbsp;
+    <a href="https://www.youtube.com/watch?v=n4GGA_U7Zo8">Watch demo (2:19)</a> &nbsp;·&nbsp;
     <a href="#built-with-hindsight">Hindsight integration</a> &nbsp;·&nbsp;
     <a href="#run-locally">Run locally</a>
   </p>
@@ -20,9 +20,11 @@
   <p><strong>Explore the public Attio workspace with live Axiom and Hindsight memory. No sign-in required.</strong></p>
 </div>
 
-[![Marrai Attio workspace showing AI visibility and competitor analytics](media/overview.png)](https://marrai.pyushjain.dev/workspace/org_3NXqMPbVHA1Uh0M8R6cDjF2aKOt)
+## Product demo
 
-<p align="center"><a href="media/Marrai-Demo-Final.mp4"><strong>▶ Watch the full Marrai demo</strong></a> · MP4, 2 min 19 sec</p>
+https://github.com/user-attachments/assets/ea8866a8-d73c-4872-a857-c718124d75cc
+
+<p align="center"><a href="https://www.youtube.com/watch?v=n4GGA_U7Zo8"><strong>▶ Watch the full Marrai demo on YouTube</strong></a> · 2 min 19 sec</p>
 
 ## Why Marrai exists
 
@@ -167,7 +169,7 @@ This creates or updates a dedicated synthetic memory bank, retains an experience
 | Evidence | Reproduce or inspect |
 | --- | --- |
 | Live Hindsight Cloud retain, recall and reflect exercised in a dedicated bank | `pnpm hindsight:verify --standalone` · [historical verification](docs/HINDSIGHT.md) |
-| Memory ON/OFF recommendation comparison | [Screenshot](media/memory-comparison.png) · [Demo video](media/Marrai-Demo-Final.mp4) |
+| Memory ON/OFF recommendation comparison | [Screenshot](media/memory-comparison.png) · [Demo video on YouTube](https://www.youtube.com/watch?v=n4GGA_U7Zo8) |
 | SDK wire contract, tenant isolation and learning workflow tests | [API tests](apps/api/tests/) |
 | Controlled ten-task evaluation with shared evidence snapshot | [Benchmark design](docs/EVALUATION.md) · `pnpm benchmark` after demo setup |
 
